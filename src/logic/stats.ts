@@ -1,0 +1,121 @@
+/* Statistik över alla omgångar. Används av Utveckling, topplistan och utmärkelserna. */
+import type { AppData, FitnessResult } from '../types';
+import { standardMinutes } from '../data/activities';
+import { addDays, isoWeek, weekdayIndex } from './date';
+import { PROGRAM_DAYS, TEST_DAYS } from './program';
+import { computeSeason, type DayState } from './scoring';
+
+/** Alla dagar från första omgången till och med den nuvarande. */
+export function timeline(data: AppData, today: string): DayState[] {
+  const earlier = data.history.flatMap((h) =>
+    computeSeason({ ...data, startDate: h.startDate, fitness: h.fitness ?? {} }, addDays(h.startDate, PROGRAM_DAYS)).days);
+  return [...earlier, ...computeSeason(data, today).days];
+}
+
+export interface WeekSummary {
+  points: number;
+  passes: number;
+  /** En bit per genomförd dag, måndag är den lägsta. */
+  done: number;
+}
+
+export function weekSummaries(days: DayState[]): Record<string, WeekSummary> {
+  const weeks: Record<string, WeekSummary> = {};
+  for (const d of days) {
+    const week = (weeks[isoWeek(d.date).id] ??= { points: 0, passes: 0, done: 0 });
+    week.points += d.points;
+    if (!d.done) continue;
+    week.passes++;
+    week.done |= 1 << weekdayIndex(d.date);
+  }
+  return weeks;
+}
+
+interface Logged { id: string; name?: string; minutes: number }
+
+/** Aktiviteter och extra pass: loggade, sparade i Passbanken och använda. Var och en räknas en gång. */
+function extraSessions(data: AppData): Logged[] {
+  const reserves = [...data.passbank, ...Object.values(data.days).flatMap((d) => (d.pass?.reserve ? [d.pass.reserve] : []))];
+  const all: Logged[] = [...data.activities, ...reserves.map((r) => ({ id: r.id, name: r.name, minutes: r.minutes ?? standardMinutes(r.mode) }))];
+  return [...new Map(all.map((s) => [s.id, s])).values()];
+}
+
+export interface Stats {
+  minutes: number;
+  /** Andel genomförda av de dagar som har passerat, i procent. */
+  completion: number;
+  bestStreak: number;
+  averageSteps: number;
+  maxSteps: number;
+  totalSteps: number;
+  passes: number;
+  early: number;
+  perfectWeeks: number;
+  bestStepWeek: number;
+  comebacks: number;
+  goalWeeks: number;
+  bestImprovement: number;
+  bestPushUps: number;
+  bestSitUps: number;
+  bestPlank: number;
+  activity(name: string): number;
+}
+
+export function computeStats(data: AppData, today: string): Stats {
+  const days = timeline(data, today);
+  const past = days.filter((d) => d.date < today || (d.date === today && (d.done || d.steps > 0)));
+  const sessions = extraSessions(data);
+  const passed = days.filter((d) => d.date < today || (d.date === today && d.done));
+
+  let streak = 0;
+  let bestStreak = 0;
+  let comebacks = 0;
+  let missed = false;
+  for (const d of days.filter((x) => x.date <= today || x.done)) {
+    if (d.done) {
+      streak++;
+      if (missed) comebacks++;
+      missed = false;
+      bestStreak = Math.max(bestStreak, streak);
+    } else if (!d.sick && d.date < today) {
+      streak = 0;
+      missed = true;
+    }
+  }
+
+  const weeks = Object.values(weekSummaries(days));
+  const stepWeeks = new Map<string, number[]>();
+  for (const d of days) {
+    const { id, monday } = isoWeek(d.date);
+    if (addDays(monday, 6) < today) stepWeeks.set(id, [...(stepWeeks.get(id) ?? []), d.steps]);
+  }
+  const fullWeeks = [...stepWeeks.values()].filter((w) => w.length === 7).map((w) => w.reduce((a, b) => a + b, 0) / 7);
+
+  const seasons = [...data.history.map((h) => h.fitness ?? {}), data.fitness];
+  const tests = seasons.flatMap((s) => TEST_DAYS.flatMap((d) => (s[d] ? [s[d] as FitnessResult] : []))).map((t) => t.values);
+  const best = (i: number) => Math.max(0, ...tests.map((v) => v[i]));
+  const gains = tests.slice(1).flatMap((v, i) => v.map((n, m) => (tests[i][m] ? ((n - tests[i][m]) / tests[i][m]) * 100 : 0)));
+
+  const totalSteps = past.reduce((sum, d) => sum + d.steps, 0);
+  const passMinutes = Object.values(data.days).reduce((sum, d) => (d.pass?.kind === 'pass' ? sum + standardMinutes(d.pass.mode) : sum), 0);
+  const early = Object.values(data.days).filter((d) => {
+    if (d.pass?.kind !== 'pass' || !d.pass.at) return false;
+    const hour = new Date(d.pass.at).getHours();
+    return hour >= 4 && hour < 7;
+  }).length;
+
+  return {
+    minutes: passMinutes + sessions.reduce((sum, s) => sum + s.minutes, 0),
+    completion: passed.length ? Math.round((passed.filter((d) => d.done).length / passed.length) * 100) : 0,
+    bestStreak, comebacks, early, totalSteps,
+    averageSteps: past.length ? Math.round(totalSteps / past.length) : 0,
+    maxSteps: Math.max(0, ...past.map((d) => d.steps)),
+    passes: days.filter((d) => d.done).length,
+    perfectWeeks: weeks.filter((w) => w.done === 0b1111111).length,
+    bestStepWeek: Math.round(Math.max(0, ...fullWeeks)),
+    goalWeeks: data.goalWeeks.length,
+    bestImprovement: Math.round(Math.max(0, ...gains)),
+    bestPushUps: best(0), bestSitUps: best(1), bestPlank: best(2),
+    activity: (name) => sessions.filter((s) => s.name === name).length,
+  };
+}

@@ -1,0 +1,65 @@
+/* Förra veckan i korthet. Visas en gång när en ny vecka börjar. */
+import { Trophy } from 'lucide-react';
+import type { AppData } from '../types';
+import type { Participant } from '../sync/types';
+import { addDays, formatDate, isoWeek } from '../logic/date';
+import { timeline, weekSummaries } from '../logic/stats';
+import { teamTotals } from '../logic/team';
+import { weeklyStepAverages } from '../logic/steps';
+import { TEAM_GOALS } from '../data/teamGoals';
+
+const list = new Intl.ListFormat('sv-SE', { type: 'conjunction' });
+const number = (n: number) => n.toLocaleString('sv-SE');
+
+/** Förra veckan ska summeras om den ingick i en omgång och inte redan har visats. */
+export function weekToReport(data: AppData, today: string): string | null {
+  const last = isoWeek(addDays(today, -7)).id;
+  return data.weekReport && data.seenWeek !== last && weekSummaries(timeline(data, today))[last] ? last : null;
+}
+
+export function WeekReport({ data, rows, today, onClose }: { data: AppData; rows: Participant[]; today: string; onClose(): void }) {
+  const { id, week, monday } = isoWeek(addDays(today, -7));
+  const days = timeline(data, today);
+  const summaries = weekSummaries(days);
+  const mine = summaries[id];
+  const before = summaries[isoWeek(addDays(today, -14)).id];
+  const length = days.filter((d) => isoWeek(d.date).id === id).length;
+  const steps = weeklyStepAverages(data, today)[id] ?? 0;
+  const difference = before ? mine.points - before.points : null;
+
+  const group = rows.length > 1 ? rows : [];
+  const top = Math.max(0, ...group.map((r) => r.weeks[id]?.points ?? 0));
+  const winners = top > 0 ? group.filter((r) => r.weeks[id]?.points === top).map((r) => r.name || 'Du') : [];
+  const totals = teamTotals(rows, id);
+  const reached = TEAM_GOALS.filter((g) => totals[g.id] >= g.perPerson * rows.length).length;
+
+  return (
+    <div className="app-height fixed inset-x-0 top-0 z-50 grid place-items-center bg-black/60 p-6">
+      <div role="dialog" aria-modal="true" aria-label="Veckosummering" className="card w-full max-w-sm p-6">
+        <p className="text-sm font-bold text-accent">Vecka {week} · {formatDate(monday)} – {formatDate(addDays(monday, 6))}</p>
+        <p className="mt-2 text-5xl font-extrabold tabular-nums">{number(mine.points)} <span className="text-xl text-muted">p</span></p>
+        {difference !== null && (
+          <p className="mt-1 text-sm text-muted">
+            {difference === 0 ? 'Samma som veckan innan' : `${number(Math.abs(difference))} p ${difference > 0 ? 'mer' : 'mindre'} än veckan innan`}
+          </p>
+        )}
+        <dl className="mt-4 grid grid-cols-2 gap-2">
+          {[['Pass', `${mine.passes} av ${length}`], ['Steg per dag', number(steps)]].map(([label, value]) => (
+            <div key={label} className="rounded-2xl bg-field px-3 py-2.5">
+              <dt className="text-xs text-muted">{label}</dt>
+              <dd className="text-lg font-extrabold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {winners.length > 0 && (
+          <div className="mt-2 flex items-center gap-3 rounded-2xl bg-accent/10 p-3">
+            <Trophy size={20} strokeWidth={1.6} className="shrink-0 text-accent" />
+            <p className="text-sm">Flest poäng: <b>{list.format(winners)}</b>, {number(top)} p</p>
+          </div>
+        )}
+        {reached > 0 && <p className="mt-3 text-sm text-muted">Veckomålet: {reached} av {TEAM_GOALS.length} mål nådda tillsammans.</p>}
+        <button onClick={onClose} className="mt-5 h-12 w-full rounded-2xl bg-accent font-semibold text-white">Börja nya veckan</button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,135 @@
+import type { Mode, TestDay } from '../types';
+import { WARMUP } from '../data/exercises';
+
+export const PROGRAM_DAYS = 30;
+export const PREP_SECONDS = 10;
+export const WARMUP_SECONDS = 30;
+export const TEST_DAYS: TestDay[] = [1, 15, 30];
+export const isTestDay = (day: number): day is TestDay => (TEST_DAYS as number[]).includes(day);
+
+export interface Structure {
+  rounds: number;
+  count: number;
+  work: number;
+  rest: number;
+  roundRest: number;
+}
+
+export interface Workout {
+  name: string;
+  exercises: string[];
+  structure: Structure;
+}
+
+export interface Phase {
+  kind: 'warmup' | 'prep' | 'work' | 'rest' | 'roundRest';
+  seconds: number;
+  /** Övningen som pågår (work) eller kommer härnäst (övriga faser). */
+  exercise: string;
+  round: number;
+  index: number;
+}
+
+const s = (rounds: number, count: number, work: number, rest: number, roundRest: number): Structure =>
+  ({ rounds, count, work, rest, roundRest });
+
+interface Block {
+  from: number;
+  structure: Structure;
+  workouts: [name: string, exercises: string[]][];
+}
+
+/*
+ * Ordningen i varje lista är vald så att två övningar med samma huvudbelastning
+ * aldrig följer på varandra, inte heller över en varvgräns. Testas i tests/.
+ */
+const ADULT: Block[] = [
+  { from: 2, structure: s(3, 5, 40, 20, 30), workouts: [
+    ['Grundstyrka', ['knaboj', 'armhavningar', 'krysshopp', 'hoftlyft', 'situps']],
+    ['Puls och bål', ['hoga-knan', 'utfall-framat', 'planka', 'tricepsdips', 'sumoknaboj']],
+    ['Helkropp', ['bakatutfall', 'armhavningar', 'rygglyft', 'halva-burpees', 'cykelcrunches']],
+  ] },
+  { from: 8, structure: s(2, 7, 45, 20, 30), workouts: [
+    ['Uthållighet', ['knaboj', 'armhavningar', 'hoga-knan', 'utfall-framat', 'situps', 'rygglyft', 'krysshopp']],
+    ['Ben och säte', ['sumoknaboj', 'benlyft', 'halva-burpees', 'bakatutfall', 'rygglyft', 'hoftlyft', 'cykelcrunches']],
+    ['Puls och överkropp', ['bergsklattrare', 'knabojshopp', 'armhavningar', 'sidoplanka', 'bjorngang', 'axelklapp', 'krysshopp']],
+  ] },
+  { from: 16, structure: s(2, 7, 50, 15, 20), workouts: [
+    ['Styrka och tempo', ['knabojshopp', 'armhavningar', 'bergsklattrare', 'bakatutfall', 'tricepsdips', 'hoga-knan', 'rygglyft']],
+    ['Explosivitet', ['utfallshopp', 'rygglyft', 'cykelcrunches', 'halva-burpees', 'hoftlyft', 'axelklapp', 'plankhopp']],
+    ['Helkropp intensiv', ['sumoknaboj', 'bjorngang', 'situps', 'hela-burpees', 'armhavningar', 'krysshopp', 'sidoplanka']],
+  ] },
+  { from: 23, structure: s(4, 4, 45, 10, 20), workouts: [
+    ['Finalcirkel A', ['knabojshopp', 'armhavningar', 'bergsklattrare', 'halva-burpees']],
+    ['Finalcirkel B', ['utfallshopp', 'rygglyft', 'cykelcrunches', 'krysshopp']],
+    ['Finalcirkel C', ['hela-burpees', 'knaboj', 'axelklapp', 'benlyft']],
+  ] },
+];
+
+const CHILD: Block[] = [
+  { from: 1, structure: s(2, 5, 40, 20, 40), workouts: [
+    ['Grundcirkel', ['krysshopp', 'knaboj', 'planka', 'armhavningar', 'hoftlyft']],
+    ['Fart och styrka', ['hoga-knan', 'utfall-framat', 'situps', 'rygglyft', 'sumoknaboj']],
+    ['Helkropp', ['bergsklattrare', 'bakatutfall', 'axelklapp', 'krysshopp', 'bjorngang']],
+  ] },
+  { from: 16, structure: s(2, 6, 35, 15, 30), workouts: [
+    ['Utmaningen', ['krysshopp', 'knaboj', 'armhavningar', 'cykelcrunches', 'halva-burpees', 'hoftlyft']],
+    ['Tempo och balans', ['hoga-knan', 'sumoknaboj', 'axelklapp', 'rygglyft', 'knabojshopp', 'plankhopp']],
+    ['Styrkecirkel', ['bergsklattrare', 'utfallshopp', 'tricepsdips', 'sidoplanka', 'krysshopp', 'bakatutfall']],
+  ] },
+];
+
+const EXTRA: Record<Mode, Workout> = {
+  vuxen: { name: 'Extra pass', structure: ADULT[0].structure, exercises: ['krysshopp', 'knaboj', 'armhavningar', 'cykelcrunches', 'rygglyft'] },
+  barn: { name: 'Extra pass', structure: CHILD[0].structure, exercises: ['krysshopp', 'sumoknaboj', 'situps', 'armhavningar', 'hoftlyft'] },
+};
+
+export function isFitnessDay(mode: Mode, day: number): day is TestDay {
+  return mode === 'vuxen' && isTestDay(day);
+}
+
+export function getWorkout(mode: Mode, day: number): Workout {
+  const blocks = mode === 'vuxen' ? ADULT : CHILD;
+  const block = [...blocks].reverse().find((b) => day >= b.from) ?? blocks[0];
+  const n = block.workouts.length;
+  const [name, exercises] = block.workouts[(((day - block.from) % n) + n) % n];
+  return { name, exercises, structure: block.structure };
+}
+
+export const getExtraWorkout = (mode: Mode): Workout => EXTRA[mode];
+
+/** Ingen vila efter sista övningen. Varvvilan ersätter övningsvilan mellan varven. */
+export function buildPhases({ exercises, structure }: Workout, warmup = false): Phase[] {
+  const { rounds, work, rest, roundRest } = structure;
+  const phases: Phase[] = warmup
+    ? WARMUP.map((e, i): Phase => ({ kind: 'warmup', seconds: WARMUP_SECONDS, exercise: e.id, round: 1, index: i }))
+    : [];
+  phases.push({ kind: 'prep', seconds: PREP_SECONDS, exercise: exercises[0], round: 1, index: 0 });
+  for (let r = 0; r < rounds; r++) {
+    exercises.forEach((exercise, i) => {
+      phases.push({ kind: 'work', seconds: work, exercise, round: r + 1, index: i });
+      if (i < exercises.length - 1) {
+        phases.push({ kind: 'rest', seconds: rest, exercise: exercises[i + 1], round: r + 1, index: i + 1 });
+      } else if (r < rounds - 1) {
+        phases.push({ kind: 'roundRest', seconds: roundRest, exercise: exercises[0], round: r + 2, index: 0 });
+      }
+    });
+  }
+  return phases;
+}
+
+/** Uppvärmning och förberedelse räknas inte in i passets tid. */
+export const inWorkout = (p: Phase): boolean => p.kind !== 'prep' && p.kind !== 'warmup';
+
+export const totalSeconds = (w: Workout): number =>
+  buildPhases(w).reduce((sum, p) => (inWorkout(p) ? sum + p.seconds : sum), 0);
+
+export function clock(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  return `${String(m).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+export function structureLabel(w: Workout): string {
+  const { rounds, count, work, rest } = w.structure;
+  return `${rounds} varv × ${count} övningar · ${work}s / ${rest}s · ${clock(totalSeconds(w))}`;
+}

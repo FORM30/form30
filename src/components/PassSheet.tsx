@@ -1,0 +1,123 @@
+/* Översikten före start. Alla pass och fystest öppnas här, även kommande dagar. */
+import { useState } from 'react';
+import { Check, ChevronRight, Play } from 'lucide-react';
+import type { Mode } from '../types';
+import { ADVANCE_DAYS, canRecord, PASS_POINTS, PASSBANK_MAX, type DayState } from '../logic/scoring';
+import { unlockAudio } from '../utils/audio';
+import { getExtraWorkout, getWorkout, isFitnessDay, totalSeconds, WARMUP_SECONDS, type Workout } from '../logic/program';
+import { formatDate } from '../logic/date';
+import { BY_ID, chosen, WARMUP, type Exercise } from '../data/exercises';
+import { MOMENTS } from '../data/fitness';
+import { actions, useAppData } from '../state/store';
+import { ExerciseModal } from './ExerciseLibrary';
+import { Facts, type Fact } from './Facts';
+import { Sheet } from './Sheet';
+import { StartOptions } from './SoundToggles';
+
+export const TEST_FACTS: Fact[] = [['6', 'Moment'], ['Privat', 'Resultat'], [`${PASS_POINTS} p`, 'Poäng']];
+export const workoutFacts = (workout: Workout): Fact[] => {
+  const { rounds, count, work, rest } = workout.structure;
+  return [[`${rounds} × ${count}`, 'Varv × övningar'], [`${work} / ${rest} s`, 'Arbete / vila'], [`${totalSeconds(workout) / 60} min`, 'Tid']];
+};
+
+interface Props {
+  /** Utan dag visas Extra pass. */
+  day?: DayState;
+  mode: Mode;
+  today: number;
+  onStart(): void;
+  onClose(): void;
+}
+
+export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
+  const [selected, setSelected] = useState<Exercise | null>(null);
+  const { warmup, passbank, easier } = useAppData();
+  const fitness = !!day && isFitnessDay(mode, day.day);
+  const workout = day ? getWorkout(mode, day.day) : getExtraWorkout(mode);
+  const rows = fitness
+    ? MOMENTS.map((m) => ({ id: m.exercise, name: m.name, note: m.timer === '60s' ? '60 s' : 'Stoppur' }))
+    : workout.exercises.map((id) => ({ id, name: BY_ID[chosen(id, easier)].name, note: null }));
+  const allEasier = !fitness && workout.exercises.every((id) => easier.includes(id));
+
+  const counts = !!day && !day.done && canRecord(day.day, today);
+  /** Ett missat fystest kan göras senare. Ett kommande kan göras tidigast två dagar i förväg. */
+  const startable = !fitness || (!day.done && day.day <= today + ADVANCE_DAYS);
+  const note = !day ? (passbank.length < PASSBANK_MAX ? 'Passet kan sparas som reservpass i Passbanken.' : 'Passbanken är full. Passet kan köras men inte sparas.')
+    : fitness && startable ? 'Resultaten är privata och sparas när alla sex moment är klara.'
+    : fitness ? 'Fystestet kan göras tidigast två dagar i förväg.'
+    : counts ? (day.day === today ? 'Du väljer efteråt om det ska sparas.' : `Räknas på dag ${day.day}, ${formatDate(day.date)}.`)
+    : day.done ? 'Dagen är redan klar. Passet kan sparas i Passbanken.'
+    : day.day > today ? 'Räknas på sin dag tidigast två dagar i förväg. Nu kan det sparas i Passbanken.'
+    : 'Dagen har passerat. Passet kan sparas i Passbanken och sedan täcka dagen.';
+
+  const start = () => {
+    unlockAudio();
+    onStart();
+  };
+
+  return (
+    <>
+      <Sheet title={day ? `Dag ${day.day} · ${formatDate(day.date)}` : 'Passbank'} onClose={onClose}
+        footer={startable && (
+          <>
+            <button onClick={start} className="mb-2 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-lg font-bold text-white active:scale-[0.99]">
+              <Play size={20} strokeWidth={2} /> Starta
+            </button>
+            <StartOptions />
+          </>
+        )}>
+        <section className="card p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xl font-extrabold tracking-tight">{fitness ? 'Obligatoriskt Fystest' : day ? workout.name : 'Extra pass Standard'}</h3>
+            {day?.done && (
+              <p className="flex shrink-0 items-center gap-1 rounded-full bg-green-600/12 px-2.5 py-1 text-xs font-semibold text-green-700 dark:text-green-400">
+                <Check size={14} strokeWidth={2.25} /> Genomfört
+              </p>
+            )}
+          </div>
+          <Facts items={fitness ? TEST_FACTS : workoutFacts(workout)} />
+          <p className="mt-3 text-xs text-muted">{note}</p>
+        </section>
+
+        {!fitness && (
+          <button role="switch" aria-checked={allEasier} onClick={() => actions.setEasier(workout.exercises, !allEasier)}
+            className="card mt-3 flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">Skonsamt pass</span>
+              <span className="block text-xs text-muted">Lättare variant av alla övningar, utan hopp</span>
+            </span>
+            <span aria-hidden className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 ${allEasier ? 'justify-end bg-accent' : 'justify-start bg-ink/20'}`}>
+              <span className="size-5 rounded-full bg-white" />
+            </span>
+          </button>
+        )}
+
+        <ol className="card mt-3 divide-y divide-line overflow-hidden">
+          {warmup && startable && (
+            <li className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm text-muted">
+              <span className="flex-1">Uppvärmning</span>
+              <span className="text-xs">{(WARMUP.length * WARMUP_SECONDS) / 60} min</span>
+            </li>
+          )}
+          {rows.map((row, i) => (
+            <li key={row.id} className="flex items-center">
+              <button onClick={() => setSelected(BY_ID[row.id])} aria-label={`${row.name}, visa animation`} className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left ${fitness ? 'pr-4' : 'pr-1'}`}>
+                <span className="w-4 shrink-0 text-sm font-bold text-accent tabular-nums">{i + 1}</span>
+                <span className="min-w-0 flex-1 text-sm font-semibold">{row.name}</span>
+                {row.note && <span className="text-xs text-muted">{row.note}</span>}
+                <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-muted" />
+              </button>
+              {!fitness && (
+                <button role="switch" aria-checked={easier.includes(row.id)} aria-label={`Lättare variant av ${BY_ID[row.id].name}`}
+                  onClick={() => actions.setEasier([row.id], !easier.includes(row.id))} className="grid h-12 shrink-0 place-items-center pr-3 pl-1">
+                  <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${easier.includes(row.id) ? 'border-accent bg-accent/8' : 'border-line text-muted'}`}>Lättare</span>
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      </Sheet>
+      {selected && <ExerciseModal exercise={selected} onClose={() => setSelected(null)} />}
+    </>
+  );
+}

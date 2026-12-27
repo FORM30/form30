@@ -1,0 +1,41 @@
+import type { AppData, FitnessResult } from '../types';
+import { addDays, diffDays, isoWeek, todayKey } from './date';
+import { PROGRAM_DAYS, TEST_DAYS } from './program';
+import { computeSeason, type SeasonState } from './scoring';
+import { computeStats, type Stats } from './stats';
+
+export interface DiplomaData {
+  season: number;
+  state: SeasonState;
+  stats: Stats;
+  /** Första och sista genomförda fystestet, om det finns minst två. */
+  tests: [FitnessResult, FitnessResult] | null;
+}
+
+/** Säsonger med färdigt diplom: avslutade, eller den nuvarande när dag 30 är genomförd. */
+export function finishedSeasons(data: AppData, today: string): number[] {
+  const done = data.history.map((h) => h.season);
+  const last = diffDays(data.startDate, today) === PROGRAM_DAYS - 1 && !!computeSeason(data, today).days[PROGRAM_DAYS - 1].done;
+  return last ? [...done, data.season] : done;
+}
+
+/** Räknar bara det som hände under den valda säsongen. */
+export function diplomaData(data: AppData, season: number): DiplomaData {
+  const source = data.history.find((h) => h.season === season) ?? data;
+  const { startDate } = source;
+  const fitness = source.fitness ?? {};
+  const end = addDays(startDate, PROGRAM_DAYS - 1);
+  const inside = (date: string) => date >= startDate && date <= end;
+  const scoped: AppData = {
+    ...data, season, startDate, fitness, history: [],
+    days: Object.fromEntries(Object.entries(data.days).filter(([date]) => inside(date))),
+    activities: data.activities.filter((a) => inside(a.date)),
+    passbank: data.passbank.filter((p) => inside(todayKey(new Date(p.createdAt)))),
+    goalWeeks: data.goalWeeks.filter((w) => w >= isoWeek(startDate).id && w <= isoWeek(end).id),
+  };
+  const tests = TEST_DAYS.flatMap((d) => (fitness[d] ? [fitness[d] as FitnessResult] : []));
+  return {
+    season, state: computeSeason(scoped, end), stats: computeStats(scoped, end),
+    tests: tests.length > 1 ? [tests[0], tests.at(-1)!] : null,
+  };
+}

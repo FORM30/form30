@@ -1,0 +1,100 @@
+/** Text inom **dubbla stjärnor** visas i fetstil. */
+export interface FaqItem {
+  icon: 'poang' | 'steg' | 'test' | 'bank' | 'sjuk' | 'grupp' | 'sasong' | 'lage' | 'kopia' | 'hemskarm';
+  title: string;
+  body: string[];
+}
+
+export const FAQ: FaqItem[] = [
+  { icon: 'poang', title: 'Poängsystem', body: [
+    'Du kan få högst **150 p** per dag och **4 500 p** under en omgång på **30 dagar**.',
+    'Dagspass eller obligatoriskt fystest ger **100 p**. Ett dagspass är **15 min** för vuxen och **10 min** för barn.',
+    'Stegen ger högst **50 p**, vilket nås vid **10 000 steg**.',
+    'Ett pass kan göras på sin egen dag eller upp till **2 dagar i förväg**. Det räknas och grönmarkeras på passets egen dag.',
+    'En missad dag kan täckas med ett reservpass.',
+    'Varje pass öppnas med en **översikt** där du ser innehållet, väljer uppvärmning, tal och pip och trycker på **Starta**. Andra dagars pass öppnas under Schema.',
+    'Efter passet väljer du **Spara pass** eller **Spara inte**. Ett sparat pass kan raderas under Schema.',
+    'Ett pass som inte kan räknas på sin egen dag kan sparas i **Passbanken**.',
+    'Varje övning har en **lättare variant** utan hopp, till exempel armhävningar på knä. Välj den i översikten, för en övning eller hela passet, eller byt mitt under passet. Poängen är desamma. Det är bättre att arbeta hela intervallet i den lättare varianten än att vila halva tiden.',
+    'Tre korta **pip** räknar ner. En lång hög ton betyder start och en lång låg ton betyder vila. Rösten säger bara **Kör** och **Vila**.',
+    'Uppvärmningen på **2 min** är valfri, även före fystestet. Den ingår inte i passets tid och kan hoppas över.',
+  ] },
+  { icon: 'lage', title: 'Vuxen & Barn', body: [
+    '**Vuxen** kör **15 min** per pass med 40–50 sekunders arbete och 10–20 sekunders vila.',
+    '**Barn** kör **10 min** per pass. Dag 1–15 är arbetet 40 sekunder och vilan 20. Dag 16–30 är arbetet 35 sekunder och vilan 15.',
+    'Fystestet dag 1, 15 och 30 gäller bara vuxna. Barn kör vanliga pass de dagarna.',
+    'Båda får **100 p** per pass och tävlar i samma topplista.',
+    'Loggen för vikt och midjemått visas bara i vuxenläge och från 18 år.',
+    'Läget byts under Profil när som helst. Genomförda pass, poäng och resultat ligger kvar.',
+  ] },
+  { icon: 'steg', title: 'Stegmål & Veckovis Stegbank', body: [
+    '**10 000 steg** ger full stegpoäng. Det är ingen gräns för hur många steg du kan registrera.',
+    'Varje helt **1 000-tal** steg ger **5 p**, avrundat nedåt: **5 000 steg** ger **25 p**, **7 900 steg** ger **35 p** och **10 000 steg** ger **50 p**.',
+    'Steg över 10 000 höjer inte dagens poäng, men de höjer ditt **veckosnitt** i topplistan under Deltagare.',
+    'Överskottet sparas också i veckans **Stegbank** och fyller på svagare dagar samma vecka, upp till 10 000 steg per dag.',
+    'Exempel: **13 000 steg** en dag och **7 000** en annan ger **50 p** båda dagarna.',
+    'Veckan räknas alltid **måndag till söndag**, oavsett startdag. Outnyttjat överskott följer inte med till nästa vecka.',
+    'Under Utveckling visar **Veckans steg** vad som har flyttats mellan dagarna.',
+    'Ange dagens totala antal steg under Träna. Sparar du igen samma dag ersätts värdet.',
+  ] },
+  { icon: 'test', title: 'Obligatoriskt Fystest (Dag 1, 15, 30)', body: [
+    'I vuxenläge ersätter fystestet dagens pass **dag 1, 15 och 30**. I barnläge körs vanliga pass.',
+    'Varje moment börjar med **10 sekunders nedräkning**. Mellan momenten rekommenderas **2–3 minuters vila**. Du startar nästa moment själv.',
+    'Max antal **armhävningar**, max antal **sit-ups** och maxtid i **planka** mäts med stoppur.',
+    '**Knäböj**, **utfall** och **halva burpees** räknas under **60 sekunder** vardera.',
+    'Alla **6 moment** fylls i innan testet kan sparas. Det ger **+100 p**.',
+    'Testet kan göras upp till **2 dagar i förväg**. Ett missat test kan genomföras senare.',
+    'Förändringen i procent mot föregående test visas under Utveckling, Fystest-historik.',
+    'Resultaten är **privata** och visas aldrig för andra.',
+  ] },
+  { icon: 'bank', title: 'Passbank & Extrapass', body: [
+    'Passbanken rymmer högst **3 reservpass**.',
+    '**Extra pass Standard** (**15 min** vuxen, **10 min** barn) startas i Passbanken. När det är klart väljer du om det ska sparas.',
+    'Egna aktiviteter läggs till efter genomförandet: **Powerwalk 60 min**, **Cykling 60 min** eller **Löpning 24 min**.',
+    'Är Passbanken full loggas aktiviteten ändå och räknas i statistik och utmärkelser.',
+    'Du kan skapa och ta bort egna alternativ med valfritt antal minuter.',
+    'Ett reservpass ger inga poäng när det sparas. Det ger **100 p** när det används.',
+    'Använd det under Schema för i dag eller en tidigare dag. Det **äldsta** passet används först.',
+    'Reservpass kan inte ersätta ett fystest. Ett felaktigt pass tar du bort med **Radera**.',
+  ] },
+  { icon: 'sjuk', title: 'Sjukdagar', body: [
+    'Tryck på **Sjukdag** under Schema för i dag eller en tidigare dag utan genomfört pass.',
+    'En sjukdag ger inga passpoäng men **bryter inte din streak**.',
+    'Registrerade steg ger poäng som vanligt. Dagen räknas även med i stegens veckosnitt.',
+    'Markeringen kan tas bort på samma ställe.',
+  ] },
+  { icon: 'grupp', title: 'Deltagare & gruppkod (FORM30)', body: [
+    'Alla med gruppkoden **FORM30** visas i topplistan. Namnet i topplistan ändras under Profil.',
+    'Topplistan visar **Poäng**, **Pass** eller **Steg** för denna vecka, förra veckan eller totalt. Veckan är måndag till söndag, så alla börjar om lika varje måndag.',
+    'De sju prickarna visar vilka dagar i veckan som är genomförda.',
+    'Steg visas som **faktiska steg per dag i snitt**. Stegbanken påverkar inte listan. Passerade dagar utan steg räknas som **0**.',
+    '**Gemensamt veckomål** gäller extra armhävningar, sit-ups, knäböj och planka utöver passen. När alla fyra målen är nådda får alla som har bidragit en utmärkelse. Det ger inga poäng.',
+    '**Utmärkelser** finns under Utveckling i valörerna brons, silver, guld och platina. Andra ser hur många du har, men inte vilka.',
+    'Knappen **Heja** visas för den som missade gårdagen utan sjukdag. Personen ser hejaropet nästa gång appen öppnas. Du kan heja en gång per dag och person.',
+    'Resultaten från fystestet, vikt, midjemått, längd och ålder delas **aldrig**.',
+  ] },
+  { icon: 'sasong', title: 'Säsong 2 & datanollställning', body: [
+    '**Säsong 2** blir synlig under Utveckling från **dag 21** och fortsätter av sig själv efter dag 30.',
+    'Poäng, steg, reservpass, utmärkelser och egna alternativ ligger kvar. Totalen i topplistan räknar ihop säsongerna.',
+    'När dag 30 är genomförd eller har passerat får du ett **diplom** med poäng, utmärkelser och förändring i fystestet. Det finns kvar under Utveckling.',
+    'Den som ansvarar för gruppen kan välja **ny start för alla**. Då nollställs allt som är loggat och alla får samma dag 1. Konto, namn och inställningar ligger kvar.',
+    '**Återställ alla uppgifter** längst ner under Profil börjar om från noll men behåller kontot. **Radera kontot** finns under Profil, Konto. Inget av dem kan ångras.',
+  ] },
+  { icon: 'kopia', title: 'Konto & så sparas dina uppgifter', body: [
+    'Du skapar ett konto med **användarnamn** och **lösenord**. Ingen e-post behövs.',
+    'Allt sparas direkt i telefonen, även **utan nät**, och skickas till kontot så snart det finns uppkoppling.',
+    '**Ny telefon eller rensad webbläsare:** öppna länken och logga in. Då hämtas allt.',
+    'Du kan vara inloggad på **flera enheter** samtidigt. Ändringarna slås ihop.',
+    '**Glömt lösenordet?** Välj ett nytt med din **återställningskod**. Den visas när kontot skapas och finns under Profil, Konto. Är du inloggad på en annan enhet kan du byta lösenord där.',
+    'Uppgifterna **krypteras** i telefonen innan de skickas. Ingen annan kan läsa vikt, midjemått, längd, ålder eller fystest.',
+    'Topplistan får bara namn, poäng, pass, streak, steg, antal utmärkelser och bidrag till veckomålet.',
+    'Nya versioner av appen hämtas av sig själva. Dina uppgifter påverkas inte och länken är alltid densamma.',
+  ] },
+  { icon: 'hemskarm', title: 'Lägg till på hemskärmen', body: [
+    'Appen fungerar i webbläsaren, men **hemskärmen** är bäst: den öppnas i helskärm, fungerar utan nät och kan skicka notiser. På iPhone krävs det för notiser.',
+    '**iPhone och iPad:** öppna länken i Safari. Tryck på **Dela**, fyrkanten med en pil uppåt. Välj **Lägg till på hemskärmen**.',
+    '**Android:** öppna länken i Chrome. Tryck på menyn med tre prickar. Välj **Lägg till på startskärmen** eller **Installera app**.',
+    'Öppna sedan FORM 30 från hemskärmen och logga in med samma konto.',
+    'Ett **bokmärke** fungerar också, men då öppnas appen som en vanlig webbsida.',
+  ] },
+];

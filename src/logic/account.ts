@@ -1,0 +1,29 @@
+/*
+ * Lösenordet lämnar aldrig telefonen. Ur det räknas två nycklar fram: en som visar för
+ * databasen att man är rätt person, och en som låser upp kontots återställningskod.
+ */
+export const MIN_PASSWORD = 8;
+const ITERATIONS = 600_000;
+
+/** Stora och små bokstäver spelar ingen roll vid inloggning. */
+export const loginName = (name: string): string => name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+
+const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+export const newSalt = (): string => hex(crypto.getRandomValues(new Uint8Array(16)));
+
+export async function derive(password: string, salt: string): Promise<{ proof: string; key: string }> {
+  const text = new TextEncoder();
+  const secret = await crypto.subtle.importKey('raw', text.encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: text.encode(salt), iterations: ITERATIONS }, secret, 512));
+  return { proof: hex(bits.subarray(0, 32)), key: hex(bits.subarray(32)) };
+}
+
+/** Ger ett felmeddelande, eller null när uppgifterna duger. */
+export function checkSignup(name: string, password: string): string | null {
+  const length = loginName(name).length;
+  if (length < 2 || length > 30) return 'Användarnamnet ska ha mellan 2 och 30 tecken.';
+  if (password.length < MIN_PASSWORD) return `Lösenordet ska ha minst ${MIN_PASSWORD} tecken.`;
+  if (loginName(password) === loginName(name)) return 'Lösenordet får inte vara samma som användarnamnet.';
+  return null;
+}

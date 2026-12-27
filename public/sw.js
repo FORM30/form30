@@ -1,0 +1,45 @@
+const VERSION = '__VERSION__';
+const ASSETS = ['./'];
+const CACHE = `form30-${VERSION}`;
+
+// En ny version hämtas i bakgrunden och väntar tills appen ber om den.
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })))));
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'uppdatera') self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('form30-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  // Databasanrop och strömmad media går alltid direkt till nätet.
+  if (request.method !== 'GET' || request.headers.has('range') || new URL(request.url).origin !== location.origin) return;
+  event.respondWith(
+    caches.match(request).then((hit) => hit || fetch(request).catch(() => (request.mode === 'navigate' ? caches.match('./') : Response.error()))),
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let message = {};
+  try {
+    message = event.data.json();
+  } catch { /* Tom notis: visa standardtexten. */ }
+  event.waitUntil(self.registration.showNotification(message.title || 'FORM 30', {
+    body: message.body || '', tag: message.tag, lang: 'sv', icon: './icon-192.png',
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((windows) => (windows[0] ? windows[0].focus() : self.clients.openWindow('./'))));
+});

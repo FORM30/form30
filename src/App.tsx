@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from 'react';
+import type { TabId, TestDay } from './types';
+import type { Nav } from './nav';
+import { actions, useAppData, getData, restoreCount } from './state/store';
+import { earnedMedals } from './data/medals';
+import { computeStats } from './logic/stats';
+import { NewMedals } from './components/Medals';
+import { finishedSeasons } from './logic/diploma';
+import { DiplomaSheet } from './components/DiplomaSheet';
+import { CheerDialog } from './components/CheerDialog';
+import { canRecord, computeSeason } from './logic/scoring';
+import { getExtraWorkout, getWorkout, isFitnessDay } from './logic/program';
+import { addDays, todayKey } from './logic/date';
+import { buildRow, startSync, useSync } from './sync/sync';
+import { startAccount } from './sync/account';
+import { connected } from './sync/supabase';
+import { rememberTab, takeTab } from './utils/updates';
+import { savePush } from './utils/push';
+import { Welcome } from './components/Welcome';
+import { WeekReport, weekToReport } from './components/WeekReport';
+import { TopBar } from './components/TopBar';
+import { BottomNav } from './components/BottomNav';
+import { ExerciseLibrary } from './components/ExerciseLibrary';
+import { PassbankSheet } from './components/PassbankSheet';
+import { PassSheet } from './components/PassSheet';
+import { FitnessTest } from './components/FitnessTest';
+import { WorkoutPlayer, type Session } from './components/WorkoutPlayer';
+import { Overlays } from './components/overlays';
+import { TrainTab } from './tabs/TrainTab';
+import { ScheduleTab } from './tabs/ScheduleTab';
+import { ParticipantsTab } from './tabs/ParticipantsTab';
+import { ProgressTab } from './tabs/ProgressTab';
+import { ProfileTab } from './tabs/ProfileTab';
+
+/** Dagens datum, uppdaterat vid midnatt och när appen öppnas igen. */
+function useToday() {
+  const [today, setToday] = useState(todayKey);
+  useEffect(() => {
+    const refresh = () => {
+      // Efter dag 30 fortsätter nästa omgång av sig själv.
+      actions.continueSeason(todayKey());
+      setToday(todayKey());
+    };
+    const id = setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  return today;
+}
+
+export function App() {
+  const data = useAppData();
+  const today = useToday();
+  const season = computeSeason(data, today);
+  const [tab, setTab] = useState<TabId>(() => (takeTab() as TabId | null) ?? 'trana');
+  const [session, setSession] = useState<Session | null>(null);
+  const [test, setTest] = useState<{ day: TestDay; start?: 'uppvarmning' | 'direkt' } | null>(null);
+  const [library, setLibrary] = useState(false);
+  const [passbank, setPassbank] = useState(false);
+  /** Översikten: en dag eller Extra pass. */
+  const [overview, setOverview] = useState<number | 'extra' | null>(null);
+  const [diploma, setDiploma] = useState<number | null>(null);
+  const sync = useSync();
+  const main = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    // Kontots uppgifter hämtas först, så att topplistan inte får gamla värden.
+    void startAccount().then(startSync);
+    // Telefonen kan ha bytt prenumeration sedan sist.
+    if (getData().push.on) void savePush();
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.appearance = data.theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', data.theme === 'morkt' ? '#0e0e10' : '#f5f4f1');
+  }, [data.theme]);
+
+  useEffect(() => {
+    main.current?.scrollTo(0, 0);
+    rememberTab(tab);
+  }, [tab]);
+
+  const start = (kind: number | 'extra') => {
+    const { mode, warmup } = getData();
+    const day = kind === 'extra' ? season.today : kind;
+    setPassbank(false);
+    setOverview(null);
+    if (kind !== 'extra' && isFitnessDay(mode, day)) {
+      setTest({ day, start: warmup ? 'uppvarmning' : 'direkt' });
+      return;
+    }
+    const workout = kind === 'extra' ? getExtraWorkout(mode) : getWorkout(mode, day);
+    // Ett pass som inte kan räknas på sin egen dag kan sparas i Passbanken i stället.
+    const target = kind !== 'extra' && !season.days[day - 1].done && canRecord(day, season.today) ? 'day' : 'bank';
+    setSession({ id: Date.now(), target, workout, mode, date: addDays(getData().startDate, day - 1), day });
+  };
+
+  const nav: Nav = {
+    goTo: setTab,
+    openTest: (day) => setTest({ day }),
+    openExtra: () => setOverview('extra'),
+    openLibrary: () => setLibrary(true),
+    openPassbank: () => setPassbank(true),
+    openPass: setOverview,
+    openDiploma: setDiploma,
+  };
+
+  const welcome = !data.seenWelcome || (connected && !data.account);
+  const busy = welcome || !!session || test !== null || passbank || overview !== null;
+  const cheers = busy ? [] : sync.cheers.filter((c) => !data.seenCheers.includes(`${c.from}:${c.day}`));
+  // Ett nytt diplom öppnas av sig självt en gång.
+  const newDiploma = busy ? undefined : finishedSeasons(data, today).filter((s) => !data.seenDiplomas.includes(s)).at(-1);
+  const shownDiploma = diploma ?? newDiploma;
+  const closeDiploma = () => {
+    finishedSeasons(data, today).forEach(actions.markDiplomaSeen);
+    setDiploma(null);
+  };
+  const report = busy || cheers.length > 0 ? null : weekToReport(data, today);
+  const selfId = sync.selfId || data.deviceId;
+  const newMedals = busy ? [] : earnedMedals(computeStats(data, today)).filter((id) => !data.seenMedals.includes(id));
+
+  return (
+    <div className="app-height flex flex-col overflow-hidden">
+      <main ref={main} className="safe-top flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto flex min-h-full max-w-[460px] flex-col px-4 pb-[calc(env(safe-area-inset-bottom,0px)+88px)]">
+          <TopBar streak={season.streak} />
+          {tab === 'trana' && <TrainTab data={data} season={season} nav={nav} />}
+          {tab === 'schema' && <ScheduleTab data={data} season={season} nav={nav} />}
+          {tab === 'deltagare' && <ParticipantsTab data={data} nav={nav} />}
+          {tab === 'utveckling' && <ProgressTab data={data} season={season} nav={nav} />}
+          {tab === 'profil' && <ProfileTab key={restoreCount()} data={data} onOpenLibrary={nav.openLibrary} />}
+        </div>
+      </main>
+      <BottomNav active={tab} onChange={setTab} />
+
+      {library && <ExerciseLibrary onClose={() => setLibrary(false)} />}
+      {passbank && <PassbankSheet onClose={() => setPassbank(false)} onOpenExtra={nav.openExtra} />}
+      {overview && (
+        <PassSheet day={overview === 'extra' ? undefined : season.days[overview - 1]} mode={data.mode} today={season.today}
+          onStart={() => start(overview)} onClose={() => setOverview(null)} />
+      )}
+      {test && <FitnessTest day={test.day} start={test.start} onClose={() => setTest(null)} />}
+      {session && (
+        <WorkoutPlayer key={session.id} session={session} onClose={() => setSession(null)} />
+      )}
+      {shownDiploma !== undefined && <DiplomaSheet season={shownDiploma} onClose={closeDiploma} />}
+      {cheers.length > 0 && (
+        <CheerDialog names={[...new Set(cheers.map((c) => c.name))]} onClose={() => actions.markCheersSeen(cheers.map((c) => `${c.from}:${c.day}`))} />
+      )}
+      {newMedals.length > 0 && cheers.length === 0 && !report && <NewMedals ids={newMedals} onClose={() => actions.markMedals(newMedals)} />}
+      {report && (
+        <WeekReport data={data} today={today} onClose={() => actions.markWeekSeen(report)}
+          rows={[...sync.rows.filter((r) => r.id !== selfId && r.name), buildRow(data, selfId, today)]} />
+      )}
+      {welcome && <Welcome onClose={() => setTab('trana')} />}
+      <Overlays />
+    </div>
+  );
+}

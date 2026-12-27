@@ -1,0 +1,230 @@
+/* Konto och synk mellan enheter. Allt krypteras i telefonen innan det skickas. */
+import { useSyncExternalStore } from 'react';
+import type { AppData } from '../types';
+import { actions, getData, subscribe } from '../state/store';
+import { decrypt, encrypt, newCode, parse, serialize, storageKey } from '../logic/backup';
+import { derive, loginName, newSalt } from '../logic/account';
+import { same } from '../logic/merge';
+import { syncRound } from './round';
+import { connected, rpc } from './supabase';
+
+type Status = 'av' | 'sparar' | 'sparad' | 'fel';
+let status: Status = getData().account ? 'sparad' : 'av';
+const listeners = new Set<() => void>();
+const set = (next: Status) => {
+  status = next;
+  listeners.forEach((l) => l());
+};
+
+/** Den version som telefonen och databasen senast hade gemensamt. */
+const BASE_KEY = 'form30:bas';
+let base: string | null = null;
+try {
+  base = localStorage.getItem(BASE_KEY);
+} catch { /* Spärrad lagring: allt jämförs mot databasen i stället. */ }
+function setBase(text: string | null) {
+  base = text;
+  try {
+    if (text === null) localStorage.removeItem(BASE_KEY);
+    else localStorage.setItem(BASE_KEY, text);
+  } catch { /* Se ovan. */ }
+}
+
+/** Jämför innehållet, inte texten: ordningen på fälten kan skilja mellan två enheter. */
+const isSaved = (text: string) => base !== null && (text === base || same(parse(text), parse(base)));
+
+interface Stored { rev: number; payload: string | null }
+
+/** Hämtar nyare uppgifter om det finns några och slår ihop dem med telefonens. */
+async function pull(code: string, rev: number): Promise<void> {
+  const row = await rpc<Stored | null>('form30_backup_load', { p_key: await storageKey(code), p_known: rev });
+  // Kontot är borttaget. Uppgifterna ligger kvar i telefonen och följer med om man skapar ett nytt.
+  if (!row) return actions.setAccount(null);
+  if (!row.payload) return;
+  const text = await decrypt(row.payload, code);
+  const theirs = parse(text);
+  if (!theirs || getData().account?.code !== code) return;
+  actions.mergeCloud(base ? parse(base) : null, theirs, row.rev);
+  setBase(text);
+}
+
+let running: Promise<void> | null = null;
+let again = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+async function run(fetchFirst: boolean): Promise<void> {
+  // Före allt annat, så att gamla uppgifter aldrig sparas efter en omstart.
+  await syncRound();
+  let look = fetchFirst;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { account } = getData();
+    if (!account) return set('av');
+    if (look) await pull(account.code, account.rev);
+    const now = getData();
+    if (now.account?.code !== account.code) return set('av');
+    const text = serialize(now);
+    if (isSaved(text)) return set('sparad');
+    set('sparar');
+    const rev = await rpc<number>('form30_backup_save', {
+      p_key: await storageKey(account.code), p_rev: now.account.rev, p_payload: await encrypt(text, account.code),
+    });
+    if (getData().account?.code !== account.code) return;
+    if (rev > 0) {
+      setBase(text);
+      actions.markSaved(rev);
+      look = false;
+    } else look = true; // En annan enhet hann före: hämta, slå ihop och försök igen.
+  }
+}
+
+export async function syncAccount(fetchFirst = true): Promise<void> {
+  if (!connected || !getData().account) return;
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = run(fetchFirst).catch(() => {
+    set('fel');
+    clearTimeout(timer);
+    timer = setTimeout(() => void syncAccount(), 60_000);
+  }).finally(() => {
+    running = null;
+    if (again) {
+      again = false;
+      void syncAccount();
+    }
+  });
+  return running;
+}
+
+const unsaved = () => !!getData().account && !isSaved(serialize(getData()));
+
+/** Klar när telefonen har fått det senaste från andra enheter, eller när det inte gick. */
+export async function startAccount(): Promise<void> {
+  if (!connected) return;
+  // Den som inte har konto än ska få gruppens startdag i välkomstguiden.
+  if (!getData().account) await syncRound().catch(() => {});
+  subscribe(() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (unsaved()) void syncAccount(false); }, 2000);
+  });
+  window.addEventListener('online', () => void syncAccount());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void syncAccount();
+    else if (unsaved()) void syncAccount(false);
+  });
+  await syncAccount();
+}
+
+export type SignupResult = 'klar' | 'upptaget' | 'fullt' | 'fel';
+export type LoginResult = 'klar' | 'saknas' | 'losenord' | 'last' | 'fel';
+
+export async function createAccount(name: string, password: string): Promise<SignupResult> {
+  try {
+    await syncRound();
+    const code = newCode();
+    const salt = newSalt();
+    const { proof, key } = await derive(password, salt);
+    const text = serialize({ ...getData(), name: name.trim().slice(0, 40) });
+    const result = await rpc<SignupResult>('form30_account_create', {
+      p_user: loginName(name), p_proof: proof, p_salt: salt, p_wrapped: await encrypt(code, key),
+      p_key: await storageKey(code), p_payload: await encrypt(text, code),
+    });
+    if (result !== 'klar') return result;
+    setBase(text);
+    actions.setName(name);
+    actions.setAccount({ user: loginName(name), code, rev: 1, savedAt: new Date().toISOString() });
+    set('sparad');
+    return 'klar';
+  } catch {
+    return 'fel';
+  }
+}
+
+async function open(user: string, code: string): Promise<LoginResult> {
+  const row = await rpc<Stored | null>('form30_backup_load', { p_key: await storageKey(code), p_known: 0 });
+  const text = row?.payload && await decrypt(row.payload, code);
+  const data = text && parse(text);
+  if (!row || !data) return 'saknas';
+  setBase(text);
+  actions.restore(data, { user, code, rev: row.rev, savedAt: new Date().toISOString() });
+  await syncRound();
+  set('sparad');
+  return 'klar';
+}
+
+export async function login(name: string, password: string): Promise<LoginResult> {
+  try {
+    const user = loginName(name);
+    const salt = await rpc<string | null>('form30_account_salt', { p_user: user });
+    if (!salt) return 'saknas';
+    const { proof, key } = await derive(password, salt);
+    const reply = await rpc<{ status: 'klar' | 'losenord' | 'last'; wrapped?: string }>('form30_account_login', { p_user: user, p_proof: proof });
+    return reply.wrapped ? await open(user, await decrypt(reply.wrapped, key)) : reply.status;
+  } catch {
+    return 'fel';
+  }
+}
+
+/** Kräver återställningskoden, som även ligger sparad i en inloggad telefon. */
+export async function setPassword(code: string, password: string): Promise<string | null> {
+  const salt = newSalt();
+  const { proof, key } = await derive(password, salt);
+  return rpc<string | null>('form30_account_password', {
+    p_key: await storageKey(code), p_proof: proof, p_salt: salt, p_wrapped: await encrypt(code, key),
+  });
+}
+
+/** Glömt lösenord: koden ger ett nytt lösenord och loggar in. */
+export async function recover(code: string, password: string): Promise<LoginResult> {
+  try {
+    const user = await setPassword(code, password);
+    return user ? await open(user, code) : 'saknas';
+  } catch {
+    return 'fel';
+  }
+}
+
+function clear() {
+  setBase(null);
+  actions.clearDevice();
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith('form30:fystest:')).forEach((k) => localStorage.removeItem(k));
+  } catch { /* Lagringen är spärrad. */ }
+  set('av');
+}
+
+/** Sparar det sista. Ger false om något inte hann sparas, och då loggas man inte ut. */
+export async function logout(force = false): Promise<boolean> {
+  if (!force) {
+    await running;
+    if (unsaved()) await syncAccount(false);
+    if (unsaved()) return false;
+  }
+  clear();
+  return true;
+}
+
+/** Raderar kontot, kopian och raden i topplistan. */
+export async function deleteAccount(): Promise<boolean> {
+  const { account, deviceId, secret } = getData();
+  if (!account) return false;
+  try {
+    await rpc('form30_account_remove', { p_key: await storageKey(account.code) });
+    await rpc('form30_remove', { p_id: deviceId, p_secret: secret });
+  } catch {
+    return false;
+  }
+  clear();
+  return true;
+}
+
+/** Läser in en kopia från fil. */
+export function importCopy(copy: Partial<AppData>) {
+  const { deviceId, secret, account } = getData();
+  // Med konto behålls raden i topplistan, så att den inte blir dubbel.
+  actions.restore(account ? { ...copy, deviceId, secret } : copy, account);
+}
+
+export const useAccountStatus = () =>
+  useSyncExternalStore((l) => { listeners.add(l); return () => void listeners.delete(l); }, () => status);

@@ -1,16 +1,158 @@
-## Hi there 👋
+# FORM 30
 
-<!--
-**FORM30/form30** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
+30 dagar · Kroppsvikt & Förbränning. React, TypeScript, Tailwind och Vite.
 
-Here are some ideas to get you started:
+## Kom igång
 
-- 🔭 I’m currently working on ...
-- 🌱 I’m currently learning ...
-- 👯 I’m looking to collaborate on ...
-- 🤔 I’m looking for help with ...
-- 💬 Ask me about ...
-- 📫 How to reach me: ...
-- 😄 Pronouns: ...
-- ⚡ Fun fact: ...
--->
+    npm install
+    npm run dev      # utveckling
+    npm test         # regeltester
+    npm run build    # färdig app i dist/
+
+## Lägg ut appen
+
+Appen ligger på GitHub Pages och databasen hos Supabase. Båda är gratis för en liten grupp.
+
+1. Skapa ett publikt repo som heter `form30` på GitHub och lägg in projektet.
+2. Kör `npm run release`. Den färdiga appen hamnar i `docs/`. Lägg in ändringen i repot.
+3. Välj i repot Settings, Pages, Deploy from a branch, `main` och `/docs`.
+
+Adressen blir `https://<användarnamn>.github.io/form30/`. En ny version läggs ut på samma
+sätt: ändra, kör `npm test` och `npm run release`, lägg in i repot. Adressen är densamma.
+
+Repot är publikt men innehåller inga hemligheter och inga uppgifter om deltagarna.
+
+## Databas (konton, topplista och hejarop)
+
+1. Skapa ett projekt på supabase.com.
+2. Kör hela `supabase/schema.sql` i SQL Editor. Den kan köras igen, befintliga
+   rader behålls.
+3. Kopiera `.env.example` till `.env.production` och fyll i projektets URL och publika
+   nyckel (anon eller publishable, aldrig service_role).
+4. Kör `npm run release`.
+
+Ett gratisprojekt pausas efter en vecka nästan utan användning. Uppgifterna finns kvar och
+projektet startas igen på supabase.com. Appen fungerar under tiden och synkar efteråt.
+
+## Pushnotiser
+
+1. Lägg in raderna `VAPID_SUBJECT` (appens https-adress), `CRON_SECRET` (en lång slumpad
+   text) och `FUNCTION_URL` (`https://PROJEKT.supabase.co/functions/v1/form30-push`) i
+   tabellen `form30_config`.
+2. Lägg upp funktionen `form30-push` utan JWT-kontroll. Den skyddas av `CRON_SECRET`.
+3. Kör `supabase/cron.sql`. Vid första körningen skapar funktionen `VAPID_PUBLIC_KEY` och
+   `VAPID_PRIVATE_KEY` i samma tabell.
+4. Lägg den publika nyckeln i `.env.production` som `VITE_VAPID_PUBLIC_KEY` och kör
+   `npm run release`. Den privata nyckeln får aldrig läggas i repot.
+
+Byt inte VAPID-nycklar senare. Då måste alla slå på notiser igen.
+
+## Uppdatera utan att störa deltagarna
+
+- Uppgifterna ligger i telefonen och i databasen, inte i appens filer. En ny version
+  ändrar dem inte.
+- Prova ändringen i testversionen (`npm run build:preview`) innan den läggs ut.
+- Byt aldrig adressen. Inloggningen och notiserna i telefonen hör ihop med den.
+- Telefonen hämtar den nya versionen i bakgrunden. Den tas i bruk när appen lämnas eller
+  startas nästa gång, utan någon fråga. Ett pågående pass, en öppen vy eller en påbörjad
+  inmatning avbryts aldrig.
+- Databasen: lägg till fält och funktioner, men ta inte bort eller byt namn på det som
+  äldre versioner använder. Nya fält till topplistan läggs i `stats` i `form30_save`.
+- Lagrade uppgifter: nya fält får standardvärden i `defaultData`. Byt aldrig betydelse
+  på ett befintligt fält.
+
+## Ny start för alla
+
+Det första kontot som skapas ansvarar för gruppen och ser "Ny start för alla" under Profil,
+Konto. Topplistan nollställs direkt i databasen (`form30_restart`). Varje telefon nollställer
+sig själv nästa gång den har nät (`src/sync/round.ts`) och behåller konto och inställningar.
+Byt ansvarig i tabellen `form30_accounts`, kolumnen `leader`.
+
+## Lättare varianter
+
+Varje övning har en lättare variant i `EASIER` i `src/data/exercises.ts`, med egen rörelse i
+`src/data/moves.ts` under `latt-<id>`.
+
+## Konton och synk
+
+Man loggar in med användarnamn och lösenord. Lösenordet lämnar aldrig telefonen: ur det
+räknas ett bevis för databasen och en nyckel som låser upp kontots återställningskod
+(PBKDF2, `src/logic/account.ts`). Koden krypterar alla uppgifter (AES-GCM) innan de skickas.
+Ingen, inte heller den som sköter databasen, kan läsa dem eller återskapa en kod.
+
+Telefonen sparar alltid lokalt först. Varje kopia har ett versionsnummer. Har en annan enhet
+hunnit före hämtas den versionen, ändringarna slås ihop (`src/logic/merge.ts`) och sparas igen.
+
+Tio felaktiga lösenord i rad låser inloggningen i 15 minuter. Högst 100 konton kan skapas.
+Gränserna finns i `supabase/schema.sql`.
+
+Utan databas (testversionen) finns inga konton. Då visar listan bara den egna raden. Endast namn, poäng, antal pass,
+streak, snittpoäng, stegsnitt, antal utmärkelser, veckans genomförda dagar och
+extra antal till veckomålet skickas. Fystestets resultat ingår aldrig.
+
+Den publika nyckeln följer med appen. Den som har den kan lägga till egna rader
+i listan men inte ändra andras. Gruppkoden är alltså inget lösenord.
+
+## Animationer och egna videor
+
+Alla 23 övningar har en inbyggd, ritad animation. Rörelserna finns i
+`src/data/moves.ts` och kroppens geometri i `src/logic/figure.ts`. Vill du visa egna filmer i stället, lägg filer i
+`public/media/` och peka på dem i `src/config/media.ts`. `.mp4`, `.webm`, GIF och
+Lottie stöds. GIF har ingen hastighetsstyrning.
+
+## Tal och pip
+
+Rösten säger bara Kör och Vila: `kor.mp3` och `vila.mp3` i `src/assets/rost/`. De är gjorda
+med rösten Lisa (Piper, `sv_SE-lisa-medium`). Byt ut en fil med samma namn för att ändra
+ljudet, till exempel mot en egen inspelning. Tonerna finns i `src/utils/audio.ts`.
+
+## Utmärkelser
+
+Gränserna ändras i `src/data/medals.ts`. Texterna bakom infosymbolen finns i
+`src/data/info.ts`.
+
+## Gemensamt veckomål
+
+Övningar och mål per person ändras i `src/data/teamGoals.ts`.
+
+## Vikt, midjemått och diplom
+
+Vikt, midjemått, längd och ålder ingår aldrig i topplistan. De finns bara i telefonen
+och i kontots krypterade kopia. Loggen visas inte i barnläge eller om åldern är under 18. Diplomet ritas
+i `src/utils/diploma.ts` och finns när dag 30 är genomförd eller har passerat.
+
+## Hejarop
+
+Kräver databasen. Mottagaren får en notis om de är påslagna, och ser annars hejaropet
+nästa gång appen öppnas.
+
+## Var finns vad
+
+| Mapp | Innehåll |
+| --- | --- |
+| `src/tabs/` | En fil per flik |
+| `src/components/` | Träningsspelare, fystest, bibliotek, Passbank, media |
+| `src/data/` | Övningar, fystestmoment, FAQ |
+| `src/logic/` | Passupplägg, timer, poäng, stegbank |
+| `src/state/` | Lagring i localStorage |
+| `src/sync/` | Konto, topplista och synk |
+| `supabase/` | Databasschema |
+
+## Tolkningar där kravlistan inte gav besked
+
+- Varje helt tusental steg ger 5 p, högst 50 p vid 10 000 steg (`stepPoints`).
+- Stegbankens veckor är kalenderveckor, måndag till söndag. Överskott fyller de
+  tidigaste svaga dagarna först, även dagar utan registrerade steg.
+- Ett Extra pass ger inga poäng när det genomförs. De 100 poängen delas ut när
+  reservpasset används. Reservpass kan inte ersätta ett fystest.
+- Extra pass Standard kan startas även på testdagar. Det ersätter inte testet.
+- Aktiviteter (powerwalk, cykling, löpning och egna) läggs till för hand efter
+  genomförandet. Det äldsta reservpasset används först.
+- Topplistan använder kalenderveckor, måndag till söndag. Passerade dagar utan steg räknas som 0.
+- En sjukdag ger inga passpoäng, bryter inte streaken och räknar stegen.
+- Ett vanligt pass räknas på sin egen dag eller upp till två dagar i förväg
+  (`ADVANCE_DAYS`). Körs det en annan dag kan det sparas i Passbanken.
+- Säsong 2 visas från dag 21 (`NEXT_SEASON_DAY`). Efter dag 30 fortsätter nästa
+  omgång av sig själv med samma upplägg. Poäng och historik ligger kvar.
+- Spelaren pausar om appen hamnar i bakgrunden.
+- Ett pass räknas som genomfört även om man hoppar framåt med "Nästa".

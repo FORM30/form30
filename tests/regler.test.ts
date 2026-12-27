@@ -1,0 +1,536 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { EXERCISES, BY_ID, EASIER, easierId, WARMUP } from '../src/data/exercises';
+import { teamTotals, weekExtras } from '../src/logic/team';
+import { buildPhases, getExtraWorkout, getWorkout, isFitnessDay, structureLabel, totalSeconds, type Workout } from '../src/logic/program';
+import { stepPoints, canRecord, computeSeason, standing } from '../src/logic/scoring';
+import { addDays, calendarDates, isoWeek, periodTitle, weekdayIndex, todayKey } from '../src/logic/date';
+import { weeklyStepAverages } from '../src/logic/steps';
+import { passLabel } from '../src/data/activities';
+import { MOVES } from '../src/data/moves';
+import { BONES, size, sub, type Limb, type V } from '../src/logic/figure';
+import { improvement } from '../src/logic/fitness';
+import { computeStats, weekSummaries } from '../src/logic/stats';
+import { earnedMedals } from '../src/data/medals';
+import { bmi, bodyLogVisible, bodySeries, parseNumber, scale } from '../src/logic/body';
+import { diplomaData, finishedSeasons } from '../src/logic/diploma';
+import { decrypt, encrypt, formatCode, newCode, parse, readCode, serialize, storageKey } from '../src/logic/backup';
+import { checkSignup, derive, loginName } from '../src/logic/account';
+import { merge, same } from '../src/logic/merge';
+import * as timer from '../src/logic/timer';
+import { buildIcs } from '../src/utils/ics';
+import type { AppData, Mode } from '../src/types';
+
+const store = new Map<string, string>();
+vi.stubGlobal('localStorage', {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => void store.set(k, v),
+  removeItem: (k: string) => void store.delete(k),
+});
+
+let lib: typeof import('../src/state/store');
+let sync: typeof import('../src/sync/sync');
+beforeAll(async () => {
+  lib = await import('../src/state/store');
+  sync = await import('../src/sync/sync');
+});
+
+const start = '2027-01-04';
+const data = (patch: Partial<AppData> = {}): AppData => ({ ...lib.defaultData(), startDate: start, ...patch });
+const steps = (list: number[]) => Object.fromEntries(list.map((n, i) => [addDays(start, i), { steps: n }]));
+
+const all: [Mode, number, Workout][] = (['vuxen', 'barn'] as Mode[]).flatMap((mode) => [
+  ...Array.from({ length: 30 }, (_, i) => i + 1)
+    .filter((day) => !isFitnessDay(mode, day))
+    .map((day): [Mode, number, Workout] => [mode, day, getWorkout(mode, day)]),
+  [mode, 0, getExtraWorkout(mode)] as [Mode, number, Workout],
+]);
+
+describe('katalog', () => {
+  it('har exakt 23 övningar och inget skridskohopp', () => {
+    expect(EXERCISES).toHaveLength(23);
+    expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(23);
+    expect(JSON.stringify(EXERCISES).toLowerCase()).not.toContain('skridsko');
+    const count = (c: string) => EXERCISES.filter((e) => e.category === c).length;
+    expect([count('Puls'), count('Ben'), count('Överkropp'), count('Bål')]).toEqual([7, 7, 4, 5]);
+    const used = new Set(all.flatMap(([, , w]) => w.exercises));
+    expect(EXERCISES.filter((e) => !used.has(e.id)).map((e) => e.id)).toEqual([]);
+  });
+});
+
+describe('passupplägg', () => {
+  it('är exakt 900 s för vuxen och 600 s för barn', () => {
+    for (const [mode, , w] of all) expect(totalSeconds(w)).toBe(mode === 'vuxen' ? 900 : 600);
+  });
+  it('följer veckornas tider', () => {
+    expect(structureLabel(getWorkout('vuxen', 2))).toBe('3 varv × 5 övningar · 40s / 20s · 15:00');
+    expect(structureLabel(getWorkout('vuxen', 8))).toBe('2 varv × 7 övningar · 45s / 20s · 15:00');
+    expect(structureLabel(getWorkout('vuxen', 16))).toBe('2 varv × 7 övningar · 50s / 15s · 15:00');
+    expect(structureLabel(getWorkout('vuxen', 23))).toBe('4 varv × 4 övningar · 45s / 10s · 15:00');
+    expect(structureLabel(getWorkout('barn', 15))).toBe('2 varv × 5 övningar · 40s / 20s · 10:00');
+    expect(structureLabel(getWorkout('barn', 16))).toBe('2 varv × 6 övningar · 35s / 15s · 10:00');
+  });
+  it('har rätt antal övningar och alternerar belastning, även över varvgränsen', () => {
+    for (const [mode, day, w] of all) {
+      expect(w.exercises, `${mode} ${day}`).toHaveLength(w.structure.count);
+      w.exercises.forEach((id, i) => {
+        const next = w.exercises[(i + 1) % w.exercises.length];
+        expect(BY_ID[id].load, `${mode} dag ${day}: ${id} → ${next}`).not.toBe(BY_ID[next].load);
+      });
+    }
+  });
+  it('har ingen vila efter sista övningen', () => {
+    expect(buildPhases(getWorkout('vuxen', 2)).at(-1)!.kind).toBe('work');
+  });
+});
+
+describe('timer', () => {
+  it('går igenom hela passet på exakt tid, även efter en lång lucka', () => {
+    const phases = buildPhases(getWorkout('vuxen', 2));
+    const s = timer.startTimer(phases, 0);
+    expect(timer.tick(phases, s, 909_999).finished).toBe(false);
+    expect(timer.tick(phases, s, 910_000).finished).toBe(true);
+  });
+  it('står stilla vid paus', () => {
+    const phases = buildPhases(getWorkout('barn', 2));
+    const paused = timer.pause(timer.startTimer(phases, 0), 4000);
+    expect(timer.tick(phases, paused, 999_999)).toBe(paused);
+    expect(timer.resume(paused, 100_000).endsAt).toBe(106_000);
+  });
+});
+
+describe('poäng och stegbank', () => {
+  it('ger 5 p per helt tusental steg, avrundat nedåt, med tak vid 10 000', () => {
+    const s = computeSeason(data({ days: steps([5000]) }), start);
+    expect(s.days[0].stepPoints).toBe(25);
+    expect([0, 999, 1000, 4999, 7900, 9999, 10_000, 30_000].map(stepPoints)).toEqual([0, 0, 5, 20, 35, 45, 50, 50]);
+    expect(computeSeason(data({ days: steps([20000]) }), start).days[0].stepPoints).toBe(50);
+  });
+  it('fyller svagare dagar inom samma vecka men inte nästa', () => {
+    const list = [3000, 14000, 0, 0, 0, 0, 12000, 1000];
+    const s = computeSeason(data({ days: steps(list) }), addDays(start, 7));
+    // Överskott vecka 1: 4 000 + 2 000 = 6 000
+    expect(s.days.slice(0, 8).map((d) => d.counted)).toEqual([9000, 10000, 0, 0, 0, 0, 10000, 1000]);
+    expect(s.stepBank).toBe(0);
+  });
+  it('fyller aldrig framtida dagar', () => {
+    const s = computeSeason(data({ days: steps([20000]) }), start);
+    expect(s.days[1].points).toBe(0);
+    expect(s.stepBank).toBe(10000);
+  });
+  it('ger högst 150 p per dag', () => {
+    const d = steps([11000]);
+    const s = computeSeason(data({ days: { [start]: { ...d[start], pass: { kind: 'pass', mode: 'vuxen', at: '' } } } }), start);
+    expect(s.points).toBe(150);
+  });
+  it('ger 100 p för fystest utan att avslöja resultatet', () => {
+    const d = data({ name: 'Test', fitness: { 1: { values: [31, 42, 77, 53, 29, 17], savedAt: '' } } });
+    expect(computeSeason(d, start).points).toBe(100);
+    const row = sync.buildRow(d, 'x', start);
+    expect(JSON.stringify(row)).not.toMatch(/31|42|77|53|29|17/);
+    expect(Object.keys(row).sort()).toEqual(['average', 'averageSteps', 'id', 'medals', 'name', 'passes', 'points', 'round', 'since', 'streak', 'streakDate', 'weekExtras', 'weekSteps', 'weeks']);
+  });
+});
+
+describe('streak och passbank', () => {
+  it('bryts inte av sjukdag eller av att dagens pass återstår', () => {
+    const pass = { pass: { kind: 'pass' as const, mode: 'vuxen' as const, at: '' } };
+    const days = { [addDays(start, 0)]: pass, [addDays(start, 1)]: { sick: true }, [addDays(start, 2)]: pass };
+    expect(computeSeason(data({ days }), addDays(start, 3)).streak).toBe(2);
+    expect(computeSeason(data({ days }), addDays(start, 4)).streak).toBe(0);
+  });
+  it('rymmer högst 3 reservpass, kan raderas, användas och ångras', () => {
+    const a = lib.actions;
+    a.reset();
+    for (let i = 0; i < 5; i++) a.addReserve('vuxen');
+    expect(lib.getData().passbank).toHaveLength(3);
+    a.removeReserve(lib.getData().passbank[0].id);
+    expect(lib.getData().passbank).toHaveLength(2);
+    a.useReserve(lib.getData().startDate);
+    expect(lib.getData().passbank).toHaveLength(1);
+    expect(computeSeason(lib.getData(), lib.getData().startDate).points).toBe(100);
+    a.undoReserve(lib.getData().startDate);
+    expect(lib.getData().passbank).toHaveLength(2);
+    expect(computeSeason(lib.getData(), lib.getData().startDate).points).toBe(0);
+  });
+  it('sparar aktiviteter och egna alternativ i Passbanken', () => {
+    const a = lib.actions;
+    a.reset();
+    a.addOption('  Simning  ', 45);
+    expect(lib.getData().options).toMatchObject([{ name: 'Simning', minutes: 45 }]);
+    a.addReserve('vuxen', lib.getData().options[0]);
+    a.addReserve('barn');
+    expect(lib.getData().passbank.map(passLabel)).toEqual(['Simning 45 min', 'Extra pass Standard 10 min']);
+    a.removeOption(lib.getData().options[0].id);
+    expect(lib.getData().options).toEqual([]);
+    a.useReserve(lib.getData().startDate);
+    expect(lib.getData().days[lib.getData().startDate].pass?.reserve?.name).toBe('Simning');
+  });
+  it('fortsätter med nästa säsong av sig själv efter dag 30 och behåller allt', () => {
+    const a = lib.actions;
+    a.reset();
+    const first = lib.getData().startDate;
+    a.completePass(addDays(first, 1), 'vuxen');
+    a.saveFitness(1, [10, 20, 60, 30, 30, 8]);
+    a.addReserve('vuxen');
+    const before = lib.getData();
+    a.continueSeason(addDays(first, 29));
+    expect(lib.getData()).toBe(before);
+    a.continueSeason(addDays(first, 30));
+    const after = lib.getData();
+    expect(after).toMatchObject({ season: 2, startDate: addDays(first, 30), days: before.days, passbank: before.passbank, fitness: {} });
+    expect(standing(after, computeSeason(after, after.startDate))).toEqual({ points: 200, passes: 2, average: 6.7 });
+    expect(computeStats(after, after.startDate)).toMatchObject({ passes: 2, bestPushUps: 10, bestStreak: 2 });
+    a.continueSeason(addDays(first, 95));
+    expect(lib.getData()).toMatchObject({ season: 4, startDate: addDays(first, 90) });
+  });
+  it('tar inte emot ett startdatum som gör att omgången redan är slut', () => {
+    const a = lib.actions;
+    a.reset();
+    const today = lib.getData().startDate;
+    a.setStartDate(addDays(today, -30));
+    expect(lib.getData().startDate).toBe(today);
+    a.setStartDate(addDays(today, -29));
+    expect(lib.getData().startDate).toBe(addDays(today, -29));
+  });
+  it('loggar aktiviteter även när Passbanken är full och räknar dem en gång', () => {
+    const a = lib.actions;
+    a.reset();
+    const today = lib.getData().startDate;
+    const run = { name: 'Löpning', minutes: 24 };
+    for (let i = 0; i < 4; i++) a.addReserve('vuxen', run);
+    a.addReserve('vuxen');
+    expect(lib.getData().passbank).toHaveLength(3);
+    a.useReserve(today);
+    expect(computeStats(lib.getData(), today).activity('Löpning')).toBe(4);
+    expect(computeStats(lib.getData(), today).minutes).toBe(96);
+    a.removeReserve(lib.getData().activities.at(-1)!.id);
+    expect(computeStats(lib.getData(), today).activity('Löpning')).toBe(3);
+  });
+  it('kan radera ett sparat pass och ett fystest', () => {
+    const a = lib.actions;
+    a.reset();
+    const today = lib.getData().startDate;
+    a.completePass(today, 'barn');
+    a.removePass(today);
+    a.saveFitness(1, [1, 1, 1, 1, 1, 1]);
+    a.removeFitness(1);
+    expect(computeSeason(lib.getData(), today).points).toBe(0);
+  });
+});
+
+describe('fystest och kalender', () => {
+  it('räknar förbättring mot föregående test', () => {
+    const fitness = { 1: { values: [10, 20, 60, 30, 0, 8], savedAt: '' }, 15: { values: [12, 19, 90, 30, 5, 10], savedAt: '' } };
+    expect([0, 1, 2, 3, 4, 5].map((i) => improvement(fitness, 15, i))).toEqual([20, -5, 50, 0, null, 25]);
+    expect(improvement(fitness, 1, 0)).toBeNull();
+  });
+  it('skapar en daglig påminnelse i 30 dagar', () => {
+    const ics = buildIcs(start, '07:30', 'abc');
+    expect(ics).toContain('DTSTART:20270104T073000\r\n');
+    expect(ics).toContain('RRULE:FREQ=DAILY;COUNT=30\r\n');
+  });
+});
+
+describe('kalendervy', () => {
+  it('visar hela veckor från måndag till söndag', () => {
+    const cells = calendarDates('2026-12-27', 30);
+    expect(cells).toHaveLength(42);
+    expect([cells[0], cells[6], cells.at(-1)]).toEqual(['2026-12-21', '2026-12-27', '2027-01-31']);
+    cells.forEach((date, i) => expect(weekdayIndex(date)).toBe(i % 7));
+  });
+  it('anger periodens månader', () => {
+    expect(periodTitle('2026-12-27', '2027-01-25')).toBe('December 2026 – januari 2027');
+    expect(periodTitle('2027-03-15', '2027-04-13')).toBe('Mars – april 2027');
+    expect(periodTitle('2027-04-01', '2027-04-30')).toBe('April 2027');
+  });
+});
+
+describe('steglista', () => {
+  it('räknar ISO-veckor över årsskiftet', () => {
+    expect(isoWeek('2026-12-27')).toMatchObject({ id: '2026-W52', monday: '2026-12-21' });
+    expect(isoWeek('2026-12-28')).toMatchObject({ id: '2026-W53', week: 53 });
+    expect(isoWeek('2027-01-04')).toMatchObject({ id: '2027-W01', week: 1 });
+  });
+  it('tar snittet av faktiska steg utan tak och utan Stegbank', () => {
+    const d = data({ days: steps([14000, 0, 4000, 0, 0, 0, 0, 9000]) });
+    expect(weeklyStepAverages(d, addDays(start, 7))).toEqual({ '2027-W01': 2571, '2027-W02': 9000 });
+  });
+  it('räknar inte dagens steg förrän de är sparade', () => {
+    const d = data({ days: steps([6000]) });
+    expect(weeklyStepAverages(d, addDays(start, 1))).toEqual({ '2027-W01': 6000 });
+    expect(weeklyStepAverages(d, addDays(start, 2))).toEqual({ '2027-W01': 3000 });
+  });
+});
+
+describe('animationer', () => {
+  it('finns för alla 23 övningar och håller armar och ben hela', () => {
+    expect(EASIER.map((e) => e.id)).toEqual(EXERCISES.map((e) => easierId(e.id)));
+    expect(Object.keys(MOVES).sort()).toEqual([...EXERCISES, ...WARMUP, ...EASIER].map((e) => e.id).sort());
+    for (const [id, move] of Object.entries(MOVES)) {
+      for (let phase = 0; phase < 1; phase += 0.05) {
+        const s = move.at(phase);
+        const check = ([root, joint, end]: Limb<V>, first: number, second: number) => {
+          expect(size(sub(joint, root)), id).toBeCloseTo(first, 1);
+          expect(size(sub(end, joint)), id).toBeCloseTo(second, 1);
+          // Ingen led eller fot får gå ned genom golvet.
+          expect(Math.min(joint[1], end[1]), `${id} ${phase.toFixed(2)}`).toBeGreaterThan(1.5);
+        };
+        s.legs.forEach((l) => check(l, BONES.thigh, BONES.shin));
+        s.arms.forEach((l) => check(l, BONES.upperArm, BONES.forearm));
+        expect([...s.head, ...s.toes.flat()].every(Number.isFinite), id).toBe(true);
+      }
+    }
+  });
+});
+
+describe('pass i förväg och Säsong 2', () => {
+  const pass = { pass: { kind: 'pass' as const, mode: 'vuxen' as const, at: '' } };
+  it('kan göras på dagen och upp till två dagar i förväg', () => {
+    expect([4, 5, 6, 7, 8].map((day) => canRecord(day, 5))).toEqual([false, true, true, true, false]);
+  });
+  it('räknas på passets egen dag och håller streaken vid liv', () => {
+    const days = { [start]: pass, [addDays(start, 1)]: pass };
+    const early = computeSeason(data({ days }), start);
+    expect(early.days[1]).toMatchObject({ done: 'pass', points: 100 });
+    expect(early).toMatchObject({ streak: 1, streakDate: addDays(start, 1) });
+    expect(computeSeason(data({ days }), addDays(start, 1)).streak).toBe(2);
+  });
+  it('visar nästa säsong från dag 21', () => {
+    expect(computeSeason(data(), addDays(start, 19)).nextSeasonVisible).toBe(false);
+    expect(computeSeason(data(), addDays(start, 20)).nextSeasonVisible).toBe(true);
+  });
+  it('håller Stegbanken inom måndag till söndag även när omgången börjar mitt i veckan', () => {
+    const friday = '2027-01-08';
+    const days = Object.fromEntries([12000, 0, 6000, 3000].map((n, i) => [addDays(friday, i), { steps: n }]));
+    const s = computeSeason(data({ startDate: friday, days }), addDays(friday, 3));
+    expect(s.days.slice(0, 4).map((d) => d.counted)).toEqual([10000, 2000, 6000, 3000]);
+    expect(s.days.slice(0, 4).map((d) => d.fromBank)).toEqual([0, 2000, 0, 0]);
+  });
+});
+
+describe('uppvärmning, tal, snitt och veckomål', () => {
+  it('lägger uppvärmningen före passet utan att ändra passets tid', () => {
+    const w = getWorkout('vuxen', 2);
+    const phases = buildPhases(w, true);
+    expect(phases.slice(0, 5).map((p) => p.kind)).toEqual(['warmup', 'warmup', 'warmup', 'warmup', 'prep']);
+    expect(phases.slice(0, 4).reduce((sum, p) => sum + p.seconds, 0)).toBe(120);
+    expect(phases.slice(4)).toEqual(buildPhases(w));
+    const jumped = timer.jumpTo(phases, timer.startTimer(phases, 0), 4, 5000);
+    expect(jumped).toMatchObject({ index: 4, endsAt: 15_000 });
+  });
+  it('säger bara Kör och Vila', () => {
+    expect(Object.keys(import.meta.glob('../src/assets/rost/*.mp3')).map((p) => p.split('/').pop())).toEqual(['kor.mp3', 'vila.mp3']);
+  });
+  it('räknar snittet på dagar sedan start', () => {
+    const pass = { pass: { kind: 'pass' as const, mode: 'vuxen' as const, at: '' } };
+    const d = data({ days: { [start]: pass, [addDays(start, 1)]: pass, [addDays(start, 4)]: pass } });
+    const at = (n: number) => standing(d, computeSeason(d, addDays(start, n))).average;
+    // Dag 3 har inga poäng än och räknas först när den har passerat. Pass i förväg räknas på sin dag.
+    expect([at(0), at(2), at(3)]).toEqual([100, 100, 66.7]);
+  });
+  it('summerar gruppens extra antal per vecka', () => {
+    const entry = (date: string, kind: string, amount: number) => ({ id: date + kind, date, kind, amount });
+    const d = data({ extras: [entry(start, 'armhavningar', 15), entry(addDays(start, 2), 'armhavningar', 20), entry(addDays(start, -1), 'situps', 9)] });
+    const mine = { weekExtras: weekExtras(d, addDays(start, 3)) };
+    const other = { weekExtras: { '2027-W01': { armhavningar: 100, planka: 60 } } };
+    expect(teamTotals([mine, other], '2027-W01')).toEqual({ armhavningar: 135, situps: 0, knaboj: 0, planka: 60 });
+  });
+});
+
+describe('statistik och utmärkelser', () => {
+  const pass = (at = '') => ({ pass: { kind: 'pass' as const, mode: 'vuxen' as const, at } });
+  it('sammanfattar veckan för topplistan', () => {
+    const days = { [start]: { ...pass(), steps: 10000 }, [addDays(start, 2)]: pass(), [addDays(start, 7)]: pass() };
+    const s = computeSeason(data({ days }), addDays(start, 7));
+    expect(weekSummaries(s.days)['2027-W01']).toEqual({ points: 250, passes: 2, done: 0b101 });
+    expect(weekSummaries(s.days)['2027-W02']).toEqual({ points: 100, passes: 1, done: 0b1 });
+  });
+  it('ger valörer för streak, hel vecka, morgonpass och comeback', () => {
+    const early = new Date(2027, 0, 4, 6, 30).toISOString();
+    const days = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [addDays(start, i), pass(i === 0 ? early : '')]));
+    delete days[addDays(start, 7)];
+    const stats = computeStats(data({ days }), addDays(start, 8));
+    expect(stats).toMatchObject({ bestStreak: 7, perfectWeeks: 1, early: 1, comebacks: 1, completion: 89 });
+    expect(earnedMedals(stats)).toEqual(['streak:1', 'streak:2', 'pass:1', 'vecka:1', 'morgon:1', 'comeback:1']);
+  });
+  it('räknar ett pass i förväg men inte dagar som inte har varit', () => {
+    const stats = computeStats(data({ days: { [start]: pass(), [addDays(start, 1)]: pass() } }), start);
+    expect(stats).toMatchObject({ passes: 2, bestStreak: 2, completion: 100, comebacks: 0 });
+  });
+  it('ger ingen stegvecka förrän hela veckan har passerat', () => {
+    const d = data({ days: steps([9000, 9000, 9000, 9000, 9000, 9000, 9000]) });
+    expect(computeStats(d, addDays(start, 6)).bestStepWeek).toBe(0);
+    expect(computeStats(d, addDays(start, 7)).bestStepWeek).toBe(9000);
+  });
+  it('jämför fystest med föregående test', () => {
+    const fitness = { 1: { values: [20, 20, 60, 30, 30, 8], savedAt: '' }, 15: { values: [25, 20, 90, 30, 30, 8], savedAt: '' } };
+    expect(computeStats(data({ fitness }), addDays(start, 15))).toMatchObject({ bestImprovement: 50, bestPushUps: 25, bestPlank: 90 });
+  });
+});
+
+describe('vikt och midjemått', () => {
+  it('räknar BMI och läser tal med komma', () => {
+    expect(bmi(80, 180)).toBe(24.7);
+    expect([parseNumber('84,25'), parseNumber('84.2'), parseNumber(''), parseNumber('1,2,3')]).toEqual([84.3, 84.2, null, null]);
+  });
+  it('visar varje loggat värde', () => {
+    const body = { [start]: { weight: 80 }, [addDays(start, 2)]: { weight: 81, waist: 90 }, [addDays(start, 7)]: { weight: 79 } };
+    expect(bodySeries(data({ body }), 'vikt').map((p) => p.value)).toEqual([80, 81, 79]);
+    expect(bodySeries(data({ body }), 'bmi')).toEqual([]);
+    expect(bodySeries(data({ body, height: 180 }), 'bmi')[0].value).toBe(24.7);
+  });
+  it('skickas aldrig till databasen och visas inte för barn', () => {
+    const d = data({ name: 'Test', body: { [start]: { weight: 87.6, waist: 93.4 } }, height: 187, age: 46, goalWeight: 81.9 });
+    expect(JSON.stringify(sync.buildRow(d, 'x', start))).not.toMatch(/87\.6|93\.4|187|46|81\.9/);
+    expect([bodyLogVisible(d), bodyLogVisible({ ...d, age: 15 }), bodyLogVisible({ ...d, mode: 'barn' })]).toEqual([true, false, false]);
+  });
+  it('ger jämna skalsteg som täcker värdena', () => {
+    expect(scale([98, 115.7])).toEqual([95, 100, 105, 110, 115, 120]);
+    expect(scale([80])).toEqual([80, 80.5, 81]);
+  });
+});
+
+describe('diplom och hejarop', () => {
+  const pass = { pass: { kind: 'pass' as const, mode: 'vuxen' as const, at: '' } };
+  it('finns när dag 30 är genomförd eller har passerat', () => {
+    const last = { [addDays(start, 29)]: pass };
+    expect(finishedSeasons(data({ days: last }), addDays(start, 28))).toEqual([]);
+    expect(finishedSeasons(data(), addDays(start, 29))).toEqual([]);
+    expect(finishedSeasons(data({ days: last, mode: 'barn' }), addDays(start, 29))).toEqual([1]);
+  });
+  it('räknar bara den valda säsongen', () => {
+    const second = addDays(start, 30);
+    const fitness = { 1: { values: [10, 1, 1, 1, 1, 1], savedAt: '' }, 30: { values: [15, 1, 1, 1, 1, 1], savedAt: '' } };
+    const d = data({
+      season: 2, startDate: second, history: [{ season: 1, startDate: start, points: 300, passes: 3, fitness }],
+      days: { [addDays(start, 1)]: { ...pass, steps: 10000 }, [second]: { ...pass, steps: 20000 } },
+    });
+    const result = diplomaData(d, 1);
+    expect(result.state).toMatchObject({ points: 350, passes: 3 });
+    expect(result.stats.totalSteps).toBe(10000);
+    expect(result.tests!.map((t) => t.values[0])).toEqual([10, 15]);
+  });
+  it('visar Heja bara för den som missade gårdagen utan sjukdag', () => {
+    const at = (days: AppData['days'], n: number) => sync.missedYesterday(sync.buildRow(data({ days }), 'x', addDays(start, n)), addDays(start, n));
+    expect(at({}, 0)).toBe(false);
+    expect(at({}, 1)).toBe(true);
+    expect(at({ [start]: pass }, 1)).toBe(false);
+    expect(at({ [start]: { sick: true } }, 1)).toBe(false);
+    // Raden kan vara gammal om personen inte har öppnat appen.
+    const old = sync.buildRow(data({ days: { [start]: pass } }), 'x', start);
+    expect([sync.missedYesterday(old, addDays(start, 1)), sync.missedYesterday(old, addDays(start, 2))]).toEqual([false, true]);
+  });
+});
+
+describe('säkerhetskopia', () => {
+  it('ger en kod som går att skriva av', () => {
+    const code = newCode();
+    expect(formatCode(code)).toMatch(/^([A-HJ-NP-Z2-9]{5}-){3}[A-HJ-NP-Z2-9]{5}$/);
+    expect(readCode(` ${formatCode(code).toLowerCase()} `)).toBe(code);
+    expect([readCode('ABC'), readCode('0'.repeat(20))]).toEqual([null, null]);
+  });
+  it('krypterar så att bara rätt kod öppnar kopian', async () => {
+    const [code, other] = [newCode(), newCode()];
+    const text = serialize(data({ name: 'Åsa', body: { [start]: { weight: 87.6 } } }));
+    const payload = await encrypt(text, code);
+    expect(payload).not.toContain('87.6');
+    expect(await decrypt(payload, code)).toBe(text);
+    await expect(decrypt(payload, other)).rejects.toThrow();
+    expect(await storageKey(code)).toMatch(/^[0-9a-f]{64}$/);
+    expect(await storageKey(code)).not.toContain(code.toLowerCase());
+  });
+  it('återställer allt men behåller inte koden eller notiserna i kopian', () => {
+    const a = lib.actions;
+    a.reset();
+    a.setName('Anna');
+    a.saveBody(lib.getData().startDate, { weight: 80 });
+    a.setPush({ on: true });
+    a.setAccount({ user: 'anna', code: 'X'.repeat(20), rev: 1, savedAt: '' });
+    const before = lib.getData();
+    const file = serialize(before);
+    expect(file).not.toContain('XXXXX');
+    a.reset();
+    a.restore(parse(file)!, null);
+    expect(lib.getData()).toEqual({ ...before, account: null, push: { ...before.push, on: false } });
+  });
+  it('läser äldre kopior och avvisar annat', () => {
+    const old = { version: 1, deviceId: 'a', secret: 'b', startDate: start, days: {}, fitness: {} };
+    lib.actions.restore(parse(JSON.stringify({ app: 'form30', data: old }))!, null);
+    expect(lib.getData()).toMatchObject({ deviceId: 'a', passbank: [], push: { reminder: true } });
+    for (const bad of ['', '{}', '[]', '{"app":"form30","data":{}}', JSON.stringify({ app: 'form30', data: { ...old, days: [] } })]) expect(parse(bad)).toBeNull();
+  });
+});
+
+describe('konto och synk mellan enheter', () => {
+  const base = { steps: 1, days: { a: { steps: 1 }, b: { pass: { at: 'x' } } }, passbank: [{ id: '1' }, { id: '2' }], medals: ['m1'] };
+  it('behåller det som har ändrats på båda enheterna', () => {
+    const mine = { ...base, days: { ...base.days, a: { steps: 1, sick: true } }, passbank: [{ id: '1' }, { id: '2' }, { id: '3' }], medals: ['m1', 'm2'] };
+    const theirs = { ...base, days: { ...base.days, a: { steps: 900 }, c: { steps: 5 } }, passbank: [{ id: '2' }], medals: ['m1', 'm3'] };
+    expect(merge(base, mine, theirs)).toEqual({
+      steps: 1, days: { a: { steps: 900, sick: true }, b: { pass: { at: 'x' } }, c: { steps: 5 } },
+      passbank: [{ id: '2' }, { id: '3' }], medals: ['m1', 'm3', 'm2'],
+    });
+  });
+  it('raderar det som raderats på den ena enheten men aldrig en nyare ändring', () => {
+    const { b: _b, ...days } = base.days;
+    expect(merge(base, { ...base, days }, { ...base, steps: 2 })).toEqual({ ...base, steps: 2, days });
+    expect(merge({ a: { n: 1 } }, {}, { a: { n: 2 } })).toEqual({ a: { n: 2 } });
+    expect(merge(undefined, { a: 1 }, { a: 2, okant: 3 })).toEqual({ a: 1, okant: 3 });
+  });
+  it('blir lika på båda enheterna och stannar där', () => {
+    const [m, t] = [{ ...base, steps: 7 }, { ...base, days: { ...base.days, d: { steps: 3 } } }];
+    const first = merge(base, m, t);
+    expect(same(merge(t, first, first), first)).toBe(true);
+    expect(same(merge(base, t, first), first)).toBe(true);
+    expect(same({ a: 1, b: [1] }, { b: [1], a: 1 })).toBe(true);
+  });
+  it('räknar fram skilda nycklar ur lösenordet', async () => {
+    const [one, two, wrong] = await Promise.all([derive('hemligt123', 'salt'), derive('hemligt123', 'annat'), derive('hemligt124', 'salt')]);
+    expect(one.proof).toMatch(/^[0-9a-f]{64}$/);
+    expect(new Set([one.proof, one.key, two.proof, wrong.proof, wrong.key]).size).toBe(5);
+    const code = newCode();
+    expect(await decrypt(await encrypt(code, one.key), one.key)).toBe(code);
+  });
+  it('godtar bara rimliga konton', () => {
+    expect(loginName('  Åsa   Berg ')).toBe('åsa berg');
+    expect(checkSignup('Anna', 'langtlosen')).toBeNull();
+    expect([checkSignup('A', 'langtlosen'), checkSignup('Anna', 'kort'), checkSignup('Annabella', 'annabella')].every(Boolean)).toBe(true);
+  });
+  it('byter identitet vid utloggning och behåller enhetens egna val vid synk', () => {
+    const a = lib.actions;
+    a.reset();
+    a.setPush({ on: true });
+    a.setAccount({ user: 'anna', code: 'X'.repeat(20), rev: 1, savedAt: '' });
+    const before = lib.getData();
+    a.mergeCloud(parse(serialize(before)), parse(serialize({ ...before, name: 'Anna', push: { ...before.push, cheer: false } }))!, 4);
+    expect(lib.getData()).toMatchObject({ name: 'Anna', push: { on: true, cheer: false }, account: { rev: 4, user: 'anna' } });
+    a.clearDevice();
+    expect(lib.getData()).toMatchObject({ name: '', account: null, seenWelcome: false });
+    expect(lib.getData().deviceId).not.toBe(before.deviceId);
+  });
+  it('nollställer allt som är loggat vid ny start men behåller konto och inställningar', () => {
+    const a = lib.actions;
+    a.clearDevice();
+    a.setName('Anna');
+    a.markWelcomeSeen();
+    a.setVoice(false);
+    a.setEasier(['armhavningar'], true);
+    a.setAccount({ user: 'anna', code: 'X'.repeat(20), rev: 3, savedAt: '' });
+    const old = lib.getData();
+    a.completePass(old.startDate, 'vuxen');
+    a.saveSteps(old.startDate, 9000);
+    a.saveFitness(1, [1, 2, 3, 4, 5, 6]);
+    a.addReserve('vuxen');
+    const logged = lib.getData();
+    const later = addDays(todayKey(), 5);
+    a.applyRound(1, later);
+    const fresh = lib.getData();
+    expect(fresh).toMatchObject({ name: 'Anna', voice: false, easier: ['armhavningar'], startDate: later, round: 1, days: {}, fitness: {}, passbank: [], seenWelcome: true, deviceId: old.deviceId, account: { user: 'anna' } });
+    // En annan telefon med gamla uppgifter får inte fylla på dem igen, och den nya vinner åt andra hållet.
+    a.mergeCloud(parse(serialize(logged)), parse(serialize(logged))!, 9);
+    expect(lib.getData()).toMatchObject({ days: {}, round: 1, account: { rev: 9 } });
+    a.restore(parse(serialize(logged))!, logged.account);
+    a.mergeCloud(parse(serialize(logged)), parse(serialize(fresh))!, 10);
+    expect(lib.getData()).toMatchObject({ days: {}, fitness: {}, round: 1, startDate: later });
+  });
+});
