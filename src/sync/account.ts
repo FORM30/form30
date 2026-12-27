@@ -5,6 +5,7 @@ import { actions, getData, subscribe } from '../state/store';
 import { decrypt, encrypt, newCode, parse, serialize, storageKey } from '../logic/backup';
 import { derive, loginName, newSalt } from '../logic/account';
 import { same } from '../logic/merge';
+import { clearDrafts } from '../utils/drafts';
 import { syncRound } from './round';
 import { connected, rpc } from './supabase';
 
@@ -188,9 +189,7 @@ export async function recover(code: string, password: string): Promise<LoginResu
 function clear() {
   setBase(null);
   actions.clearDevice();
-  try {
-    Object.keys(localStorage).filter((k) => k.startsWith('form30:fystest:')).forEach((k) => localStorage.removeItem(k));
-  } catch { /* Lagringen är spärrad. */ }
+  clearDrafts();
   set('av');
 }
 

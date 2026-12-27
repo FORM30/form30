@@ -78,7 +78,7 @@ export const FAQ: FaqItem[] = [
     'Poäng, steg, reservpass, utmärkelser och egna alternativ ligger kvar. Totalen i topplistan räknar ihop säsongerna.',
     'När dag 30 är genomförd eller har passerat får du ett **diplom** med poäng, utmärkelser och förändring i fystestet. Det finns kvar under Utveckling.',
     'Den som ansvarar för gruppen kan välja **ny start för alla**. Då nollställs allt som är loggat och alla får samma dag 1. Konto, namn och inställningar ligger kvar.',
-    '**Återställ alla uppgifter** längst ner under Profil börjar om från noll men behåller kontot. **Radera kontot** finns under Profil, Konto. Inget av dem kan ångras.',
+    'Vill du själv starta om väljer du **Börja om** under Profil och vilket datum som är dag 1. Konto, namn och inställningar ligger kvar, och de andra påverkas inte. **Radera kontot** finns under Profil, Konto. Inget av dem kan ångras.',
   ] },
   { icon: 'kopia', title: 'Konto & så sparas dina uppgifter', body: [
     'Du skapar ett konto med **användarnamn** och **lösenord**. Ingen e-post behövs.',

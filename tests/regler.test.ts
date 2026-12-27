@@ -140,7 +140,7 @@ describe('streak och passbank', () => {
   });
   it('rymmer högst 3 reservpass, kan raderas, användas och ångras', () => {
     const a = lib.actions;
-    a.reset();
+    a.clearDevice();
     for (let i = 0; i < 5; i++) a.addReserve('vuxen');
     expect(lib.getData().passbank).toHaveLength(3);
     a.removeReserve(lib.getData().passbank[0].id);
@@ -154,7 +154,7 @@ describe('streak och passbank', () => {
   });
   it('sparar aktiviteter och egna alternativ i Passbanken', () => {
     const a = lib.actions;
-    a.reset();
+    a.clearDevice();
     a.addOption('  Simning  ', 45);
     expect(lib.getData().options).toMatchObject([{ name: 'Simning', minutes: 45 }]);
     a.addReserve('vuxen', lib.getData().options[0]);
@@ -167,7 +167,7 @@ describe('streak och passbank', () => {
   });
   it('fortsätter med nästa säsong av sig själv efter dag 30 och behåller allt', () => {
     const a = lib.actions;
-    a.reset();
+    a.clearDevice();
     const first = lib.getData().startDate;
     a.completePass(addDays(first, 1), 'vuxen');
     a.saveFitness(1, [10, 20, 60, 30, 30, 8]);
@@ -185,7 +185,7 @@ describe('streak och passbank', () => {
   });
   it('tar inte emot ett startdatum som gör att omgången redan är slut', () => {
     const a = lib.actions;
-    a.reset();
+    a.clearDevice();
     const today = lib.getData().startDate;
     a.setStartDate(addDays(today, -30));
     expect(lib.getData().startDate).toBe(today);
@@ -194,7 +194,7 @@ describe('streak och passbank', () => {
   });
   it('loggar aktiviteter även när Passbanken är full och räknar dem en gång', () => {
     const a = lib.actions;
-    a.reset();
+    a.clearDevice();
     const today = lib.getData().startDate;
     const run = { name: 'Löpning', minutes: 24 };
     for (let i = 0; i < 4; i++) a.addReserve('vuxen', run);
@@ -208,7 +208,7 @@ describe('streak och passbank', () => {
   });
   it('kan radera ett sparat pass och ett fystest', () => {
     const a = lib.actions;
-    a.reset();
+    a.clearDevice();
     const today = lib.getData().startDate;
     a.completePass(today, 'barn');
     a.removePass(today);
@@ -441,7 +441,7 @@ describe('säkerhetskopia', () => {
   });
   it('återställer allt men behåller inte koden eller notiserna i kopian', () => {
     const a = lib.actions;
-    a.reset();
+    a.clearDevice();
     a.setName('Anna');
     a.saveBody(lib.getData().startDate, { weight: 80 });
     a.setPush({ on: true });
@@ -449,7 +449,7 @@ describe('säkerhetskopia', () => {
     const before = lib.getData();
     const file = serialize(before);
     expect(file).not.toContain('XXXXX');
-    a.reset();
+    a.clearDevice();
     a.restore(parse(file)!, null);
     expect(lib.getData()).toEqual({ ...before, account: null, push: { ...before.push, on: false } });
   });
@@ -498,7 +498,7 @@ describe('konto och synk mellan enheter', () => {
   });
   it('byter identitet vid utloggning och behåller enhetens egna val vid synk', () => {
     const a = lib.actions;
-    a.reset();
+    a.clearDevice();
     a.setPush({ on: true });
     a.setAccount({ user: 'anna', code: 'X'.repeat(20), rev: 1, savedAt: '' });
     const before = lib.getData();
@@ -532,5 +532,25 @@ describe('konto och synk mellan enheter', () => {
     a.restore(parse(serialize(logged))!, logged.account);
     a.mergeCloud(parse(serialize(logged)), parse(serialize(fresh))!, 10);
     expect(lib.getData()).toMatchObject({ days: {}, fitness: {}, round: 1, startDate: later });
+  });
+  it('låter en person börja om utan att andras omgång ändras', () => {
+    const a = lib.actions;
+    a.clearDevice();
+    a.applyRound(2, todayKey());
+    a.setName('Anna');
+    a.markWelcomeSeen();
+    a.setBodyFacts({ height: 170, age: 40, goalWeight: null });
+    a.completePass(todayKey(), 'vuxen');
+    const old = lib.getData();
+    a.startOver(addDays(todayKey(), 1));
+    const fresh = lib.getData();
+    expect(fresh).toMatchObject({ name: 'Anna', height: 170, days: {}, round: 2, restart: 1, startDate: addDays(todayKey(), 1), seenWelcome: true, deviceId: old.deviceId });
+    // Den gemensamma starten körs inte en gång till, och gamla pass från en annan telefon kommer inte tillbaka.
+    a.applyRound(2, todayKey());
+    a.mergeCloud(parse(serialize(old)), parse(serialize({ ...old, name: 'Annan' }))!, 5);
+    expect(lib.getData()).toMatchObject({ days: {}, restart: 1, startDate: addDays(todayKey(), 1) });
+    a.restore(parse(serialize(old))!, null);
+    a.mergeCloud(parse(serialize(old)), parse(serialize(fresh))!, 6);
+    expect(lib.getData()).toMatchObject({ days: {}, restart: 1 });
   });
 });

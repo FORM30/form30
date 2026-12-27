@@ -3,6 +3,7 @@ import { actions, getData } from '../state/store';
 import { formatDate } from '../logic/date';
 import { storageKey } from '../logic/backup';
 import { showInfo } from '../components/overlays';
+import { clearDrafts } from '../utils/drafts';
 import { rpc } from './supabase';
 
 /** Nollställer telefonen om gruppen har börjat om sedan sist. */
@@ -11,9 +12,7 @@ export async function syncRound(): Promise<void> {
   if (!row || row.round <= getData().round) return;
   const known = getData().seenWelcome && !!getData().account;
   actions.applyRound(row.round, row.start);
-  try {
-    Object.keys(localStorage).filter((k) => k.startsWith('form30:fystest:')).forEach((k) => localStorage.removeItem(k));
-  } catch { /* Lagringen är spärrad. */ }
+  clearDrafts();
   if (known) showInfo('Ny start för alla', [`Dag 1 är ${formatDate(getData().startDate)}. Pass, steg och poäng är nollställda.`, 'Ditt konto, namn och dina inställningar ligger kvar.']);
 }
 

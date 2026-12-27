@@ -9,6 +9,7 @@ import { isLeader, restartAll } from '../sync/round';
 import { deleteAccount, importCopy, logout, setPassword, useAccountStatus } from '../sync/account';
 import { signal, speak, unlockAudio } from '../utils/audio';
 import { saveFile } from '../utils/download';
+import { clearDrafts } from '../utils/drafts';
 import { canVibrate, install, isApple, isInstalled, isPhone, useInstallPrompt } from '../utils/platform';
 import { disablePush, enablePush, pushSupport, savePush, type PushSupport } from '../utils/push';
 import { askConfirm, showMessage } from './overlays';
@@ -147,6 +148,34 @@ export function RecoveryCode({ code }: { code: string }) {
       <p className="rounded-2xl bg-field px-2 py-3 text-center font-mono text-[15px] font-bold tracking-wide break-all select-all">{formatCode(code)}</p>
       <button type="button" onClick={copy} className={`${wide} mt-2 bg-ink text-bg`}><Copy size={16} strokeWidth={1.75} /> Kopiera koden</button>
     </>
+  );
+}
+
+/** Egen omstart. De andra deltagarna påverkas inte. */
+export function StartOver({ onClose }: { onClose(): void }) {
+  const [start, setStart] = useState(todayKey);
+  const restart = async () => {
+    const ok = await askConfirm({
+      title: 'Börja om?',
+      body: `Dag 1 blir ${formatDate(start)}. Dina pass, steg, poäng, fystest, utmärkelser och din vikt raderas. Det går inte att ångra.`,
+      action: 'Börja om',
+    });
+    if (!ok) return;
+    clearDrafts();
+    actions.startOver(start);
+    showMessage(`Klart. Dag 1 är ${formatDate(start)}.`);
+    onClose();
+  };
+  return (
+    <Sheet title="Börja om" onClose={onClose}>
+      <section className="card p-4">
+        <p className="text-sm">Nollställer allt du har loggat: pass, steg, poäng, fystest, reservpass, utmärkelser och vikt. Du börjar om på 0 p i topplistan.</p>
+        <p className="mt-2 text-sm text-muted">Ditt konto, namn och dina inställningar ligger kvar. De andra deltagarna påverkas inte.</p>
+        <label htmlFor="start-over" className="mt-4 block text-sm font-semibold">Dag 1</label>
+        <input id="start-over" type="date" min={todayKey()} value={start} onChange={(e) => setStart(e.target.value)} className={`${input} mt-1 min-w-0 font-semibold`} />
+        <button onClick={restart} disabled={!start} className={`${wide} mt-2 bg-red-600/10 text-red-600 dark:text-red-400`}>Börja om från dag 1</button>
+      </section>
+    </Sheet>
   );
 }
 

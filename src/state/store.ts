@@ -49,6 +49,7 @@ export function defaultData(identity?: Pick<AppData, 'deviceId' | 'secret'>): Ap
     seenWeek: '',
     easier: [],
     round: 0,
+    restart: 0,
     seenWelcome: false,
     account: null,
   };
@@ -99,6 +100,15 @@ const patchDay = (d: AppData, date: string, patch: AppData['days'][string]): App
 
 export const earliestStart = () => addDays(todayKey(), 1 - PROGRAM_DAYS);
 
+/** Tömmer allt som är loggat. Kontot, namnet och inställningarna ligger kvar. */
+function emptied(d: AppData): AppData {
+  const { account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime, height, age, goalWeight, options, easier, seenWelcome, round, restart } = d;
+  return {
+    ...defaultData(d), account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime,
+    height, age, goalWeight, options, easier, seenWelcome, round, restart,
+  };
+}
+
 /** Ökar när uppgifter har kommit utifrån, så att formulär visar de nya värdena. */
 let restored = 0;
 export const restoreCount = () => restored;
@@ -128,32 +138,26 @@ export const actions = {
   },
   setEasier: (ids: string[], on: boolean) =>
     update((d) => ({ ...d, easier: on ? [...new Set([...d.easier, ...ids])] : d.easier.filter((id) => !ids.includes(id)) })),
-  /**
-   * Gemensam omstart: allt som är loggat nollställs och alla får samma startdag.
-   * Kontot, namnet och inställningarna ligger kvar.
-   */
+  /** Gemensam omstart: alla får samma startdag. */
   applyRound: (round: number, startDate: string) => {
     if (getData().round >= round) return;
     restored++;
-    update((d) => {
-      const { account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime, height, age, goalWeight, options, easier, seenWelcome } = d;
-      const today = todayKey();
-      return {
-        ...defaultData(d), account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime,
-        height, age, goalWeight, options, easier, seenWelcome, round,
-        // Den som inte har börjat än får dagens datum om den gemensamma starten redan har varit.
-        startDate: !seenWelcome && startDate < today ? today : startDate,
-      };
-    });
+    // Den som inte har börjat än får dagens datum om den gemensamma starten redan har varit.
+    update((d) => ({ ...emptied(d), round, startDate: !d.seenWelcome && startDate < todayKey() ? todayKey() : startDate }));
     actions.continueSeason(todayKey());
+  },
+  /** Egen omstart. Gäller bara den här personen, på alla dennes enheter. */
+  startOver: (startDate: string) => {
+    restored++;
+    update((d) => ({ ...emptied(d), restart: d.restart + 1, startDate }));
   },
   /** Lägger in det som har ändrats på en annan enhet, utan att röra det som bara gäller här. */
   mergeCloud: (base: Partial<AppData> | null, theirs: Partial<AppData>, rev: number) => {
     restored++;
     update((d) => {
       const { account, push, ...mine } = d;
-      // Efter en gemensam omstart gäller den sida som har nollställts, utan sammanslagning.
-      const newer = (theirs.round ?? 0) - d.round;
+      // Efter en omstart gäller den sida som har nollställts, utan sammanslagning.
+      const newer = (theirs.round ?? 0) - d.round || (theirs.restart ?? 0) - d.restart;
       if (newer < 0) return { ...d, account: account && { ...account, rev } };
       const next = newer > 0 ? { ...defaultData(), ...theirs } : merge(base, { ...mine, push: { ...push, on: false } }, theirs) as AppData;
       return {
@@ -257,7 +261,4 @@ export const actions = {
       }
       return next;
     }),
-
-  /** Identiteten och kontot behålls så att Deltagare inte får en dubblett. */
-  reset: () => update((d) => ({ ...defaultData(d), account: d.account, seenWelcome: true })),
 };

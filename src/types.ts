@@ -110,6 +110,8 @@ export interface AppData {
   easier: string[];
   /** Den gemensamma omstart som uppgifterna hör till. */
   round: number;
+  /** Hur många gånger man själv har börjat om. */
+  restart: number;
   seenWelcome: boolean;
   /** Kontot på den här enheten. Följer aldrig med i kopian. */
   account: Account | null;

@@ -1,16 +1,15 @@
 import { useState, type ComponentProps, type FormEvent } from 'react';
-import { Archive, Bell, BookOpen, ChevronDown, ClipboardList, CircleUserRound, CloudUpload, Footprints, Library, Moon, RefreshCw, Smartphone, Sun, Thermometer, Trophy, UserRound, Users, Volume2 } from 'lucide-react';
+import { Archive, Bell, BookOpen, ChevronDown, ClipboardList, CircleUserRound, CloudUpload, Footprints, Library, Moon, RefreshCw, RotateCcw, Smartphone, Sun, Thermometer, Trophy, UserRound, Users, Volume2 } from 'lucide-react';
 import type { AppData } from '../types';
 import { actions } from '../state/store';
 import { FAQ, type FaqItem } from '../data/faq';
 import { EXERCISES } from '../data/exercises';
 import { bmi, inRange, LIMITS, LOWEST_GOAL_BMI, parseNumber } from '../logic/body';
 import { InfoButton } from '../components/InfoButton';
-import { AccountSettings, InstallGuide, LinkRow, NotificationSettings, SoundSettings } from '../components/Settings';
+import { AccountSettings, InstallGuide, LinkRow, NotificationSettings, SoundSettings, StartOver } from '../components/Settings';
 import { Welcome } from '../components/Welcome';
-import { disablePush } from '../utils/push';
 import { isInstalled, PREVIEW } from '../utils/platform';
-import { askConfirm, showMessage, showSaved } from '../components/overlays';
+import { showMessage, showSaved } from '../components/overlays';
 
 const ICONS = { poang: Trophy, steg: Footprints, test: ClipboardList, bank: Archive, sjuk: Thermometer, grupp: Users, sasong: RefreshCw, lage: UserRound, kopia: CloudUpload, hemskarm: Smartphone };
 
@@ -108,7 +107,7 @@ function BodyFacts({ data }: { data: AppData }) {
 
 export function ProfileTab({ data, onOpenLibrary }: { data: AppData; onOpenLibrary(): void }) {
   const [name, setName] = useState(data.name);
-  const [sheet, setSheet] = useState<'notiser' | 'ljud' | 'konto' | 'installera' | 'guide' | null>(null);
+  const [sheet, setSheet] = useState<'notiser' | 'ljud' | 'konto' | 'installera' | 'guide' | 'omstart' | null>(null);
   const close = () => setSheet(null);
 
   const save = (event: FormEvent) => {
@@ -116,21 +115,6 @@ export function ProfileTab({ data, onOpenLibrary }: { data: AppData; onOpenLibra
     actions.setName(name);
     (document.activeElement as HTMLElement | null)?.blur();
     showSaved();
-  };
-
-  const reset = async () => {
-    const ok = await askConfirm({
-      title: data.account ? 'Återställa alla uppgifter?' : 'Återställ lokal data?',
-      body: `${data.account ? 'Allt i kontot' : 'Allt som sparats på den här enheten'} raderas, även fystest och Passbank. Det går inte att ångra.`,
-      action: 'Återställ',
-    });
-    if (!ok) return;
-    if (data.push.on) void disablePush();
-    actions.reset();
-    setName('');
-    try {
-      Object.keys(localStorage).filter((k) => k.startsWith('form30:fystest:')).forEach((k) => localStorage.removeItem(k));
-    } catch { /* Lagringen är spärrad. */ }
   };
 
   return (
@@ -159,20 +143,19 @@ export function ProfileTab({ data, onOpenLibrary }: { data: AppData; onOpenLibra
         <LinkRow icon={Volume2} label="Ljud och pass" onClick={() => setSheet('ljud')} />
         {!PREVIEW && !isInstalled() && <LinkRow icon={Smartphone} label="Lägg till på hemskärmen" onClick={() => setSheet('installera')} />}
         <LinkRow icon={BookOpen} label="Välkomstguide" onClick={() => setSheet('guide')} />
+        <LinkRow icon={RotateCcw} label="Börja om" onClick={() => setSheet('omstart')} />
         <LinkRow icon={Library} label={`Övningsbibliotek (${EXERCISES.length})`} onClick={onOpenLibrary} />
       </section>
       {sheet === 'notiser' && <NotificationSettings onClose={close} />}
       {sheet === 'ljud' && <SoundSettings onClose={close} />}
       {sheet === 'konto' && <AccountSettings onClose={close} />}
+      {sheet === 'omstart' && <StartOver onClose={close} />}
       {sheet === 'guide' && <Welcome replay onClose={close} />}
       {sheet === 'installera' && <InstallGuide onClose={close} />}
 
       <h2 className="pt-2 font-bold">Regler &amp; FAQ</h2>
       <Accordion items={FAQ} />
 
-      <button onClick={reset} className="mx-auto block h-11 px-4 text-sm text-muted underline underline-offset-4">
-        {data.account ? 'Återställ alla uppgifter' : 'Återställ lokal data'}
-      </button>
       <p className="text-center text-[11px] text-muted">Version {__BUILD__}</p>
     </div>
   );

@@ -68,6 +68,11 @@ Konto. Topplistan nollställs direkt i databasen (`form30_restart`). Varje telef
 sig själv nästa gång den har nät (`src/sync/round.ts`) och behåller konto och inställningar.
 Byt ansvarig i tabellen `form30_accounts`, kolumnen `leader`.
 
+## Börja om själv
+
+Alla ser "Börja om" under Profil. Det nollställer bara den egna profilen (`startOver` i
+`src/state/store.ts`) och gäller på personens alla enheter.
+
 ## Lättare varianter
 
 Varje övning har en lättare variant i `EASIER` i `src/data/exercises.ts`, med egen rörelse i
