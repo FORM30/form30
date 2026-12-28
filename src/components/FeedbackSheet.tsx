@@ -5,6 +5,7 @@ import { useAppData } from '../state/store';
 import { feedbackImages, listFeedback, markFeedback, sendFeedback, type FeedbackItem, type FeedbackKind } from '../sync/feedback';
 import { isLeader } from '../sync/round';
 import { clearFeedbackDraft, readFeedbackDraft, saveFeedbackDraft } from '../utils/drafts';
+import { DEVICES, readDevice, thisDevice, type Device } from '../utils/device';
 import { shrink } from '../utils/image';
 import { isApple, isInstalled, isPhone } from '../utils/platform';
 import { showMessage } from './overlays';
@@ -14,9 +15,20 @@ const KINDS: [FeedbackKind, string][] = [['fel', 'Fel'], ['forslag', 'Förslag']
 const MAX_IMAGES = 3;
 const wide = 'flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold disabled:opacity-40';
 
-const device = (theme: string) =>
-  [isApple ? 'iPhone eller iPad' : isPhone ? 'Android' : 'Dator', isInstalled() ? 'hemskärm' : 'webbläsare',
-    `${innerWidth} × ${innerHeight}`, theme === 'morkt' ? 'mörkt' : 'ljust', `version ${__BUILD__}`].join(' · ');
+/** Det som följer med automatiskt. Databasen tar emot högst 300 tecken. */
+const details = (device: string[], theme: string) =>
+  [...device, isInstalled() ? 'hemskärm' : 'webbläsare', `${innerWidth} × ${innerHeight}`, theme === 'morkt' ? 'mörkt' : 'ljust', `version ${__BUILD__}`].join(' · ');
+
+function Segments<T extends string>({ label, options, value, onChange }: { label: string; options: readonly (readonly [T, string])[]; value: T; onChange(v: T): void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-1 rounded-2xl bg-field p-1">
+      {options.map(([id, text]) => (
+        <button key={id} type="button" role="radio" aria-checked={value === id} onClick={() => onChange(id)}
+          className={`h-10 rounded-xl text-sm font-semibold ${value === id ? 'bg-card shadow-sm dark:bg-white/14' : 'text-muted'}`}>{text}</button>
+      ))}
+    </div>
+  );
+}
 
 /** jump: visa inkorgen direkt, för att det finns något oläst. */
 export function FeedbackSheet({ jump, onClose, onChange }: { jump: boolean; onClose(): void; onChange(open: number): void }) {
@@ -38,6 +50,11 @@ function Form({ theme }: { theme: string }) {
   const [text, setText] = useState(readFeedbackDraft);
   const [images, setImages] = useState<string[]>([]);
   const [working, setWorking] = useState(false);
+  /** Förvald. Ändras bara av den som skriver om en annan enhet. */
+  const [about, setAbout] = useState<Device>(thisDevice);
+  const [device, setDevice] = useState<string[]>([thisDevice]);
+  useEffect(() => void readDevice().then(setDevice, () => {}), []);
+  const info = details(device, theme);
   const picker = useRef<HTMLInputElement>(null);
 
   const add = async (files: FileList | null) => {
@@ -54,7 +71,8 @@ function Form({ theme }: { theme: string }) {
     event.preventDefault();
     if (!text.trim()) return;
     setWorking(true);
-    const result = await sendFeedback(kind, text.trim(), images, device(theme));
+    const result = await sendFeedback(kind, text.trim(), images,
+      `${about === thisDevice ? '' : `Gäller ${about}, skickat från: `}${info}`.slice(0, 300));
     setWorking(false);
     if (result === 'klar') {
       clearFeedbackDraft();
@@ -69,12 +87,9 @@ function Form({ theme }: { theme: string }) {
   return (
     <form onSubmit={send} className="card p-4">
       <p className="text-sm text-muted">Fungerar något inte, eller har du ett önskemål? Alla synpunkter är välkomna.</p>
-      <div role="radiogroup" aria-label="Typ av feedback" className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-field p-1">
-        {KINDS.map(([id, label]) => (
-          <button key={id} type="button" role="radio" aria-checked={kind === id} onClick={() => setKind(id)}
-            className={`h-10 rounded-xl text-sm font-semibold ${kind === id ? 'bg-card shadow-sm dark:bg-white/14' : 'text-muted'}`}>{label}</button>
-        ))}
-      </div>
+      <div className="mt-3"><Segments<FeedbackKind> label="Typ av feedback" options={KINDS} value={kind} onChange={setKind} /></div>
+      <p className="mt-4 mb-1 text-sm font-semibold">Enhet</p>
+      <Segments<Device> label="Enhet" options={DEVICES.map((d) => [d, d] as const)} value={about} onChange={setAbout} />
       <label htmlFor="feedback" className="mt-4 block text-sm font-semibold">Beskriv</label>
       <textarea id="feedback" value={text} maxLength={4000} rows={5}
         onChange={(e) => { setText(e.target.value); saveFeedbackDraft(e.target.value); }}
@@ -106,7 +121,8 @@ function Form({ theme }: { theme: string }) {
       </div>
       <input ref={picker} type="file" accept="image/*" multiple aria-label="Välj skärmbilder" onChange={(e) => void add(e.target.files)} className="hidden" />
 
-      <p className="mt-4 text-xs text-muted">Läses av den som ansvarar för gruppen. Ditt användarnamn, telefonens typ och appens version följer med. Vikt och resultat kan synas i en skärmbild.</p>
+      <p className="mt-4 text-xs text-muted">Läses av den som ansvarar för gruppen. Vikt och resultat kan synas i en skärmbild.</p>
+      <p className="mt-1.5 text-xs text-muted">Följer med: ditt användarnamn och {info}.</p>
       <button disabled={!text.trim() || working} className={`${wide} mt-3 bg-ink text-bg`}>
         {working && <LoaderCircle size={17} strokeWidth={2} className="animate-spin" />}{working ? 'Skickar' : 'Skicka feedback'}
       </button>

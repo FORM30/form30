@@ -9,6 +9,7 @@ import { passLabel } from '../src/data/activities';
 import { FAQ } from '../src/data/faq';
 import { KINDS, MOMENTS, TEST_REST_SECONDS, TEST_WORK_SECONDS } from '../src/data/fitness';
 import { MOVES } from '../src/data/moves';
+import { describe as describeDevice } from '../src/utils/device';
 import { BONES, size, sub, type Limb, type V } from '../src/logic/figure';
 import { baseline, improvement, withBaseline } from '../src/logic/fitness';
 import { computeStats, weekSummaries } from '../src/logic/stats';
@@ -315,6 +316,28 @@ describe('streak och passbank', () => {
     a.saveFitness(1, [1, 1, 1, 1, 1, 1]);
     a.removeFitness(1);
     expect(computeSeason(lib.getData(), today).points).toBe(0);
+  });
+});
+
+describe('enhet i feedback', () => {
+  const ios = (rest: string, os = '18_6') => `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${rest}`;
+  const android = (inner: string, rest: string) => `Mozilla/5.0 (Linux; Android ${inner}) AppleWebKit/537.36 (KHTML, like Gecko) ${rest}`;
+  const brands = (brand: string, version: string) => [{ brand: 'Not_A Brand', version: '99.0' }, { brand: 'Chromium', version }, { brand, version }];
+  it('känner igen iPhone, även när systemversionen är låst', () => {
+    expect(describeDevice(ios('Version/26.2 Mobile/15E148 Safari/604.1'))).toEqual(['iPhone', 'iOS 26.2']);
+    expect(describeDevice(ios('Mobile/15E148'), {}, true)).toEqual(['iPhone', 'iOS 26 eller senare']);
+    expect(describeDevice(ios('Mobile/15E148', '17_5'))).toEqual(['iPhone', 'iOS 17.5']);
+    expect(describeDevice(ios('CriOS/143.0.0.0 Mobile/15E148 Safari/604.1', '26_2'))).toEqual(['iPhone', 'iOS 26.2', 'Chrome 143']);
+  });
+  it('känner igen Android med modell och webbläsare', () => {
+    const chrome = android('10; K', 'Chrome/143.0.0.0 Mobile Safari/537.36');
+    expect(describeDevice(chrome, { platformVersion: '16.0.0', model: 'Pixel 9', fullVersionList: brands('Google Chrome', '143.0.7499.40') })).toEqual(['Android 16', 'Pixel 9', 'Chrome 143']);
+    expect(describeDevice(chrome)).toEqual(['Android', 'Chrome 143']);
+    expect(describeDevice(android('14; SM-S911B', 'SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36'))).toEqual(['Android 14', 'SM-S911B', 'Samsung Internet 29']);
+    expect(describeDevice('Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0')).toEqual(['Android 15', 'Firefox 146']);
+  });
+  it('känner igen datorer', () => {
+    expect(describeDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0', { platform: 'Windows', fullVersionList: brands('Microsoft Edge', '143.0') })).toEqual(['Windows', 'Microsoft Edge 143']);
   });
 });
 

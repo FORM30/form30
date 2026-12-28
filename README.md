@@ -87,6 +87,9 @@ Alla ser "Börja om" under Profil. Det nollställer bara den egna profilen (`sta
 `form30_feedback`. Den som ansvarar för gruppen läser dem på samma sida. Bilderna krymps i
 telefonen (`src/utils/image.ts`). Text och bilder är inte krypterade.
 
+Enheten är förvald (Apple, Android eller Dator). Modell, system, webbläsare, skärmstorlek och appens
+version läses av i `src/utils/device.ts` och visas för den som skickar. iPhone lämnar inte ut modellen.
+
 Den som ansvarar för gruppen får en notis direkt när något kommer in, om pushnotiser är på.
 Telefonen anmäler sig själv varje gång appen startar (`form30_push_feedback`). Utskicket startas av
 en utlösare i `supabase/cron.sql`. Notisen öppnar inkorgen, och en prick på Profil visar att något är
