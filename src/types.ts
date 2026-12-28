@@ -115,6 +115,8 @@ export interface AppData {
   seenWelcome: boolean;
   /** Hälsorutan före det första passet har visats. */
   seenHealth: boolean;
+  /** Frågan om daglig påminnelse har visats. */
+  seenReminder: boolean;
   /** Kontot på den här enheten. Följer aldrig med i kopian. */
   account: Account | null;
 }

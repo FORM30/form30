@@ -12,6 +12,8 @@
   --ink: #18181b;
   --muted: #65656d;
   --accent: #f9572a;
+  /* Samma ton i mörkare nyans för liten text, så att den syns i starkt ljus. */
+  --accent-text: #c93a0a;
   --dark: #18181b;
   --field: #f2f0ec;
   color-scheme: light;
@@ -23,6 +25,7 @@
   --line: #2c2c32;
   --ink: #f4f4f5;
   --muted: #a1a1aa;
+  --accent-text: #f9572a;
   --dark: #232328;
   --field: #242429;
   color-scheme: dark;
@@ -35,6 +38,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
   --color-dark: var(--dark);
   --color-field: var(--field);
 }

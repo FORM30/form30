@@ -67,7 +67,7 @@ export function PlayerStage({ kind, exercise, name, playing, time, left, progres
       <div className={`${style.frame} ${style.tint} player-clock rounded-3xl border-[3px] px-4 py-3 text-center short:py-2`}>
         {resting && <p className="text-xs font-bold tracking-[0.18em] text-red-600 dark:text-red-400">NÄSTA ÖVNING</p>}
         <p className="text-2xl leading-tight font-extrabold short:text-xl">{name}</p>
-        {kind === 'prep' && <p className="mt-1 text-xs font-bold tracking-[0.18em] text-orange-600 dark:text-orange-400">STARTAR OM</p>}
+        {kind === 'prep' && <p className="mt-1 text-xs font-bold tracking-[0.18em] text-accent-text dark:text-orange-400">STARTAR OM</p>}
         <p key={last ? left : 'steady'} role="timer"
           className={`player-time ${time.length > 3 ? 'text-[clamp(64px,min(26vw,17dvh),128px)]' : 'text-[clamp(72px,min(34vw,17dvh),168px)]'} leading-none font-extrabold tabular-nums ${last ? 'tick' : ''}`}>
           <span>{time}</span>

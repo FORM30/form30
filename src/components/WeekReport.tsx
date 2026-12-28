@@ -26,6 +26,9 @@ export function WeekReport({ data, rows, today, onClose }: { data: AppData; rows
   const before = summaries[isoWeek(addDays(today, -14)).id];
   const length = days.filter((d) => isoWeek(d.date).id === id).length;
   const steps = weeklyStepAverages(data, today)[id] ?? 0;
+  const sunday = addDays(monday, 6);
+  /** Stegen räknas bara in om de skrivs in, så påminn den som brukar göra det. */
+  const missing = steps > 0 && sunday === addDays(today, -1) && data.days[sunday]?.steps === undefined;
   const difference = before ? mine.points - before.points : null;
 
   const group = rows.length > 1 ? rows : [];
@@ -38,7 +41,7 @@ export function WeekReport({ data, rows, today, onClose }: { data: AppData; rows
   return (
     <div className="app-height fixed inset-x-0 top-0 z-50 grid place-items-center bg-black/60 p-6">
       <div role="dialog" aria-modal="true" aria-label="Veckosummering" className="card w-full max-w-sm p-6">
-        <p className="text-sm font-bold text-accent">Vecka {week} · {formatDate(monday)} – {formatDate(addDays(monday, 6))}</p>
+        <p className="text-sm font-bold text-accent-text">Vecka {week} · {formatDate(monday)} – {formatDate(addDays(monday, 6))}</p>
         <p className="mt-2 text-5xl font-extrabold tabular-nums">{number(mine.points)} <span className="text-xl text-muted">p</span></p>
         {difference !== null && (
           <p className="mt-1 text-sm text-muted">
@@ -60,6 +63,7 @@ export function WeekReport({ data, rows, today, onClose }: { data: AppData; rows
           </div>
         )}
         {reached > 0 && <p className="mt-3 text-sm text-muted">Veckomålet: {reached} av {TEAM_GOALS.length} mål nådda tillsammans.</p>}
+        {missing && <p className="mt-3 text-sm text-muted">Söndagens steg saknas. Fyll i dem under Träna.</p>}
         <button onClick={onClose} className="mt-5 h-12 w-full rounded-2xl bg-accent font-semibold text-white">Börja nya veckan</button>
       </div>
     </div>

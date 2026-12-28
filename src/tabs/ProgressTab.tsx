@@ -4,9 +4,9 @@ import type { AppData, TestDay } from '../types';
 import type { Nav } from '../nav';
 import { ADVANCE_DAYS, canRecord, PASSBANK_MAX, type SeasonState } from '../logic/scoring';
 import { WeekSteps } from '../components/WeekSteps';
-import { PROGRAM_DAYS, TEST_DAYS } from '../logic/program';
+import { PROGRAM_DAYS, TEST_DAYS, testDays } from '../logic/program';
 import { MOMENTS } from '../data/fitness';
-import { improvement } from '../logic/fitness';
+import { improvement, withBaseline } from '../logic/fitness';
 import { addDays, formatDate, todayKey } from '../logic/date';
 import { computeStats, timeline } from '../logic/stats';
 import { MedalGrid } from '../components/Medals';
@@ -121,7 +121,7 @@ function Tests({ data, season, nav }: Props) {
   }
   return (
     <ul className="space-y-2">
-      {TEST_DAYS.map((day: TestDay) => {
+      {TEST_DAYS.filter((day) => data.fitness[day] || testDays(data.mode, data.season).includes(day)).map((day: TestDay) => {
         const done = !!data.fitness[day];
         const locked = !done && season.today < day && !canRecord(day, season.today);
         return (
@@ -143,7 +143,10 @@ function Tests({ data, season, nav }: Props) {
 }
 
 function History({ data }: { data: AppData }) {
-  if (!TEST_DAYS.some((d) => data.fitness[d])) return null;
+  const fitness = withBaseline(data);
+  /** Från säsong 2 har dag 1 inget eget test. Då visas det senaste resultatet från förra säsongen. */
+  const carried = !!fitness[1] && !data.fitness[1];
+  if (!TEST_DAYS.some((d) => fitness[d])) return null;
   return (
     <>
       <h2 className="pt-2 font-bold">Resultat</h2>
@@ -152,7 +155,7 @@ function History({ data }: { data: AppData }) {
           <thead>
             <tr className="border-b border-line text-xs text-muted">
               <th className="w-[38%] py-3 pl-4 text-left font-semibold">Moment</th>
-              {TEST_DAYS.map((d) => <th key={d} className="pr-2 text-right font-semibold last:pr-4">Dag {d}</th>)}
+              {TEST_DAYS.map((d) => <th key={d} className="pr-2 text-right font-semibold last:pr-4">{d === 1 && carried ? 'Start' : `Dag ${d}`}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -162,8 +165,8 @@ function History({ data }: { data: AppData }) {
                   {moment.short}{moment.unit === 's' && ' (s)'}
                 </th>
                 {TEST_DAYS.map((d) => {
-                  const value = data.fitness[d]?.values[i];
-                  const change = improvement(data.fitness, d, i);
+                  const value = fitness[d]?.values[i];
+                  const change = improvement(fitness, d, i);
                   return (
                     <td key={d} className="pr-2 text-right align-middle tabular-nums last:pr-4">
                       <span className="block font-bold">{value ?? '–'}</span>
@@ -180,6 +183,7 @@ function History({ data }: { data: AppData }) {
           </tbody>
         </table>
       </div>
+      {carried && <p className="text-center text-xs text-muted">Start är ditt senaste resultat från förra säsongen.</p>}
       <p className="flex items-center justify-center gap-1.5 text-xs text-muted">
         <Lock size={13} strokeWidth={1.75} /> Privat. Visas bara för dig.
       </p>

@@ -12,6 +12,7 @@ import { InfoButton } from './InfoButton';
 const METRICS = ['Poäng', 'Pass', 'Steg'] as const;
 const PERIODS = ['Denna vecka', 'Förra veckan', '30 dagar'] as const;
 const TOP = 10;
+const MISSED = 8;
 const PLACE = ['bg-[#edbd3f] text-[#3f2d05]', 'bg-[#c3c8d0] text-zinc-800', 'bg-[#b9713f] text-white'];
 const DAYS = ['måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag', 'söndag'];
 
@@ -35,9 +36,7 @@ function Choice<T extends string>({ label, items, active, onChange, strong }: {
 function CheerButton({ row }: { row: Participant }) {
   const { sentCheers } = useAppData();
   const [sending, setSending] = useState(false);
-  if (sentCheers[row.id] === todayKey()) {
-    return <p className="mt-1.5 flex items-center gap-1 text-xs text-muted"><Check size={13} strokeWidth={2} /> Du har hejat idag</p>;
-  }
+  const sent = sentCheers[row.id] === todayKey();
   const cheer = async () => {
     setSending(true);
     if (await sendCheer(row.id)) {
@@ -47,16 +46,34 @@ function CheerButton({ row }: { row: Participant }) {
     setSending(false);
   };
   return (
-    <button onClick={cheer} disabled={sending} aria-label={`Heja på ${row.name}`}
-      className="mt-2 flex h-10 items-center gap-1.5 rounded-2xl bg-accent/12 px-3.5 text-[13px] font-semibold text-accent disabled:opacity-50 dark:text-orange-300">
-      <HandHeart size={16} strokeWidth={1.75} /> Heja
+    <button onClick={cheer} disabled={sending || sent} aria-label={sent ? `Du har hejat på ${row.name} idag` : `Heja på ${row.name}`}
+      className={`flex h-11 max-w-full items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold ${sent ? 'bg-field text-muted' : 'bg-accent/8 text-accent-text disabled:opacity-50 dark:text-orange-300'}`}>
+      {sent ? <Check size={16} strokeWidth={2} className="shrink-0" /> : <HandHeart size={16} strokeWidth={1.75} className="shrink-0" />}
+      <span className="truncate">{row.name}</span>
     </button>
+  );
+}
+
+/** De som missade gårdagen, oavsett plats i listan. Den som var aktiv senast visas först. */
+function Missed({ rows }: { rows: Participant[] }) {
+  const last = (p: Participant) => p.streakDate ?? p.since;
+  const missed = rows.filter((r) => missedYesterday(r)).sort((a, b) => last(b).localeCompare(last(a)) || a.name.localeCompare(b.name, 'sv'));
+  if (missed.length === 0) return null;
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <h3 className="text-sm font-bold">Missade gårdagen</h3>
+      <p className="text-xs text-muted">Tryck på ett namn för att heja.</p>
+      <ul className="mt-2.5 flex flex-wrap gap-2">
+        {missed.slice(0, MISSED).map((r) => <li key={r.id} className="min-w-0"><CheerButton row={r} /></li>)}
+      </ul>
+      {missed.length > MISSED && <p className="mt-2 text-xs text-muted">och {missed.length - MISSED} till</p>}
+    </div>
   );
 }
 
 const number = (n: number) => n.toLocaleString('sv-SE');
 
-function Row({ item, self, named, metric, week }: { item: Ranked; self: boolean; named: boolean; metric: Metric; week: string | null }) {
+function Row({ item, self, metric, week }: { item: Ranked; self: boolean; metric: Metric; week: string | null }) {
   const { row, place, value } = item;
   const done = week ? row.weeks[week]?.done ?? 0 : 0;
   const unit = metric === 'Steg' ? 'steg' : metric === 'Pass' ? 'pass' : 'p';
@@ -67,12 +84,12 @@ function Row({ item, self, named, metric, week }: { item: Ranked; self: boolean;
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{row.name || 'Du'}{self && row.name && <span className="font-normal text-muted"> (du)</span>}</p>
-        <div className="mt-1 flex items-center gap-3 text-xs text-muted">
+        <div className="mt-1 flex items-center gap-3 text-xs text-muted max-[359px]:gap-1.5">
           {week && (
-            <span role="img" className="flex gap-1"
+            <span role="img" className="flex gap-1 max-[359px]:gap-0.5"
               aria-label={`Genomförda dagar: ${DAYS.filter((_, i) => done & (1 << i)).join(', ') || 'inga'}`}>
               {DAYS.map((day, i) => (
-                <span key={day} className={`size-2.5 rounded-full ${done & (1 << i) ? 'bg-green-500' : 'border border-muted/40'}`} />
+                <span key={day} className={`size-2.5 rounded-full max-[359px]:size-2 ${done & (1 << i) ? 'bg-green-500' : 'border border-muted/40'}`} />
               ))}
             </span>
           )}
@@ -83,7 +100,6 @@ function Row({ item, self, named, metric, week }: { item: Ranked; self: boolean;
             <Medal size={12} strokeWidth={1.75} />{row.medals}
           </span>
         </div>
-        {!self && named && missedYesterday(row) && <CheerButton row={row} />}
       </div>
       <div className="shrink-0 text-right tabular-nums">
         <p className="text-lg leading-none font-extrabold">{number(value)} <span className="text-xs font-semibold text-muted">{unit}</span></p>
@@ -106,7 +122,7 @@ export function Leaderboard({ rows, selfId }: { rows: Participant[]; selfId: str
   const list = rank(rows, metric, week);
   const shown = all ? list : list.slice(0, TOP);
   const self = list.find((item) => item.row.id === selfId);
-  const row = (item: Ranked) => <Row key={item.row.id} item={item} self={item.row.id === selfId} named={named} metric={metric} week={week} />;
+  const row = (item: Ranked) => <Row key={item.row.id} item={item} self={item.row.id === selfId} metric={metric} week={week} />;
 
   return (
     <section aria-label="Topplista" className="card p-4">
@@ -125,6 +141,7 @@ export function Leaderboard({ rows, selfId }: { rows: Participant[]; selfId: str
           {all ? `Visa topp ${TOP}` : `Visa alla ${list.length}`}
         </button>
       )}
+      {named && <Missed rows={rows.filter((r) => r.id !== selfId)} />}
     </section>
   );
 }

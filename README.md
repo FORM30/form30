@@ -45,6 +45,9 @@ projektet startas igen på supabase.com. Appen fungerar under tiden och synkar e
 4. Lägg den publika nyckeln i `.env.production` som `VITE_VAPID_PUBLIC_KEY` och kör
    `npm run release`. Den privata nyckeln får aldrig läggas i repot.
 
+Frågan om daglig påminnelse visas en gång efter det första passet (`ReminderDialog.tsx`), om
+telefonen kan ta emot notiser.
+
 Byt inte VAPID-nycklar senare. Då måste alla slå på notiser igen.
 
 ## Uppdatera utan att störa deltagarna
@@ -145,8 +148,8 @@ i `src/utils/diploma.ts` och finns när dag 30 är genomförd eller har passerat
 
 ## Hejarop
 
-Kräver databasen. Mottagaren får en notis om de är påslagna, och ser annars hejaropet
-nästa gång appen öppnas.
+Kräver databasen. De som missade gårdagen visas under topplistan, oavsett placering. Mottagaren
+får en notis om de är påslagna, och ser annars hejaropet nästa gång appen öppnas.
 
 ## Var finns vad
 
@@ -172,6 +175,12 @@ nästa gång appen öppnas.
   genomförandet. Det äldsta reservpasset används först.
 - Topplistan visar topp 10 och den egna platsen. Vid lika avgör stegen (`src/logic/ranking.ts`).
 - Dag 7, 14, 22 och 29 är återhämtning (`RECOVERY_DAYS`). De är lika långa som andra pass.
+- I vuxenlägets vecka 3 och 4 har hälften av passen hårda hopp. Det testas i `tests/`.
+- Från säsong 2 är dag 1 ett lugnt pass för vuxna, eftersom testet på dag 30 gjordes dagen innan.
+  Det senaste resultatet visas som startvärde (`withBaseline` i `src/logic/fitness.ts`).
+- Steg kan fyllas i för alla passerade dagar i säsongen under Schema, och för gårdagen under
+  Träna. Görs det efter ett säsongsbyte räknas den avslutade säsongen om (`recount`).
+- Notisen om veckans vinnare skickas på måndagen kl. 12, så att söndagens steg hinner fyllas i.
 - Topplistan använder kalenderveckor, måndag till söndag. Passerade dagar utan steg räknas som 0.
 - En sjukdag ger inga passpoäng, bryter inte streaken och räknar stegen.
 - Ett vanligt pass räknas på sin egen dag eller upp till två dagar i förväg

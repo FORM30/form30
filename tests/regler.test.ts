@@ -1,14 +1,14 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { EXERCISES, BY_ID, CALM, EASIER, easierId, WARMUP } from '../src/data/exercises';
 import { teamTotals, weekExtras } from '../src/logic/team';
-import { buildPhases, COOLDOWN, getExtraWorkout, getWorkout, isFitnessDay, structureLabel, totalSeconds, type Workout } from '../src/logic/program';
+import { buildPhases, COOLDOWN, getExtraWorkout, getWorkout, isFitnessDay, structureLabel, testDays, totalSeconds, type Workout } from '../src/logic/program';
 import { stepPoints, canRecord, computeSeason, standing } from '../src/logic/scoring';
 import { addDays, calendarDates, isoWeek, periodTitle, weekdayIndex, todayKey } from '../src/logic/date';
 import { weeklyStepAverages } from '../src/logic/steps';
 import { passLabel } from '../src/data/activities';
 import { MOVES } from '../src/data/moves';
 import { BONES, size, sub, type Limb, type V } from '../src/logic/figure';
-import { improvement } from '../src/logic/fitness';
+import { baseline, improvement, withBaseline } from '../src/logic/fitness';
 import { computeStats, weekSummaries } from '../src/logic/stats';
 import { earnedMedals } from '../src/data/medals';
 import { bmi, bodyLogVisible, bodySeries, parseNumber, scale } from '../src/logic/body';
@@ -89,6 +89,27 @@ describe('passupplägg', () => {
   it('tränar plankan i alla perioder före testerna', () => {
     const days = Array.from({ length: 29 }, (_, i) => i + 2).filter((day) => !isFitnessDay('vuxen', day) && getWorkout('vuxen', day).exercises.includes('planka'));
     expect(days).toEqual([3, 6, 17, 20, 24, 27]);
+  });
+  it('har hårda hopp i högst hälften av passen i vecka 3 och 4 för vuxna', () => {
+    const hard = ['knabojshopp', 'utfallshopp', 'hela-burpees'];
+    const days = Array.from({ length: 13 }, (_, i) => i + 16).filter((day) => !getWorkout('vuxen', day).calm);
+    expect(days).toHaveLength(12);
+    expect(days.filter((day) => getWorkout('vuxen', day).exercises.some((id) => hard.includes(id)))).toEqual([17, 20, 23, 25, 26, 28]);
+    // Aldrig mer än två övningar på händerna i rad.
+    const hands = ['armhavningar', 'tricepsdips', 'axelklapp', 'bergsklattrare', 'plankhopp', 'bjorngang', 'halva-burpees', 'hela-burpees'];
+    for (const day of days) {
+      const { exercises } = getWorkout('vuxen', day);
+      const twice = [...exercises, ...exercises].map((id) => hands.includes(id));
+      expect(twice.some((on, i) => on && twice[i + 1] && twice[i + 2]), `dag ${day}`).toBe(false);
+    }
+  });
+  it('börjar säsong 2 med ett lugnt pass i stället för fystest', () => {
+    expect([isFitnessDay('vuxen', 1), isFitnessDay('vuxen', 1, 2), isFitnessDay('vuxen', 15, 2), isFitnessDay('vuxen', 30, 2)]).toEqual([true, false, true, true]);
+    expect([testDays('vuxen', 1), testDays('vuxen', 2), testDays('barn', 1)]).toEqual([[1, 15, 30], [15, 30], []]);
+    expect(getWorkout('vuxen', 1, 2)).toMatchObject({ calm: true });
+    expect(totalSeconds(getWorkout('vuxen', 1, 2))).toBe(900);
+    expect(getWorkout('barn', 1, 2)).toEqual(getWorkout('barn', 1));
+    expect(getWorkout('vuxen', 2, 2)).toEqual(getWorkout('vuxen', 2));
   });
   it('har ingen vila efter sista övningen', () => {
     expect(buildPhases(getWorkout('vuxen', 2)).at(-1)!.kind).toBe('work');
@@ -300,6 +321,51 @@ describe('fystest och kalender', () => {
     const fitness = { 1: { values: [10, 20, 60, 30, 0, 8], savedAt: '' }, 15: { values: [12, 19, 90, 30, 5, 10], savedAt: '' } };
     expect([0, 1, 2, 3, 4, 5].map((i) => improvement(fitness, 15, i))).toEqual([20, -5, 50, 0, null, 25]);
     expect(improvement(fitness, 1, 0)).toBeNull();
+  });
+});
+
+describe('startvärde från säsong 2', () => {
+  const result = (n: number) => ({ values: [n, n, n, n, n, n], savedAt: '' });
+  const second = () => data({
+    season: 2, startDate: addDays(start, 30), fitness: { 15: result(30) },
+    history: [{ season: 1, startDate: start, points: 0, passes: 0, fitness: { 1: result(10), 30: result(20) } }],
+  });
+  it('är det senaste testet från förra säsongen och ger inga poäng', () => {
+    const d = second();
+    expect(baseline(d, 1)).toBeUndefined();
+    expect(withBaseline(d)[1]).toEqual(result(20));
+    expect(improvement(withBaseline(d), 15, 0)).toBe(50);
+    expect(computeSeason(d, d.startDate).days[0].done).toBeNull();
+    // Dag 30 missades: då gäller det senaste som finns.
+    d.history[0].fitness = { 1: result(10), 15: result(16) };
+    expect(withBaseline(d)[1]).toEqual(result(16));
+    d.history[0].fitness = {};
+    expect(withBaseline(d)[1]).toBeUndefined();
+    // Ett eget test på dag 1, gjort i en äldre version, går före.
+    expect(withBaseline(second(), 2, { 1: result(5) })[1]).toEqual(result(5));
+  });
+  it('jämförs i diplomet', () => {
+    const d = { ...second(), fitness: { 15: result(30), 30: result(35) } };
+    expect(diplomaData(d, 2).tests!.map((t) => t.values[0])).toEqual([20, 35]);
+    expect(diplomaData(d, 1).tests!.map((t) => t.values[0])).toEqual([10, 20]);
+  });
+});
+
+describe('steg i efterhand', () => {
+  it('räknar om dagen, veckan och en avslutad säsong', () => {
+    const done = { pass: { kind: 'pass' as const, mode: 'barn' as const, at: '' } };
+    const last = addDays(start, 29);
+    lib.actions.restore(data({ mode: 'barn', days: { [last]: done, [addDays(start, 3)]: { sick: true } } }), null);
+    lib.actions.saveSteps(addDays(start, 3), 8_200);
+    expect(lib.getData().days[addDays(start, 3)]).toEqual({ sick: true, steps: 8_200 });
+    lib.actions.continueSeason(addDays(start, 30));
+    expect(lib.getData().history[0]).toMatchObject({ points: 140, passes: 1 });
+    lib.actions.saveSteps(last, 10_000);
+    expect(lib.getData().history[0]).toMatchObject({ points: 190, passes: 1 });
+    expect(standing(lib.getData(), computeSeason(lib.getData(), addDays(start, 30))).points).toBe(190);
+    // Dagens steg rör inte den avslutade säsongen.
+    lib.actions.saveSteps(addDays(start, 30), 5_000);
+    expect(lib.getData().history[0]).toMatchObject({ points: 190, passes: 1 });
   });
 });
 

@@ -45,7 +45,9 @@ interface Block {
 
 /*
  * Ordningen i varje lista är vald så att två övningar med samma huvudbelastning
- * aldrig följer på varandra, inte heller över en varvgräns. Testas i tests/.
+ * aldrig följer på varandra, inte heller över en varvgräns. I vecka 3 och 4 har
+ * hälften av passen hårda hopp (knäböjshopp, utfallshopp, hela burpees), så att knän och
+ * hälsenor hinner återhämta sig. Testas i tests/.
  */
 const ADULT: Block[] = [
   { from: 2, structure: s(3, 5, 40, 20, 30), workouts: [
@@ -59,13 +61,13 @@ const ADULT: Block[] = [
     ['Puls och överkropp', ['bergsklattrare', 'knabojshopp', 'armhavningar', 'sidoplanka', 'bjorngang', 'axelklapp', 'krysshopp']],
   ] },
   { from: 16, structure: s(2, 7, 50, 15, 20), workouts: [
-    ['Styrka och tempo', ['knabojshopp', 'armhavningar', 'bergsklattrare', 'bakatutfall', 'tricepsdips', 'hoga-knan', 'rygglyft']],
+    ['Styrka och tempo', ['knaboj', 'armhavningar', 'bergsklattrare', 'bakatutfall', 'tricepsdips', 'hoga-knan', 'rygglyft']],
     ['Explosivitet', ['utfallshopp', 'rygglyft', 'planka', 'halva-burpees', 'hoftlyft', 'axelklapp', 'plankhopp']],
-    ['Helkropp intensiv', ['sumoknaboj', 'bjorngang', 'situps', 'hela-burpees', 'armhavningar', 'krysshopp', 'sidoplanka']],
+    ['Helkropp intensiv', ['sumoknaboj', 'bjorngang', 'situps', 'halva-burpees', 'armhavningar', 'krysshopp', 'sidoplanka']],
   ] },
   { from: 23, structure: s(4, 4, 45, 10, 20), workouts: [
-    ['Finalcirkel A', ['knabojshopp', 'armhavningar', 'bergsklattrare', 'halva-burpees']],
-    ['Finalcirkel B', ['utfallshopp', 'rygglyft', 'planka', 'krysshopp']],
+    ['Finalcirkel A', ['knabojshopp', 'armhavningar', 'cykelcrunches', 'halva-burpees']],
+    ['Finalcirkel B', ['bakatutfall', 'rygglyft', 'planka', 'krysshopp']],
     ['Finalcirkel C', ['hela-burpees', 'knaboj', 'axelklapp', 'benlyft']],
   ] },
 ];
@@ -100,12 +102,17 @@ export const COOLDOWN_SECONDS = 30;
 export const COOLDOWN: Phase[] = ['framatfallning', 'hoftbojare', 'barnets', 'knavridning']
   .map((exercise, index) => ({ kind: 'cooldown', seconds: COOLDOWN_SECONDS, exercise, round: 1, index }));
 
-export function isFitnessDay(mode: Mode, day: number): day is TestDay {
-  return mode === 'vuxen' && isTestDay(day);
+/** Fystest gäller vuxna. Från säsong 2 utgår testet på dag 1, eftersom det förra gjordes dagen innan. */
+export function isFitnessDay(mode: Mode, day: number, season = 1): day is TestDay {
+  return mode === 'vuxen' && isTestDay(day) && !(day === 1 && season > 1);
 }
 
-export function getWorkout(mode: Mode, day: number): Workout {
-  if (RECOVERY_DAYS.includes(day)) return RECOVERY[mode];
+/** Säsongens testdagar. Tom i barnläge. */
+export const testDays = (mode: Mode, season: number): TestDay[] => TEST_DAYS.filter((day) => isFitnessDay(mode, day, season));
+
+export function getWorkout(mode: Mode, day: number, season = 1): Workout {
+  const restart = mode === 'vuxen' && day === 1 && season > 1;
+  if (restart || RECOVERY_DAYS.includes(day)) return RECOVERY[mode];
   const blocks = mode === 'vuxen' ? ADULT : CHILD;
   const block = [...blocks].reverse().find((b) => day >= b.from) ?? blocks[0];
   const n = block.workouts.length;

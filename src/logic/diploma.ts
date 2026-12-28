@@ -1,5 +1,6 @@
 import type { AppData, FitnessResult } from '../types';
 import { addDays, diffDays, isoWeek, todayKey } from './date';
+import { withBaseline } from './fitness';
 import { PROGRAM_DAYS, TEST_DAYS } from './program';
 import { computeSeason, type SeasonState } from './scoring';
 import { computeStats, type Stats } from './stats';
@@ -8,7 +9,7 @@ export interface DiplomaData {
   season: number;
   state: SeasonState;
   stats: Stats;
-  /** Första och sista genomförda fystestet, om det finns minst två. */
+  /** Första och sista genomförda fystestet, om det finns minst två. Från säsong 2 är startvärdet det första. */
   tests: [FitnessResult, FitnessResult] | null;
 }
 
@@ -33,7 +34,8 @@ export function diplomaData(data: AppData, season: number): DiplomaData {
     passbank: data.passbank.filter((p) => inside(todayKey(new Date(p.createdAt)))),
     goalWeeks: data.goalWeeks.filter((w) => w >= isoWeek(startDate).id && w <= isoWeek(end).id),
   };
-  const tests = TEST_DAYS.flatMap((d) => (fitness[d] ? [fitness[d] as FitnessResult] : []));
+  const results = withBaseline(data, season, fitness);
+  const tests = TEST_DAYS.flatMap((d) => (results[d] ? [results[d] as FitnessResult] : []));
   return {
     // Med alla säsonger, så att steg som följde med över ett säsongsbyte räknas likadant som i appen.
     season, state: computeSeason({ ...data, startDate, fitness }, end), stats: computeStats(scoped, end),

@@ -1,7 +1,7 @@
 import type { AppData } from '../types';
 import type { SeasonState } from '../logic/scoring';
 import { calendarDates, formatDate, formatMonth, periodTitle } from '../logic/date';
-import { isTestDay, PROGRAM_DAYS } from '../logic/program';
+import { PROGRAM_DAYS, testDays } from '../logic/program';
 
 /** Månadsrapport som PNG. Fystestets resultat tas inte med, eftersom bilden kan delas. */
 export function renderReport(data: AppData, season: SeasonState): Promise<Blob> {
@@ -50,6 +50,7 @@ export function renderReport(data: AppData, season: SeasonState): Promise<Blob> 
   const first = season.days[0].date;
   text(periodTitle(first, season.days[PROGRAM_DAYS - 1].date), 104, 762, 28, '#FFFFFF', 700);
 
+  const tests: number[] = testDays(data.mode, data.season);
   const cells = calendarDates(first, PROGRAM_DAYS);
   const rows = cells.length / 7;
   const gap = 10;
@@ -66,9 +67,9 @@ export function renderReport(data: AppData, season: SeasonState): Promise<Blob> 
     let color = '#52525B';
     if (d) {
       const fill = d.done === 'reserve' ? '#38BDF8' : d.done === 'test' ? '#F9572A' : d.done ? '#22C55E' : d.sick ? '#FBBF24' : '';
-      color = d.done === 'test' ? '#FFFFFF' : fill ? '#18181B' : isTestDay(d.day) ? '#F9572A' : '#A1A1AA';
+      color = d.done === 'test' ? '#FFFFFF' : fill ? '#18181B' : tests.includes(d.day) ? '#F9572A' : '#A1A1AA';
       if (fill) box(x, y, width, height, 16, fill);
-      else if (isTestDay(d.day)) {
+      else if (tests.includes(d.day)) {
         g.beginPath();
         g.roundRect(x + 2, y + 2, width - 4, height - 4, 14);
         g.strokeStyle = '#F9572A';
@@ -82,7 +83,8 @@ export function renderReport(data: AppData, season: SeasonState): Promise<Blob> 
   });
 
   const legend: [string, string, boolean?][] = [
-    ['#22C55E', 'Genomfört'], ['#F9572A', 'Fystest (dag 1, 15, 30)', true], ['#38BDF8', 'Passbank'], ['#FBBF24', 'Sjukdag'],
+    ['#22C55E', 'Genomfört'], ...(tests.length ? [['#F9572A', `Fystest (dag ${tests.join(', ')})`, true] as [string, string, boolean]] : []),
+    ['#38BDF8', 'Passbank'], ['#FBBF24', 'Sjukdag'],
   ];
   g.font = font(22);
   const widths = legend.map(([, label]) => 30 + g.measureText(label).width);

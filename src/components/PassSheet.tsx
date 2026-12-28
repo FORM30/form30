@@ -32,9 +32,9 @@ interface Props {
 
 export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
   const [selected, setSelected] = useState<Exercise | null>(null);
-  const { warmup, passbank, easier, seenHealth } = useAppData();
-  const fitness = !!day && isFitnessDay(mode, day.day);
-  const workout = day ? getWorkout(mode, day.day) : getExtraWorkout(mode);
+  const { warmup, passbank, easier, seenHealth, season } = useAppData();
+  const fitness = !!day && isFitnessDay(mode, day.day, season);
+  const workout = day ? getWorkout(mode, day.day, season) : getExtraWorkout(mode);
   const rows = fitness
     ? MOMENTS.map((m) => ({ id: m.exercise, name: m.name, note: m.timer === '60s' ? '60 s' : 'Stoppur' }))
     : workout.exercises.map((id) => ({ id, name: BY_ID[chosen(id, easier)].name, note: null }));
@@ -81,6 +81,7 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
           </div>
           <Facts items={fitness ? TEST_FACTS : workoutFacts(workout)} />
           <p className="mt-3 text-xs text-muted">{note}</p>
+          {fitness && startable && <p className="mt-1.5 text-xs text-muted">Gör armhävningarna på tå eller knä, men likadant varje gång. Räkna bara hela repetitioner.</p>}
         </section>
 
         {variants && (
@@ -106,7 +107,7 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
           {rows.map((row, i) => (
             <li key={row.id} className="flex items-center">
               <button onClick={() => setSelected(BY_ID[row.id])} aria-label={`${row.name}, visa animation`} className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left ${variants ? 'pr-1' : 'pr-4'}`}>
-                <span className="w-4 shrink-0 text-sm font-bold text-accent tabular-nums">{i + 1}</span>
+                <span className="w-4 shrink-0 text-sm font-bold text-accent-text tabular-nums">{i + 1}</span>
                 <span className="min-w-0 flex-1 text-sm font-semibold">{row.name}</span>
                 {row.note && <span className="text-xs text-muted">{row.note}</span>}
                 <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-muted" />

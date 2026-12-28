@@ -444,8 +444,8 @@ begin
     select s.endpoint, s.p256dh, s.auth, 'Hejarop'::text, g.names || ' hejar på dig.', 'hejarop'::text
     from grouped g join public.form30_push s on s.participant = g.to_id and s.cheer;
 
-  -- Veckosummering på måndag förmiddag.
-  if extract(isodow from v_local) = 1 and v_time between '08:00' and '12:00' then
+  -- Veckosummering på måndag mitt på dagen, så att söndagens steg hinner fyllas i först.
+  if extract(isodow from v_local) = 1 and v_time between '12:00' and '16:00' then
     select max(public.form30_week_points(p.stats, v_week)) into v_top from public.form30_participants p;
     if coalesce(v_top, 0) > 0 then
       -- Vid lika poäng vinner den med flest steg, precis som i topplistan.

@@ -15,9 +15,10 @@ import { buildRow, startSync, useSync } from './sync/sync';
 import { startAccount } from './sync/account';
 import { connected } from './sync/supabase';
 import { rememberTab, takeTab } from './utils/updates';
-import { savePush } from './utils/push';
+import { pushSupport, savePush } from './utils/push';
 import { readFinished } from './utils/drafts';
 import { Welcome } from './components/Welcome';
+import { ReminderDialog } from './components/ReminderDialog';
 import { WeekReport, weekToReport } from './components/WeekReport';
 import { TopBar } from './components/TopBar';
 import { BottomNav } from './components/BottomNav';
@@ -86,15 +87,15 @@ export function App() {
   }, [tab]);
 
   const start = (kind: number | 'extra') => {
-    const { mode, warmup } = getData();
+    const { mode, warmup, season: seasonNumber } = getData();
     const day = kind === 'extra' ? season.today : kind;
     setPassbank(false);
     setOverview(null);
-    if (kind !== 'extra' && isFitnessDay(mode, day)) {
+    if (kind !== 'extra' && isFitnessDay(mode, day, seasonNumber)) {
       setTest({ day, start: warmup ? 'uppvarmning' : 'direkt' });
       return;
     }
-    const workout = kind === 'extra' ? getExtraWorkout(mode) : getWorkout(mode, day);
+    const workout = kind === 'extra' ? getExtraWorkout(mode) : getWorkout(mode, day, seasonNumber);
     // Ett pass som inte kan räknas på sin egen dag kan sparas i Passbanken i stället.
     const target = kind !== 'extra' && !season.days[day - 1].done && canRecord(day, season.today) ? 'day' : 'bank';
     setSession({ id: Date.now(), target, workout, mode, date: addDays(getData().startDate, day - 1), day });
@@ -113,17 +114,21 @@ export function App() {
   const welcome = !data.seenWelcome || (connected && !data.account);
   const busy = welcome || saving || !!session || test !== null || passbank || overview !== null;
   const cheers = busy ? [] : sync.cheers.filter((c) => !data.seenCheers.includes(`${c.from}:${c.day}`));
-  // Ett nytt diplom öppnas av sig självt en gång. På dag 30 väntar det på dagens steg, så att poängen stämmer.
-  const complete = (s: number) => s !== data.season || season.days[PROGRAM_DAYS - 1].steps > 0;
-  const newDiploma = busy ? undefined : finishedSeasons(data, today).filter((s) => complete(s) && !data.seenDiplomas.includes(s)).at(-1);
-  const shownDiploma = diploma ?? newDiploma;
-  const closeDiploma = () => {
-    finishedSeasons(data, today).forEach(actions.markDiplomaSeen);
-    setDiploma(null);
-  };
   const report = busy || cheers.length > 0 ? null : weekToReport(data, today);
   const selfId = sync.selfId || data.deviceId;
   const newMedals = busy ? [] : earnedMedals(computeStats(data, today)).filter((id) => !data.seenMedals.includes(id));
+  /** Rutorna visas en i taget: hejarop, veckan, utmärkelser, diplom och sist frågan om påminnelse. */
+  const quiet = !busy && cheers.length === 0 && !report && newMedals.length === 0;
+  // Ett nytt diplom öppnas av sig självt en gång. Saknas stegen för dag 30 väntar det till dagen efter, så att poängen stämmer.
+  const lastDay = (s: number) => addDays(data.history.find((h) => h.season === s)?.startDate ?? data.startDate, PROGRAM_DAYS - 1);
+  const complete = (s: number) => data.days[lastDay(s)]?.steps !== undefined || lastDay(s) < addDays(today, -1);
+  const newDiploma = quiet ? finishedSeasons(data, today).filter((s) => complete(s) && !data.seenDiplomas.includes(s)).at(-1) : undefined;
+  const shownDiploma = diploma ?? newDiploma;
+  const closeDiploma = () => {
+    finishedSeasons(data, today).filter((s) => complete(s) || s === shownDiploma).forEach(actions.markDiplomaSeen);
+    setDiploma(null);
+  };
+  const askReminder = quiet && shownDiploma === undefined && !data.seenReminder && !data.push.on && season.passes > 0 && pushSupport() === 'redo';
 
   return (
     <div className="app-height flex flex-col overflow-hidden">
@@ -158,6 +163,7 @@ export function App() {
         <WeekReport data={data} today={today} onClose={() => actions.markWeekSeen(report)}
           rows={[...sync.rows.filter((r) => r.id !== selfId && r.name), buildRow(data, selfId, today)]} />
       )}
+      {askReminder && <ReminderDialog />}
       {welcome && <Welcome onClose={() => setTab('trana')} />}
       <Overlays />
     </div>

@@ -94,7 +94,7 @@ export function NotificationSettings({ onClose }: { onClose(): void }) {
           </div>
         )}
         <Toggle label="Hejarop" text="När någon hejar på dig" on={push.cheer} onChange={(cheer) => change({ cheer })} />
-        <Toggle label="Veckans vinnare" text="Måndag morgon" on={push.weekly} onChange={(weekly) => change({ weekly })} />
+        <Toggle label="Veckans vinnare" text="Måndag kl. 12" on={push.weekly} onChange={(weekly) => change({ weekly })} />
       </Group>
       <h3 className="mt-5 mb-2 text-sm font-bold">I appen</h3>
       <Group>

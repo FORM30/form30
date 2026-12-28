@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Archive, Thermometer, Trash2 } from 'lucide-react';
 import type { AppData } from '../types';
 import type { Nav } from '../nav';
 import { actions, earliestStart } from '../state/store';
 import { canRecord, PASSBANK_MAX, type DayState, type SeasonState } from '../logic/scoring';
-import { getWorkout, isFitnessDay, isTestDay, PROGRAM_DAYS, structureLabel } from '../logic/program';
+import { getWorkout, isFitnessDay, PROGRAM_DAYS, structureLabel, testDays } from '../logic/program';
 import { calendarDates, formatDate, formatMonth, periodTitle } from '../logic/date';
 import { passLabel } from '../data/activities';
 import { InfoButton } from '../components/InfoButton';
@@ -18,37 +18,33 @@ interface Props {
 
 const button = 'flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold disabled:opacity-40';
 
-function cellStyle(d: DayState): string {
+function cellStyle(d: DayState, test: boolean): string {
   if (d.done === 'reserve') return 'bg-sky-400 text-zinc-900';
   if (d.done === 'test') return 'bg-accent text-white';
   if (d.done === 'pass') return 'bg-green-500 text-zinc-900';
   if (d.sick) return 'bg-amber-400 text-zinc-900';
-  if (isTestDay(d.day)) return 'border-2 border-accent text-accent';
+  if (test) return 'border-2 border-accent text-accent';
   return 'bg-white/8 text-zinc-400';
 }
 
 const WEEKDAYS = ['Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör', 'Sön'];
 
-const LEGEND = [
+const legend = (tests: number[]): [string, string][] => [
   ['bg-green-500', 'Genomfört'],
-  ['border-2 border-accent', 'Fystest (dag 1, 15, 30)'],
+  ...(tests.length ? [['border-2 border-accent', `Fystest (dag ${tests.join(', ')})`] as [string, string]] : []),
   ['bg-sky-400', 'Passbank'],
   ['bg-amber-400', 'Sjukdag'],
-] as const;
+];
 
 export function ScheduleTab({ data, season, nav }: Props) {
   const current = Math.min(PROGRAM_DAYS, Math.max(1, season.today));
   const [picked, setPicked] = useState<number | null>(null);
   const day = season.days[(picked ?? current) - 1];
+  const tests: number[] = testDays(data.mode, data.season);
 
   return (
     <div className="space-y-3">
-      <div className="card flex items-center justify-between gap-3 py-2 pr-2 pl-4">
-        <label htmlFor="start" className="font-semibold">Startdatum</label>
-        <input id="start" type="date" value={data.startDate} min={earliestStart()}
-          onChange={(e) => { actions.setStartDate(e.target.value); setPicked(null); }}
-          className="h-11 min-w-0 rounded-2xl bg-field px-3 font-semibold" />
-      </div>
+      <StartDate key={data.startDate} startDate={data.startDate} onChange={() => setPicked(null)} />
 
       <section aria-label="Kalender" className="rounded-3xl bg-dark p-3 text-white">
         <h2 className="px-1 pt-1 text-sm font-bold">{periodTitle(season.days[0].date, season.days[PROGRAM_DAYS - 1].date)}</h2>
@@ -73,7 +69,7 @@ export function ScheduleTab({ data, season, nav }: Props) {
               <li key={date}>
                 <button onClick={() => setPicked(d.day)} aria-pressed={d.day === day.day}
                   aria-label={`${formatDate(date)}, dag ${d.day}`}
-                  className={`relative h-11 w-full rounded-xl text-sm font-bold tabular-nums ${cellStyle(d)} ${d.day === day.day ? 'outline-2 outline-offset-2 outline-white' : ''}`}>
+                  className={`relative h-11 w-full rounded-xl text-sm font-bold tabular-nums ${cellStyle(d, tests.includes(d.day))} ${d.day === day.day ? 'outline-2 outline-offset-2 outline-white' : ''}`}>
                   {month}{number}
                   {d.day === season.today && <span className="absolute inset-x-0 bottom-1 mx-auto size-1 rounded-full bg-current" />}
                 </button>
@@ -82,7 +78,7 @@ export function ScheduleTab({ data, season, nav }: Props) {
           })}
         </ol>
         <ul className="mt-4 grid grid-cols-2 gap-1.5 text-xs text-zinc-300">
-          {LEGEND.map(([style, label]) => (
+          {legend(tests).map(([style, label]) => (
             <li key={label} className="flex items-center gap-2"><span className={`size-3 rounded ${style}`} />{label}</li>
           ))}
         </ul>
@@ -103,14 +99,67 @@ export function ScheduleTab({ data, season, nav }: Props) {
   );
 }
 
+/** Ett nytt datum gäller först när det har bekräftats, så att starten inte flyttas av misstag. */
+function StartDate({ startDate, onChange }: { startDate: string; onChange(): void }) {
+  const [draft, setDraft] = useState(startDate);
+  const early = draft < earliestStart();
+  const change = () => {
+    actions.setStartDate(draft);
+    onChange();
+    showSaved();
+  };
+  return (
+    <div className="card py-2 pr-2 pl-4">
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor="start" className="font-semibold">Startdatum</label>
+        <input id="start" type="date" value={draft} min={earliestStart()} onChange={(e) => setDraft(e.target.value || startDate)}
+          className="h-11 min-w-0 rounded-2xl bg-field px-3 font-semibold" />
+      </div>
+      {draft !== startDate && (
+        <div className="pt-2 pr-2 pb-2">
+          <p className="text-sm">
+            {early ? `Välj ett datum från och med ${formatDate(earliestStart())}.`
+              : `Ska dag 1 vara ${formatDate(draft)} i stället för ${formatDate(startDate)}? Pass och steg ligger kvar på sina datum.`}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button onClick={() => setDraft(startDate)} className={`${button} bg-field`}>Behåll {formatDate(startDate)}</button>
+            <button onClick={change} disabled={early} className={`${button} bg-ink text-bg`}>Ändra</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Steg för i dag eller en tidigare dag. */
+function StepsForm({ day, logged }: { day: DayState; logged?: number }) {
+  const [value, setValue] = useState(logged === undefined ? '' : String(logged));
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    if (value === '') return;
+    actions.saveSteps(day.date, Number(value));
+    (document.activeElement as HTMLElement | null)?.blur();
+    showSaved();
+  };
+  return (
+    <form onSubmit={save} className="mt-2 flex gap-2">
+      <input aria-label={`Steg ${formatDate(day.date)}`} inputMode="numeric" pattern="[0-9]*" autoComplete="off" enterKeyHint="done"
+        placeholder="Ange antal steg" value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        className="h-12 min-w-0 flex-1 rounded-2xl bg-field px-4 font-semibold tabular-nums" />
+      <button type="submit" disabled={value === '' || Number(value) === logged} className="h-12 rounded-2xl bg-ink px-5 font-semibold text-bg disabled:opacity-35">Spara</button>
+    </form>
+  );
+}
+
 function DayCard({ data, season, day, nav }: Props & { day: DayState }) {
   const isToday = day.day === season.today;
   const reached = day.day <= season.today;
   const early = !reached && !day.done && canRecord(day.day, season.today);
-  const fitness = isFitnessDay(data.mode, day.day);
+  const fitness = isFitnessDay(data.mode, day.day, data.season);
   /** Dagen kan genomföras nu: knappen framhävs. */
   const open = !day.done && (early || isToday || (fitness && reached));
-  const workout = getWorkout(data.mode, day.day);
+  const workout = getWorkout(data.mode, day.day, data.season);
+  const logged = data.days[day.date]?.steps;
   const usedReserve = day.done === 'reserve' ? data.days[day.date]?.pass?.reserve : undefined;
   const nextReserve = data.passbank[0];
   const remove = async () => {
@@ -140,12 +189,13 @@ function DayCard({ data, season, day, nav }: Props & { day: DayState }) {
       </div>
       <p className="mt-2 text-sm font-semibold">{fitness ? 'Obligatoriskt Fystest' : workout.name}</p>
       <p className="text-xs text-muted">{fitness ? '6 moment · Privat resultat · +100 p' : structureLabel(workout)}</p>
+      {usedReserve && <p className="mt-2 text-sm">Reservpass: <b>{passLabel(usedReserve)}</b></p>}
       <p className="mt-2 text-sm tabular-nums">
         Steg: <b>{day.steps.toLocaleString('sv-SE')}</b>
         {day.fromBank > 0 && <> + <b>{day.fromBank.toLocaleString('sv-SE')}</b> från Stegbanken</>}
         <span className="text-muted"> · {day.points} p totalt</span>
       </p>
-      {usedReserve && <p className="mt-1 text-sm">Reservpass: <b>{passLabel(usedReserve)}</b></p>}
+      {reached && <StepsForm key={`${day.date}:${logged}`} day={day} logged={logged} />}
 
       <div className="mt-3 space-y-2">
         <button onClick={() => (day.done === 'test' ? nav.openTest(day.day as 1 | 15 | 30) : nav.openPass(day.day))}

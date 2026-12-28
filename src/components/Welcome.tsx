@@ -35,7 +35,7 @@ const PROMISES: [LucideIcon, string, string][] = [
 
 const TABS: [LucideIcon, string, string][] = [
   [Dumbbell, 'Träna', 'Dagens pass, dagens steg och dagens poäng.'],
-  [CalendarDays, 'Schema', 'Alla 30 dagar. Här finns även sjukdag och Passbanken med reservpass.'],
+  [CalendarDays, 'Schema', 'Alla 30 dagar. Här fyller du i glömda steg, markerar sjukdag och öppnar Passbanken.'],
   [Users, 'Deltagare', 'Topplista vecka för vecka, hejarop och gemensamt veckomål.'],
   [ChartColumn, 'Utveckling', 'Statistik, utmärkelser, fystest och vikt. Privat för dig.'],
   [User, 'Profil', 'Konto, notiser, ljud och alla regler.'],

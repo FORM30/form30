@@ -52,6 +52,7 @@ export function defaultData(identity?: Pick<AppData, 'deviceId' | 'secret'>): Ap
     restart: 0,
     seenWelcome: false,
     seenHealth: false,
+    seenReminder: false,
     account: null,
   };
 }
@@ -99,14 +100,24 @@ export const useAppData = () => useSyncExternalStore(subscribe, getData);
 const patchDay = (d: AppData, date: string, patch: AppData['days'][string]): AppData =>
   ({ ...d, days: { ...d.days, [date]: { ...d.days[date], ...patch } } });
 
+/** Fylls steg i efter säsongsbytet räknas den avslutade säsongens poäng om. */
+const recount = (d: AppData, date: string): AppData => (date >= d.startDate ? d : {
+  ...d, history: d.history.map((h) => {
+    const next = addDays(h.startDate, PROGRAM_DAYS);
+    if (date < h.startDate || date >= next) return h;
+    const { points, passes } = computeSeason({ ...d, startDate: h.startDate, fitness: h.fitness ?? {} }, next);
+    return { ...h, points, passes };
+  }),
+});
+
 export const earliestStart = () => addDays(todayKey(), 1 - PROGRAM_DAYS);
 
 /** Tömmer allt som är loggat. Kontot, namnet och inställningarna ligger kvar. */
 function emptied(d: AppData): AppData {
-  const { account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime, height, age, goalWeight, options, easier, seenWelcome, seenHealth, round, restart } = d;
+  const { account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime, height, age, goalWeight, options, easier, seenWelcome, seenHealth, seenReminder, round, restart } = d;
   return {
     ...defaultData(d), account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime,
-    height, age, goalWeight, options, easier, seenWelcome, seenHealth, round, restart,
+    height, age, goalWeight, options, easier, seenWelcome, seenHealth, seenReminder, round, restart,
   };
 }
 
@@ -125,6 +136,7 @@ export const actions = {
   setWeekReport: (weekReport: boolean) => update((d) => ({ ...d, weekReport })),
   markWeekSeen: (seenWeek: string) => update((d) => ({ ...d, seenWeek })),
   markHealthSeen: () => update((d) => ({ ...d, seenHealth: true })),
+  markReminderSeen: () => update((d) => ({ ...d, seenReminder: true })),
   markWelcomeSeen: () => update((d) => ({ ...d, seenWelcome: true })),
   /** Utan konto visas välkomstguiden igen. */
   setAccount: (account: Account | null) => update((d) => ({ ...d, account, seenWelcome: !!account && d.seenWelcome })),
@@ -176,7 +188,7 @@ export const actions = {
   setStartDate: (startDate: string) => update((d) => (startDate >= earliestStart() ? { ...d, startDate } : d)),
   setReminderTime: (reminderTime: string) => update((d) => ({ ...d, reminderTime })),
 
-  saveSteps: (date: string, steps: number) => update((d) => patchDay(d, date, { steps })),
+  saveSteps: (date: string, steps: number) => update((d) => recount(patchDay(d, date, { steps }), date)),
 
   completePass: (date: string, mode: Mode) =>
     update((d) => patchDay(d, date, { sick: false, pass: { kind: 'pass', mode, at: new Date().toISOString() } })),

@@ -13,7 +13,7 @@ import { listFeedback } from '../sync/feedback';
 import { isInstalled, PREVIEW } from '../utils/platform';
 import { showMessage, showSaved } from '../components/overlays';
 
-const ICONS = { poang: Trophy, steg: Footprints, test: ClipboardList, bank: Archive, sjuk: Thermometer, grupp: Users, sasong: RefreshCw, lage: UserRound, kopia: CloudUpload, hemskarm: Smartphone, trygg: HeartPulse };
+const ICONS = { poang: Trophy, steg: Footprints, test: ClipboardList, bank: Archive, sjuk: Thermometer, grupp: Users, sasong: RefreshCw, lage: UserRound, kopia: CloudUpload, hemskarm: Smartphone, trygg: HeartPulse, ljud: Volume2 };
 
 function Segmented<T extends string>({ label, info, value, options, onChange }: {
   label: string; info?: ComponentProps<typeof InfoButton>['topic']; value: T; options: [T, string, typeof Sun?][]; onChange(v: T): void;
