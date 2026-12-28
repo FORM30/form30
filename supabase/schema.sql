@@ -562,3 +562,36 @@ as $$ update public.form30_push set feedback = p_on where endpoint = p_endpoint 
 
 revoke all on function public.form30_push_feedback(text, text, boolean) from public;
 grant execute on function public.form30_push_feedback(text, text, boolean) to anon, authenticated;
+
+-- Åtgärder. Den som ansvarar för gruppen markerar vad som ska göras, med en egen kommentar. Svaret skrivs när det är gjort.
+alter table public.form30_feedback add column if not exists todo boolean not null default false;
+alter table public.form30_feedback add column if not exists note text not null default '' check (char_length(note) <= 1000);
+alter table public.form30_feedback add column if not exists reply text not null default '' check (char_length(reply) <= 1000);
+
+-- Ersätter form30_feedback_list, som ligger kvar för telefoner med en äldre version.
+create or replace function public.form30_feedback_inbox(p_key text) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.done, x.todo, x.created_at desc), '[]')
+  from (
+    select f.id, f.username, f.kind, f.body, jsonb_array_length(f.images) as images, f.info, f.done, f.todo, f.note, f.reply, f.created_at
+    from public.form30_feedback f where public.form30_leader(p_key) order by f.done, f.created_at desc limit 200
+  ) x;
+$$;
+
+create or replace function public.form30_feedback_mark(p_key text, p_id bigint, p_status text, p_note text) returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if p_status not in ('ny', 'atgarda', 'klar') or not public.form30_leader(p_key) then
+    raise exception 'Nekad';
+  end if;
+  update public.form30_feedback set todo = p_status = 'atgarda', done = p_status = 'klar', note = left(btrim(coalesce(p_note, '')), 1000)
+  where id = p_id;
+end;
+$$;
+
+revoke all on function public.form30_feedback_inbox(text) from public;
+revoke all on function public.form30_feedback_mark(text, bigint, text, text) from public;
+grant execute on function public.form30_feedback_inbox(text) to anon, authenticated;
+grant execute on function public.form30_feedback_mark(text, bigint, text, text) to anon, authenticated;

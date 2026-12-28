@@ -1,8 +1,8 @@
 /* Feedback med text och skärmbilder. Den som ansvarar för gruppen ser allas under formuläret. */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, ImagePlus, LoaderCircle, Undo2, X } from 'lucide-react';
+import { Check, ImagePlus, LoaderCircle, Send, Undo2, Wrench, X } from 'lucide-react';
 import { useAppData } from '../state/store';
-import { feedbackImages, listFeedback, markFeedback, sendFeedback, type FeedbackItem, type FeedbackKind } from '../sync/feedback';
+import { CLAUDE_LINK, CLAUDE_TEXT, feedbackImages, isUnread, listFeedback, markFeedback, sendFeedback, type FeedbackItem, type FeedbackKind, type FeedbackStatus } from '../sync/feedback';
 import { isLeader } from '../sync/round';
 import { clearFeedbackDraft, readFeedbackDraft, saveFeedbackDraft } from '../utils/drafts';
 import { DEVICES, readDevice, thisDevice, type Device } from '../utils/device';
@@ -134,23 +134,42 @@ function Inbox({ jump, onChange }: { jump: boolean; onChange(open: number): void
   const section = useRef<HTMLElement>(null);
   const [items, setItems] = useState<FeedbackItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  /** Alltid det senaste, även när två ändringar kommer direkt efter varandra. */
+  const latest = useRef<FeedbackItem[]>([]);
+  const queue = useRef(Promise.resolve());
   const show = (list: FeedbackItem[]) => {
+    latest.current = list;
     setItems(list);
-    onChange(list.filter((i) => !i.done).length);
+    onChange(list.filter(isUnread).length);
   };
   useEffect(() => void listFeedback().then(show, () => setFailed(true)), []);
   useEffect(() => {
     if (jump && items) section.current?.scrollIntoView();
   }, [items === null]);
 
-  const toggle = async (item: FeedbackItem) => {
-    try {
-      await markFeedback(item.id, !item.done);
-      show(items!.map((i) => (i.id === item.id ? { ...i, done: !i.done } : i)));
-    } catch {
+  /** Syns direkt och sparas i tur och ordning. Utan status ändras bara kommentaren. */
+  const mark = (id: number, change: { status?: FeedbackStatus; note?: string }) => {
+    const before = latest.current.find((i) => i.id === id)!;
+    const status = change.status ?? (before.done ? 'klar' : before.todo ? 'atgarda' : 'ny');
+    const note = change.note ?? before.note;
+    show(latest.current.map((i) => (i.id === id ? { ...i, todo: status === 'atgarda', done: status === 'klar', note } : i)));
+    queue.current = queue.current.then(() => markFeedback(id, status, note)).catch(async () => {
       showMessage('Det gick inte att spara. Försök igen.');
-    }
+      await listFeedback().then(show, () => {});
+    });
   };
+  const copy = () => {
+    // Sparar en kommentar som precis har skrivits.
+    (document.activeElement as HTMLElement | null)?.blur();
+    void navigator.clipboard?.writeText(CLAUDE_TEXT).catch(() => {});
+    showMessage('Texten är kopierad. Klistra in den om rutan hos Claude är tom.');
+  };
+
+  const open = items?.filter((i) => !i.done) ?? [];
+  const done = items?.filter((i) => i.done) ?? [];
+  const todo = open.filter((i) => i.todo).length;
+  const rows = (list: FeedbackItem[]) => <ul className="space-y-2">{list.map((item) => <Item key={item.id} item={item} onMark={(change) => mark(item.id, change)} />)}</ul>;
 
   return (
     <section ref={section} className="mt-6 min-h-[70dvh]">
@@ -159,12 +178,31 @@ function Inbox({ jump, onChange }: { jump: boolean; onChange(open: number): void
       {failed ? <p className="card p-4 text-sm text-muted">Ingen kontakt just nu. Öppna sidan igen om en stund.</p>
         : !items ? <p className="card p-4 text-sm text-muted">Hämtar</p>
         : items.length === 0 ? <p className="card p-4 text-sm text-muted">Ingen feedback än.</p>
-        : <ul className="space-y-2">{items.map((item) => <Item key={item.id} item={item} onToggle={() => void toggle(item)} />)}</ul>}
+        : (
+          <>
+            {todo > 0 && (
+              <div className="card mb-2 p-4">
+                <p className="text-sm font-bold">{todo} att åtgärda</p>
+                <p className="mt-0.5 text-xs text-muted">Claude läser text, bilder och din kommentar själv.</p>
+                <a href={CLAUDE_LINK} target="_blank" rel="noopener noreferrer" onClick={copy} className={`${wide} mt-3 bg-accent text-white`}>
+                  <Send size={16} strokeWidth={1.75} /> Skicka till Claude
+                </a>
+              </div>
+            )}
+            {open.length > 0 ? rows(open) : <p className="card p-4 text-sm text-muted">Allt är klart.</p>}
+            {done.length > 0 && (
+              <button onClick={() => setShowDone(!showDone)} aria-expanded={showDone} className="mt-1 h-11 w-full text-sm font-semibold text-muted">
+                {showDone ? 'Dölj klara' : `Visa klara (${done.length})`}
+              </button>
+            )}
+            {showDone && rows(done)}
+          </>
+        )}
     </section>
   );
 }
 
-function Item({ item, onToggle }: { item: FeedbackItem; onToggle(): void }) {
+function Item({ item, onMark }: { item: FeedbackItem; onMark(change: { status?: FeedbackStatus; note?: string }): void }) {
   const [images, setImages] = useState<string[] | null>(null);
   const [working, setWorking] = useState(false);
   const open = async () => {
@@ -178,23 +216,44 @@ function Item({ item, onToggle }: { item: FeedbackItem; onToggle(): void }) {
   };
   const time = new Date(item.created_at).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
-    <li className={`card p-4 ${item.done ? 'opacity-60' : ''}`}>
+    <li className={`card p-4 ${item.todo ? 'border-accent' : ''}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 truncate text-sm font-bold">{item.username}</p>
+        <p className="min-w-0 truncate text-sm font-bold">Nr {item.id} · {item.username}</p>
         <p className="shrink-0 rounded-full bg-field px-2.5 py-1 text-xs font-semibold">{KINDS.find(([id]) => id === item.kind)?.[1]}</p>
       </div>
       <p className="text-xs text-muted">{time}</p>
       <p className="mt-2 text-sm break-words whitespace-pre-wrap">{item.body}</p>
       {images?.map((image, i) => <img key={i} src={image} alt={`Skärmbild ${i + 1}`} className="mt-3 w-full rounded-2xl border border-line" />)}
       <p className="mt-2 text-[11px] text-muted">{item.info}</p>
-      <div className="mt-3 flex gap-2">
-        {item.images > 0 && !images && (
-          <button onClick={open} disabled={working} className={`${wide} bg-field`}>{working ? 'Hämtar' : item.images === 1 ? 'Visa bilden' : `Visa ${item.images} bilder`}</button>
-        )}
-        <button onClick={onToggle} className={`${wide} bg-field`}>
-          {item.done ? <><Undo2 size={16} strokeWidth={1.75} /> Öppna igen</> : <><Check size={16} strokeWidth={1.75} /> Klar</>}
-        </button>
+      {item.done && item.reply && <p className="mt-3 rounded-2xl bg-green-600/10 px-4 py-3 text-sm break-words">{item.reply}</p>}
+      {item.todo && <Note key={item.id} saved={item.note} onSave={(note) => onMark({ note })} />}
+      {item.images > 0 && !images && (
+        <button onClick={open} disabled={working} className={`${wide} mt-3 bg-field`}>{working ? 'Hämtar' : item.images === 1 ? 'Visa bilden' : `Visa ${item.images} bilder`}</button>
+      )}
+      <div className="mt-2 flex gap-2">
+        {item.done || item.todo
+          ? <button onClick={() => onMark({ status: 'ny' })} className={`${wide} bg-field`}><Undo2 size={16} strokeWidth={1.75} /> {item.done ? 'Öppna igen' : 'Ångra'}</button>
+          : <button onClick={() => onMark({ status: 'atgarda' })} className={`${wide} bg-ink text-bg`}><Wrench size={16} strokeWidth={1.75} /> Åtgärda</button>}
+        {!item.done && <button onClick={() => onMark({ status: 'klar' })} className={`${wide} bg-field`}><Check size={16} strokeWidth={1.75} /> Klar</button>}
       </div>
     </li>
+  );
+}
+
+/** Kommentaren sparas när man lämnar fältet, även om man stänger sidan. */
+function Note({ saved, onSave }: { saved: string; onSave(note: string): void }) {
+  const [text, setText] = useState(saved);
+  const latest = useRef({ text, saved, onSave });
+  latest.current = { text, saved, onSave };
+  const save = () => {
+    const { text: now, saved: before, onSave: send } = latest.current;
+    if (now.trim() !== before) send(now.trim());
+  };
+  useEffect(() => save, []);
+  return (
+    <label className="mt-3 block text-sm font-semibold">Till Claude
+      <textarea value={text} maxLength={1000} rows={2} onChange={(e) => setText(e.target.value)} onBlur={save}
+        placeholder="Valfritt: hur vill du ha det?" className="mt-1 block w-full resize-none rounded-2xl bg-field px-4 py-3 font-normal" />
+    </label>
   );
 }

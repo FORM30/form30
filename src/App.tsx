@@ -13,7 +13,7 @@ import { getExtraWorkout, getWorkout, isFitnessDay, PROGRAM_DAYS } from './logic
 import { addDays, todayKey } from './logic/date';
 import { buildRow, startSync, useSync } from './sync/sync';
 import { startAccount } from './sync/account';
-import { listFeedback } from './sync/feedback';
+import { isUnread, listFeedback } from './sync/feedback';
 import { connected } from './sync/supabase';
 import { startBackButton, topDialog } from './utils/backButton';
 import { onOpenFeedback, wantsFeedback } from './utils/notice';
@@ -56,12 +56,12 @@ function useToday() {
   return today;
 }
 
-/** Obesvarad feedback, hämtad när appen öppnas. Alltid 0 för andra än den som ansvarar för gruppen. */
+/** Oläst feedback, hämtad när appen öppnas. Alltid 0 för andra än den som ansvarar för gruppen. */
 function useUnread(account: boolean) {
   const [unread, setUnread] = useState(0);
   useEffect(() => {
     const load = () => {
-      if (document.visibilityState === 'visible') void listFeedback().then((list) => setUnread(list.filter((i) => !i.done).length), () => {});
+      if (document.visibilityState === 'visible') void listFeedback().then((list) => setUnread(list.filter(isUnread).length), () => {});
     };
     load();
     document.addEventListener('visibilitychange', load);

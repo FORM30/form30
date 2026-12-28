@@ -95,6 +95,10 @@ Telefonen anmäler sig själv varje gång appen startar (`form30_push_feedback`)
 en utlösare i `supabase/cron.sql`. Notisen öppnar inkorgen, och en prick på Profil visar att något är
 oläst. Valet "Ny feedback" under Profil, Notiser stänger av notisen.
 
+I inkorgen markeras det som ska göras med Åtgärda, gärna med en kommentar. "Skicka till Claude" öppnar
+en ny chatt med en färdig text. Claude läser posterna i databasen och följer avsnittet Feedback i
+`CLAUDE.md`. När något är gjort sätts `done`, och en kort förklaring i `reply` visas under Klara.
+
 ## Lättare varianter
 
 Varje övning har en lättare variant i `EASIER` i `src/data/exercises.ts`, med egen rörelse i

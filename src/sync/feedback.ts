@@ -13,6 +13,11 @@ export interface FeedbackItem {
   images: number;
   info: string;
   done: boolean;
+  /** Ska åtgärdas, med en egen kommentar till den som gör det. */
+  todo: boolean;
+  note: string;
+  /** Vad som gjordes. */
+  reply: string;
   created_at: string;
 }
 
@@ -30,11 +35,19 @@ export async function sendFeedback(kind: FeedbackKind, text: string, images: str
 
 /** Tom för alla utom den som ansvarar för gruppen. */
 export async function listFeedback(): Promise<FeedbackItem[]> {
-  return getData().account ? rpc<FeedbackItem[]>('form30_feedback_list', { p_key: await key() }) : [];
+  return getData().account ? rpc<FeedbackItem[]>('form30_feedback_inbox', { p_key: await key() }) : [];
 }
 
 export const feedbackImages = async (id: number): Promise<string[]> =>
   (await rpc<string[] | null>('form30_feedback_images', { p_key: await key(), p_id: id }, PATIENT)) ?? [];
 
-export const markFeedback = async (id: number, done: boolean): Promise<void> =>
-  rpc('form30_feedback_done', { p_key: await key(), p_id: id, p_done: done });
+export type FeedbackStatus = 'ny' | 'atgarda' | 'klar';
+export const markFeedback = async (id: number, status: FeedbackStatus, note: string): Promise<void> =>
+  rpc('form30_feedback_mark', { p_key: await key(), p_id: id, p_status: status, p_note: note });
+
+/** Varken klar eller markerad för åtgärd. */
+export const isUnread = (item: FeedbackItem): boolean => !item.done && !item.todo;
+
+/** Texten till Claude. Vad som ska göras läses i databasen, och hur står i CLAUDE.md. */
+export const CLAUDE_TEXT = 'Kör feedbacken i FORM 30. Följ avsnittet Feedback i CLAUDE.md i repot FORM30/form30.';
+export const CLAUDE_LINK = `https://claude.ai/new?q=${encodeURIComponent(CLAUDE_TEXT)}`;
