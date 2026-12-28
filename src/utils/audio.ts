@@ -41,10 +41,10 @@ export function unlockAudio() {
 }
 
 /** Tydlig ton med jämn styrka och mjuk start och stopp, så att den hörs men inte knäpper. */
-function tone(frequency: number, ms: number) {
+function tone(frequency: number, ms: number, delay = 0) {
   if (!ctx) return;
   if (ctx.state !== 'running') void ctx.resume();
-  const at = ctx.currentTime;
+  const at = ctx.currentTime + delay;
   const end = at + ms / 1000;
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0, at);
@@ -60,11 +60,12 @@ function tone(frequency: number, ms: number) {
   osc.stop(end);
 }
 
-/** Tre korta pip räknar ner. Lång hög ton betyder start, lång låg ton betyder vila. */
+/** Tre korta pip räknar ner. Lång hög ton betyder start, lång låg ton betyder vila. Två snabba betyder byt sida. */
 export const signal = {
   count: () => tone(1000, 160),
   start: () => tone(1500, 450),
   rest: () => tone(600, 450),
+  swap: () => { tone(1250, 130); tone(1250, 130, 0.2); },
 };
 
 export function stopSpeech() {

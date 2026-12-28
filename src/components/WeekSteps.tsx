@@ -50,7 +50,7 @@ export function WeekSteps({ season }: { season: SeasonState }) {
       </ul>
       <p className="mt-2 text-xs text-muted">
         {moved > 0 ? `${number(moved)} steg har flyttats till svagare dagar. ` : ''}
-        {number(season.stepBank)} steg finns kvar att flytta till och med söndag.
+        {season.stepBank > 0 ? `${number(season.stepBank)} steg finns kvar att flytta till och med söndag.` : 'Inget överskott finns kvar just nu.'}
       </p>
     </section>
   );

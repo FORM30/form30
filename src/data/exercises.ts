@@ -8,6 +8,8 @@ export interface Exercise {
   /** Sekunder per repetition i tempoguiden. */
   tempo: number;
   hold?: boolean;
+  /** Övningen görs på en sida i taget. Spelaren säger till vid halva tiden. */
+  sides?: boolean;
   tips: [string, string];
 }
 
@@ -38,9 +40,9 @@ export const EXERCISES: Exercise[] = [
   ex('sumoknaboj', 'Sumoknäböj', 'Ben', 'ben', 3,
     ['Stå brett med tårna något utåt.', 'Håll bröstet upp och pressa knäna utåt.']),
   ex('utfall-framat', 'Utfall framåt', 'Ben', 'ben', 3,
-    ['Ta ett långt steg framåt och sänk bakre knät mot golvet.', 'Håll överkroppen upprätt och främre knät över foten.']),
+    ['Ta ett långt steg framåt, sänk bakre knät mot golvet och byt ben varje gång.', 'Håll överkroppen upprätt och främre knät över foten.']),
   ex('bakatutfall', 'Bakåtutfall', 'Ben', 'ben', 3,
-    ['Kliv bakåt och sänk höften rakt ned.', 'Pressa genom främre hälen när du reser dig.']),
+    ['Kliv bakåt, sänk höften rakt ned och byt ben varje gång.', 'Pressa genom främre hälen när du reser dig.']),
   ex('utfallshopp', 'Utfallshopp', 'Ben', 'ben', 2,
     ['Börja i utfall och byt ben i luften.', 'Landa mjukt och håll överkroppen stabil.']),
   ex('hoftlyft', 'Höftlyft', 'Ben', 'ben', 3,
@@ -73,6 +75,8 @@ export const WARMUP: Exercise[] = [
   ex('lugna-knaboj', 'Lugna knäböj', 'Ben', 'ben', 3.6, ['Gå ned så djupt som känns bra.', 'Håll hälarna i golvet.']),
 ];
 
+EXERCISES.find((e) => e.id === 'sidoplanka')!.sides = true;
+
 /** Id för den lättare varianten av en övning. */
 export const easierId = (id: string): string => `latt-${id}`;
 
@@ -93,8 +97,8 @@ export const EASIER: Exercise[] = [
   easy('knaboj', 'Halvdjupa knäböj', 2.6, ['Gå ned halvvägs och res dig igen.', 'Håll hälarna i golvet.']),
   easy('knabojshopp', 'Knäböj utan hopp', 3, ['Gå ned som i ett vanligt knäböj.', 'Res dig upp på hela foten, utan hopp.']),
   easy('sumoknaboj', 'Halvdjupa sumoknäböj', 2.6, ['Stå brett och gå ned halvvägs.', 'Pressa knäna utåt.']),
-  easy('utfall-framat', 'Korta utfall framåt', 2.8, ['Ta ett kort steg och sänk dig halvvägs.', 'Håll gärna i en vägg eller stol.']),
-  easy('bakatutfall', 'Korta bakåtutfall', 2.8, ['Kliv bak en kort bit och sänk dig halvvägs.', 'Håll gärna i en vägg eller stol.']),
+  easy('utfall-framat', 'Korta utfall framåt', 2.8, ['Ta ett kort steg, sänk dig halvvägs och byt ben varje gång.', 'Håll gärna i en vägg eller stol.']),
+  easy('bakatutfall', 'Korta bakåtutfall', 2.8, ['Kliv bak en kort bit, sänk dig halvvägs och byt ben varje gång.', 'Håll gärna i en vägg eller stol.']),
   easy('utfallshopp', 'Bakåtutfall utan hopp', 3, ['Kliv bak i utfall och res dig igen.', 'Byt ben efter varje repetition.']),
   easy('hoftlyft', 'Halva höftlyft', 2.6, ['Lyft höften halvvägs.', 'Spänn sätet och sänk lugnt.']),
   easy('armhavningar', 'Armhävningar på knä', 3, ['Ha knäna i golvet och kroppen rak från knä till axel.', 'Sänk bröstet mot golvet så långt du orkar.']),

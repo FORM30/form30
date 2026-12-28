@@ -126,6 +126,18 @@ function lunge(step: number, lowest = 31.5): (t: number) => Figure {
   };
 }
 
+/** Samma ställning med höger och vänster ombytta. */
+const flip = ([x, y, z]: V): V => [x, y, -z];
+const flipLimb = (l: Limb<V>): Limb<V> => [flip(l[0]), flip(l[1]), flip(l[2])];
+const mirror = (f: Figure): Figure => ({
+  head: flip(f.head), chest: flip(f.chest), pelvis: flip(f.pelvis),
+  shoulders: [flip(f.shoulders[1]), flip(f.shoulders[0])], hips: [flip(f.hips[1]), flip(f.hips[0])],
+  arms: [flipLimb(f.arms[1]), flipLimb(f.arms[0])], legs: [flipLimb(f.legs[1]), flipLimb(f.legs[0])],
+  toes: [flip(f.toes[1]), flip(f.toes[0])],
+});
+/** Varannan repetition på varje ben. */
+const bothLegs = (move: (t: number) => Figure) => (t: number): Figure => (t < 0.5 ? move(t * 2) : mirror(move(t * 2 - 1)));
+
 function lungeJump(t: number): Figure {
   const half = t < 0.5 ? t * 2 : t * 2 - 1;
   const change = smooth(0.3, 0.7, half);
@@ -552,8 +564,8 @@ export const MOVES: Record<string, Move> = {
   knaboj: { yaw: -28, pitch: 8, at: squat },
   knabojshopp: { yaw: -28, pitch: 8, at: squatJump },
   sumoknaboj: { yaw: -80, pitch: 8, even: true, at: sumo },
-  'utfall-framat': { yaw: -24, pitch: 8, at: lunge(54) },
-  bakatutfall: { yaw: -24, pitch: 8, at: lunge(-54) },
+  'utfall-framat': { yaw: -24, pitch: 8, reps: 2, at: bothLegs(lunge(54)) },
+  bakatutfall: { yaw: -24, pitch: 8, reps: 2, at: bothLegs(lunge(-54)) },
   utfallshopp: { yaw: -24, pitch: 8, reps: 2, at: lungeJump },
   hoftlyft: { yaw: -18, pitch: 12, at: bridge },
   armhavningar: { yaw: -34, pitch: 18, at: pushUp(19, HAND_X + 1, (s) => [-0.8, 0.1, s]) },
@@ -581,9 +593,9 @@ export const MOVES: Record<string, Move> = {
   'latt-knaboj': { yaw: -28, pitch: 8, at: squatTo(0.55) },
   'latt-knabojshopp': { yaw: -28, pitch: 8, at: squat },
   'latt-sumoknaboj': { yaw: -80, pitch: 8, even: true, at: sumoTo(41) },
-  'latt-utfall-framat': { yaw: -24, pitch: 8, at: lunge(40, 42) },
-  'latt-bakatutfall': { yaw: -24, pitch: 8, at: lunge(-40, 42) },
-  'latt-utfallshopp': { yaw: -24, pitch: 8, at: lunge(-54) },
+  'latt-utfall-framat': { yaw: -24, pitch: 8, reps: 2, at: bothLegs(lunge(40, 42)) },
+  'latt-bakatutfall': { yaw: -24, pitch: 8, reps: 2, at: bothLegs(lunge(-40, 42)) },
+  'latt-utfallshopp': { yaw: -24, pitch: 8, reps: 2, at: bothLegs(lunge(-54)) },
   'latt-hoftlyft': { yaw: -18, pitch: 12, at: bridgeTo(14) },
   'latt-armhavningar': { yaw: -34, pitch: 18, at: kneePushUp },
   'latt-rygglyft': { yaw: -20, pitch: 14, at: chestLift },

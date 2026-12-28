@@ -4,12 +4,12 @@ import type { Cheer, Participant, SyncAdapter } from './types';
 
 export const connected = !!SUPABASE_URL && !!SUPABASE_KEY;
 
-export async function rpc<T>(fn: string, body: object): Promise<T> {
+export async function rpc<T>(fn: string, body: object, patience = 8000): Promise<T> {
   const headers: Record<string, string> = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
   // Äldre anon-nycklar är JWT och skickas även som Bearer. Nyare publicerbara nycklar är det inte.
   if (SUPABASE_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SUPABASE_KEY}`;
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-    method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
+    method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(patience),
   });
   if (!res.ok) throw new Error(`Databasen svarade ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
   const text = await res.text();

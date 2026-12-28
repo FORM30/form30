@@ -77,13 +77,16 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
     }
   }, [state.index]);
 
+  const half = phase.kind === 'work' && exercise.sides ? Math.floor(phase.seconds / 2) : 0;
   const cue = useRef('');
   useEffect(() => {
     if (!running) return;
     const id = `${state.index}:${seconds}`;
-    if (seconds < 1 || seconds > 3 || cue.current === id) return;
+    const swapNow = half > 0 && seconds === half;
+    if ((!swapNow && (seconds < 1 || seconds > 3)) || cue.current === id) return;
     cue.current = id;
-    pip('count');
+    pip(swapNow ? 'swap' : 'count');
+    if (swapNow) buzz();
   }, [seconds, state.index, running]);
 
   const save = () => {
@@ -146,6 +149,7 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
       </div>
 
       <PlayerStage kind={phase.kind === 'roundRest' ? 'rest' : phase.kind} exercise={exercise.id} name={exercise.name}
+        swap={half > 0 && seconds <= half && seconds > half - 4}
         easier={phase.kind === 'warmup' ? undefined : { on: isEasier, toggle: () => actions.setEasier([phase.exercise], !isEasier) }}
         playing={running} time={String(seconds)} left={seconds} progress={1 - state.remaining / (phase.seconds * 1000)} />
 

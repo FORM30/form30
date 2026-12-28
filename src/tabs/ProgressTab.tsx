@@ -63,7 +63,7 @@ function Overview({ data, season, nav }: Props) {
       <div className="grid grid-cols-2 gap-3">
         <section className="card p-4">
           <p className="text-xs text-muted">Stegbank denna vecka</p>
-          <p className="mt-1 text-xl font-extrabold tabular-nums">+{season.stepBank.toLocaleString('sv-SE')} steg</p>
+          <p className="mt-1 text-xl font-extrabold tabular-nums">{season.stepBank > 0 ? '+' : ''}{season.stepBank.toLocaleString('sv-SE')} steg</p>
         </section>
         <button onClick={nav.openPassbank} className="card p-4 text-left">
           <p className="text-xs text-muted">Passbank</p>

@@ -43,7 +43,7 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
   /** Ett missat fystest kan göras senare. Ett kommande kan göras tidigast två dagar i förväg. */
   const startable = !fitness || (!day.done && day.day <= today + ADVANCE_DAYS);
   const note = !day ? (passbank.length < PASSBANK_MAX ? 'Passet kan sparas som reservpass i Passbanken.' : 'Passbanken är full. Passet kan köras men inte sparas.')
-    : fitness && startable ? 'Resultaten är privata och sparas när alla sex moment är klara.'
+    : fitness && startable ? 'Räkna med cirka 20 minuter. Resultaten är privata och sparas när alla sex moment är klara.'
     : fitness ? 'Fystestet kan göras tidigast två dagar i förväg.'
     : counts ? (day.day === today ? 'Du väljer efteråt om det ska sparas.' : `Räknas på dag ${day.day}, ${formatDate(day.date)}.`)
     : day.done ? 'Dagen är redan klar. Passet kan sparas i Passbanken.'

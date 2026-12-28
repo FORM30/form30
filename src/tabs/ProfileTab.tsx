@@ -1,5 +1,5 @@
-import { useState, type ComponentProps, type FormEvent } from 'react';
-import { Archive, Bell, BookOpen, ChevronDown, ClipboardList, CircleUserRound, CloudUpload, Footprints, Library, Moon, RefreshCw, RotateCcw, Smartphone, Sun, Thermometer, Trophy, UserRound, Users, Volume2 } from 'lucide-react';
+import { useEffect, useState, type ComponentProps, type FormEvent } from 'react';
+import { Archive, Bell, BookOpen, ChevronDown, ClipboardList, CircleUserRound, CloudUpload, Footprints, Library, MessageSquare, Moon, RefreshCw, RotateCcw, Smartphone, Sun, Thermometer, Trophy, UserRound, Users, Volume2 } from 'lucide-react';
 import type { AppData } from '../types';
 import { actions } from '../state/store';
 import { FAQ, type FaqItem } from '../data/faq';
@@ -7,7 +7,9 @@ import { EXERCISES } from '../data/exercises';
 import { bmi, inRange, LIMITS, LOWEST_GOAL_BMI, parseNumber } from '../logic/body';
 import { InfoButton } from '../components/InfoButton';
 import { AccountSettings, InstallGuide, LinkRow, NotificationSettings, SoundSettings, StartOver } from '../components/Settings';
+import { FeedbackSheet } from '../components/FeedbackSheet';
 import { Welcome } from '../components/Welcome';
+import { listFeedback } from '../sync/feedback';
 import { isInstalled, PREVIEW } from '../utils/platform';
 import { showMessage, showSaved } from '../components/overlays';
 
@@ -107,7 +109,10 @@ function BodyFacts({ data }: { data: AppData }) {
 
 export function ProfileTab({ data, onOpenLibrary }: { data: AppData; onOpenLibrary(): void }) {
   const [name, setName] = useState(data.name);
-  const [sheet, setSheet] = useState<'notiser' | 'ljud' | 'konto' | 'installera' | 'guide' | 'omstart' | null>(null);
+  const [sheet, setSheet] = useState<'notiser' | 'ljud' | 'konto' | 'installera' | 'guide' | 'omstart' | 'feedback' | null>(null);
+  /** Obesvarad feedback. Alltid 0 för andra än den som ansvarar för gruppen. */
+  const [unread, setUnread] = useState(0);
+  useEffect(() => void listFeedback().then((list) => setUnread(list.filter((i) => !i.done).length), () => {}), []);
   const close = () => setSheet(null);
 
   const save = (event: FormEvent) => {
@@ -149,11 +154,15 @@ export function ProfileTab({ data, onOpenLibrary }: { data: AppData; onOpenLibra
       {sheet === 'notiser' && <NotificationSettings onClose={close} />}
       {sheet === 'ljud' && <SoundSettings onClose={close} />}
       {sheet === 'konto' && <AccountSettings onClose={close} />}
+      {sheet === 'feedback' && <FeedbackSheet onClose={close} onChange={setUnread} />}
       {sheet === 'omstart' && <StartOver onClose={close} />}
       {sheet === 'guide' && <Welcome replay onClose={close} />}
       {sheet === 'installera' && <InstallGuide onClose={close} />}
 
       <h2 className="pt-2 font-bold">Regler &amp; FAQ</h2>
+      <section className="card overflow-hidden">
+        <LinkRow icon={MessageSquare} label="Lämna feedback" value={unread ? `${unread} att läsa` : undefined} onClick={() => setSheet('feedback')} />
+      </section>
       <Accordion items={FAQ} />
 
       <p className="text-center text-[11px] text-muted">Version {__BUILD__}</p>

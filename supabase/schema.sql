@@ -463,3 +463,70 @@ end;
 $$;
 revoke all on function public.form30_push_due(timestamptz) from public, anon, authenticated;
 grant execute on function public.form30_push_due(timestamptz) to service_role;
+
+-- Feedback från deltagarna, med högst tre skärmbilder. Bara den som ansvarar för gruppen kan läsa.
+-- Raderas ett konto försvinner även personens feedback.
+create table if not exists public.form30_feedback (
+  id         bigint generated always as identity primary key,
+  username   text not null references public.form30_accounts (username) on delete cascade,
+  kind       text not null check (kind in ('fel', 'forslag', 'annat')),
+  body       text not null check (char_length(body) between 1 and 4000),
+  images     jsonb not null default '[]' check (jsonb_typeof(images) = 'array' and jsonb_array_length(images) <= 3),
+  info       text not null default '' check (char_length(info) <= 300),
+  done       boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.form30_feedback enable row level security;
+revoke all on public.form30_feedback from anon, authenticated;
+
+create or replace function public.form30_feedback_send(p_key text, p_kind text, p_text text, p_images jsonb, p_info text) returns text
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user text;
+begin
+  select a.username into v_user from public.form30_accounts a where a.key_hash = public.form30_hash(p_key);
+  if v_user is null then
+    raise exception 'Kontot finns inte';
+  end if;
+  if (select count(*) from public.form30_feedback f where f.username = v_user and f.created_at > now() - interval '1 day') >= 30 then
+    return 'fullt';
+  end if;
+  if exists (select 1 from jsonb_array_elements_text(p_images) i
+    where length(i) > 900000 or i !~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$') then
+    raise exception 'Ogiltig bild';
+  end if;
+  insert into public.form30_feedback (username, kind, body, images, info)
+  values (v_user, p_kind, btrim(p_text), p_images, coalesce(p_info, ''));
+  return 'klar';
+end;
+$$;
+
+-- Listan skickas utan bilder. De hämtas en post i taget.
+create or replace function public.form30_feedback_list(p_key text)
+returns table (id bigint, username text, kind text, body text, images integer, info text, done boolean, created_at timestamptz)
+language sql stable security definer set search_path = ''
+as $$
+  select f.id, f.username, f.kind, f.body, jsonb_array_length(f.images), f.info, f.done, f.created_at
+  from public.form30_feedback f
+  where public.form30_leader(p_key)
+  order by f.done, f.created_at desc
+  limit 200;
+$$;
+
+create or replace function public.form30_feedback_images(p_key text, p_id bigint) returns jsonb
+language sql stable security definer set search_path = ''
+as $$ select f.images from public.form30_feedback f where f.id = p_id and public.form30_leader(p_key); $$;
+
+create or replace function public.form30_feedback_done(p_key text, p_id bigint, p_done boolean) returns void
+language sql security definer set search_path = ''
+as $$ update public.form30_feedback set done = p_done where id = p_id and public.form30_leader(p_key); $$;
+
+revoke all on function public.form30_feedback_send(text, text, text, jsonb, text) from public;
+revoke all on function public.form30_feedback_list(text) from public;
+revoke all on function public.form30_feedback_images(text, bigint) from public;
+revoke all on function public.form30_feedback_done(text, bigint, boolean) from public;
+grant execute on function public.form30_feedback_send(text, text, text, jsonb, text) to anon, authenticated;
+grant execute on function public.form30_feedback_list(text) to anon, authenticated;
+grant execute on function public.form30_feedback_images(text, bigint) to anon, authenticated;
+grant execute on function public.form30_feedback_done(text, bigint, boolean) to anon, authenticated;

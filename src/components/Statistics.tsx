@@ -39,7 +39,7 @@ export function Statistics({ stats, days }: { stats: Stats; days: DayState[] }) 
             <span className="h-2.5 overflow-hidden rounded-full bg-field">
               <span className="block h-full rounded-full bg-accent" style={{ width: `${(summaries[w.id].points / max) * 100}%` }} />
             </span>
-            <span className="text-right font-bold tabular-nums">{number(summaries[w.id].points)} p</span>
+            <span className="text-right font-bold tabular-nums">{w.id > current ? '–' : `${number(summaries[w.id].points)} p`}</span>
           </li>
         ))}
       </ul>

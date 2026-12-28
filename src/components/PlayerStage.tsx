@@ -15,6 +15,8 @@ const STYLE: Record<StageKind, { banner: string; fill: string; frame: string; ti
   ready: { banner: 'STARTA NÄR DU ÄR REDO', fill: 'bg-zinc-700', frame: 'border-zinc-500', tint: 'bg-card' },
 };
 
+const SWAP = { text: 'BYT SIDA', layer: 'bg-green-600/15 text-green-700/75 dark:text-green-400/80', size: 'text-[clamp(44px,15.5vw,86px)]' };
+
 export const shell = 'safe-top safe-bottom app-height fixed inset-x-0 top-0 z-40 mx-auto flex max-w-[520px] flex-col bg-bg px-4';
 
 interface Props {
@@ -29,12 +31,15 @@ interface Props {
   /** 0–1, eller tomt när tiden är obegränsad. */
   progress?: number;
   note?: string;
+  /** Visar BYT SIDA över animationen. */
+  swap?: boolean;
   /** Byte mellan vanlig och lättare variant. */
   easier?: { on: boolean; toggle(): void };
 }
 
-export function PlayerStage({ kind, exercise, name, playing, time, left, progress, note, easier }: Props) {
+export function PlayerStage({ kind, exercise, name, playing, time, left, progress, note, swap, easier }: Props) {
   const style = STYLE[kind];
+  const veil = swap ? SWAP : style.veil;
   const resting = kind === 'rest';
   const last = left !== undefined && left <= 3 && playing;
   return (
@@ -43,9 +48,9 @@ export function PlayerStage({ kind, exercise, name, playing, time, left, progres
 
       <div className={`${style.frame} relative min-h-0 flex-1 overflow-hidden rounded-3xl border-[3px] bg-card`}>
         <ExerciseMedia id={exercise} playing={playing} rate={resting ? 0.4 : 1} />
-        {style.veil && (
-          <div aria-hidden className={`${style.veil.layer} absolute inset-0 grid place-items-center`}>
-            <p className={`${style.veil.size} leading-none font-black tracking-tight whitespace-nowrap`}>{style.veil.text}</p>
+        {veil && (
+          <div aria-hidden className={`${veil.layer} absolute inset-0 grid place-items-center`}>
+            <p className={`${veil.size} leading-none font-black tracking-tight whitespace-nowrap`}>{veil.text}</p>
           </div>
         )}
         {easier && (

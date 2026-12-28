@@ -5,7 +5,7 @@ import { actions, getData, subscribe } from '../state/store';
 import { decrypt, encrypt, newCode, parse, serialize, storageKey } from '../logic/backup';
 import { derive, loginName, newSalt } from '../logic/account';
 import { same } from '../logic/merge';
-import { clearDrafts } from '../utils/drafts';
+import { clearDrafts, clearFeedbackDraft } from '../utils/drafts';
 import { syncRound } from './round';
 import { connected, rpc } from './supabase';
 
@@ -190,6 +190,7 @@ function clear() {
   setBase(null);
   actions.clearDevice();
   clearDrafts();
+  clearFeedbackDraft();
   set('av');
 }
 

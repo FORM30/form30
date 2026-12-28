@@ -112,6 +112,15 @@ describe('poäng och stegbank', () => {
     expect(s.days.slice(0, 8).map((d) => d.counted)).toEqual([9000, 10000, 0, 0, 0, 0, 10000, 1000]);
     expect(s.stepBank).toBe(0);
   });
+  it('lägger Stegbankens steg där de räcker längst', () => {
+    // Överskott 700: 100 till 9 900, 300 till 7 700 och 300 till 6 700. Inget flyttas utan att ge poäng.
+    const days = computeSeason(data({ days: steps([10700, 9900, 7700, 6700, 5000]) }), addDays(start, 4));
+    expect(days.days.slice(0, 5).map((d) => d.counted)).toEqual([10000, 10000, 8000, 7000, 5000]);
+    expect(days.stepBank).toBe(0);
+    const left = computeSeason(data({ days: steps([10400, 5500]) }), addDays(start, 1));
+    expect(left.days[1]).toMatchObject({ counted: 5500, fromBank: 0 });
+    expect(left.stepBank).toBe(400);
+  });
   it('fyller aldrig framtida dagar', () => {
     const s = computeSeason(data({ days: steps([20000]) }), start);
     expect(s.days[1].points).toBe(0);

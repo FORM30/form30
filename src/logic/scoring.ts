@@ -82,10 +82,15 @@ export function computeSeason(data: AppData, todayDate: string): SeasonState {
   for (const id of new Set(passed.map((d) => isoWeek(d.date).id))) {
     const week = passed.filter((d) => isoWeek(d.date).id === id);
     let surplus = week.reduce((sum, d) => sum + Math.max(0, d.steps - STEP_GOAL), 0);
-    for (const d of week) {
-      const fill = Math.min(STEP_GOAL - d.counted, surplus);
-      d.counted += fill;
-      d.fromBank = fill;
+    // Poängen räknas per helt tusental. Stegen läggs därför där det är närmast till nästa
+    // tusental, så att de aldrig flyttas utan att ge poäng.
+    for (;;) {
+      const need = (d: DayState) => 1000 - (d.counted % 1000);
+      const next = week.filter((d) => d.counted < STEP_GOAL).sort((a, b) => need(a) - need(b) || a.day - b.day)[0];
+      if (!next || need(next) > surplus) break;
+      const fill = need(next);
+      next.counted += fill;
+      next.fromBank += fill;
       surplus -= fill;
     }
     if (id === currentWeek) stepBank = surplus;

@@ -73,6 +73,12 @@ Byt ansvarig i tabellen `form30_accounts`, kolumnen `leader`.
 Alla ser "Börja om" under Profil. Det nollställer bara den egna profilen (`startOver` i
 `src/state/store.ts`) och gäller på personens alla enheter.
 
+## Feedback
+
+"Lämna feedback" under Profil, Regler & FAQ skickar text och högst tre skärmbilder till tabellen
+`form30_feedback`. Den som ansvarar för gruppen läser dem på samma sida. Bilderna krymps i
+telefonen (`src/utils/image.ts`). Text och bilder är inte krypterade.
+
 ## Lättare varianter
 
 Varje övning har en lättare variant i `EASIER` i `src/data/exercises.ts`, med egen rörelse i
@@ -146,8 +152,8 @@ nästa gång appen öppnas.
 ## Tolkningar där kravlistan inte gav besked
 
 - Varje helt tusental steg ger 5 p, högst 50 p vid 10 000 steg (`stepPoints`).
-- Stegbankens veckor är kalenderveckor, måndag till söndag. Överskott fyller de
-  tidigaste svaga dagarna först, även dagar utan registrerade steg.
+- Stegbankens veckor är kalenderveckor, måndag till söndag. Överskottet läggs där det är
+  närmast till nästa hela tusental, även dagar utan registrerade steg.
 - Ett Extra pass ger inga poäng när det genomförs. De 100 poängen delas ut när
   reservpasset används. Reservpass kan inte ersätta ett fystest.
 - Extra pass Standard kan startas även på testdagar. Det ersätter inte testet.

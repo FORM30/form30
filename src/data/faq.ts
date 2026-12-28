@@ -16,7 +16,7 @@ export const FAQ: FaqItem[] = [
     'Efter passet väljer du **Spara pass** eller **Spara inte**. Ett sparat pass kan raderas under Schema.',
     'Ett pass som inte kan räknas på sin egen dag kan sparas i **Passbanken**.',
     'Varje övning har en **lättare variant** utan hopp, till exempel armhävningar på knä. Välj den i översikten, för en övning eller hela passet, eller byt mitt under passet. Poängen är desamma. Det är bättre att arbeta hela intervallet i den lättare varianten än att vila halva tiden.',
-    'Tre korta **pip** räknar ner. En lång hög ton betyder start och en lång låg ton betyder vila. Rösten säger bara **Kör** och **Vila**.',
+    'Tre korta **pip** räknar ner. En lång hög ton betyder start och en lång låg ton betyder vila. Två snabba pip i sidoplankan betyder **byt sida**. Rösten säger bara **Kör** och **Vila**.',
     'Uppvärmningen på **2 min** är valfri, även före fystestet. Den ingår inte i passets tid och kan hoppas över.',
   ] },
   { icon: 'lage', title: 'Vuxen & Barn', body: [
@@ -31,7 +31,7 @@ export const FAQ: FaqItem[] = [
     '**10 000 steg** ger full stegpoäng. Det är ingen gräns för hur många steg du kan registrera.',
     'Varje helt **1 000-tal** steg ger **5 p**, avrundat nedåt: **5 000 steg** ger **25 p**, **7 900 steg** ger **35 p** och **10 000 steg** ger **50 p**.',
     'Steg över 10 000 höjer inte dagens poäng, men de höjer ditt **veckosnitt** i topplistan under Deltagare.',
-    'Överskottet sparas också i veckans **Stegbank** och fyller på svagare dagar samma vecka, upp till 10 000 steg per dag.',
+    'Överskottet sparas också i veckans **Stegbank** och fyller på svagare dagar samma vecka, upp till 10 000 steg per dag. Stegen läggs där de ger mest poäng.',
     'Exempel: **13 000 steg** en dag och **7 000** en annan ger **50 p** båda dagarna.',
     'Veckan räknas alltid **måndag till söndag**, oavsett startdag. Outnyttjat överskott följer inte med till nästa vecka.',
     'Under Utveckling visar **Veckans steg** vad som har flyttats mellan dagarna.',
