@@ -5,7 +5,7 @@ import type { Participant } from '../sync/types';
 import { addDays, formatDate, isoWeek } from '../logic/date';
 import { timeline, weekSummaries } from '../logic/stats';
 import { rank } from '../logic/ranking';
-import { teamTotals } from '../logic/team';
+import { teamWeek } from '../logic/team';
 import { weeklyStepAverages } from '../logic/steps';
 import { TEAM_GOALS } from '../data/teamGoals';
 
@@ -35,8 +35,7 @@ export function WeekReport({ data, rows, today, onClose }: { data: AppData; rows
   const first = rank(group, 'Poäng', id).filter((r) => r.place === 1);
   const top = first[0]?.value ?? 0;
   const winners = top > 0 ? first.map((r) => r.row.name || 'Du') : [];
-  const totals = teamTotals(rows, id);
-  const reached = TEAM_GOALS.filter((g) => totals[g.id] >= g.perPerson * rows.length).length;
+  const { reached } = teamWeek(rows, monday);
 
   return (
     <div className="app-height fixed inset-x-0 top-0 z-50 grid place-items-center bg-black/60 p-6">

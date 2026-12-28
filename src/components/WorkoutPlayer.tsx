@@ -8,7 +8,7 @@ import { buildPhases, clock, inWorkout, totalSeconds, type Workout } from '../lo
 import { pointsForPass } from '../logic/scoring';
 import { actions, useAppData } from '../state/store';
 import { signal, speak, stopSpeech, unlockAudio } from '../utils/audio';
-import { clearFinished, saveFinished } from '../utils/drafts';
+import { clearFinished, clearRunning, readRunning, saveFinished, saveRunning } from '../utils/drafts';
 import { canVibrate } from '../utils/platform';
 import { useWakeLock } from '../utils/wakeLock';
 import { Cooldown } from './Cooldown';
@@ -36,11 +36,17 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
   const { workout, target } = session;
   const onClose = () => {
     clearFinished();
+    clearRunning();
     close();
   };
-  const [withWarmup] = useState(warmup);
+  /** Passet pågick när telefonen stängde appen. */
+  const [kept] = useState(() => {
+    const running = readRunning<Session>();
+    return running?.session.id === session.id ? running : null;
+  });
+  const [withWarmup] = useState(kept?.warmup ?? warmup);
   const phases = useMemo(() => buildPhases(workout, withWarmup), [workout, withWarmup]);
-  const { state, running, phase, seconds, pause, resume, skip, jumpTo } = usePhaseTimer(phases, session.finished);
+  const { state, running, phase, seconds, pause, resume, skip, jumpTo } = usePhaseTimer(phases, session.finished, kept?.timer);
   /** Passet är sparat och nedvarvningen pågår. */
   const [cooling, setCooling] = useState(false);
   const exercise = BY_ID[phase.kind === 'warmup' || workout.calm ? phase.exercise : chosen(phase.exercise, easier)];
@@ -100,7 +106,23 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
     saveFinished({ ...session, finished: true });
   }, [state.finished]);
 
+  // Sparas vid varje byte, vid paus och när appen lämnas.
+  useEffect(() => {
+    if (state.finished) return clearRunning();
+    const keep = () => saveRunning({ session, warmup: withWarmup, timer: state });
+    keep();
+    document.addEventListener('visibilitychange', keep);
+    return () => document.removeEventListener('visibilitychange', keep);
+  }, [state.index, state.endsAt, state.paused, state.finished]);
+
   useEffect(() => stopSpeech, []);
+  // Efter en omstart kan webbläsaren kräva ett tryck innan ljudet hörs igen.
+  useEffect(() => {
+    if (!kept) return;
+    unlockAudio();
+    document.addEventListener('click', unlockAudio, { once: true });
+    return () => document.removeEventListener('click', unlockAudio);
+  }, []);
 
   const abort = async () => {
     const wasRunning = running;

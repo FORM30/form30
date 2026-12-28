@@ -22,7 +22,7 @@ export const FAQ: FaqItem[] = [
     'Träna på din egen nivå. **Avbryt** om du får ont, blir yr eller mår illa. Ring **112** vid bröstsmärta eller svårt att andas.',
     'Fråga vården först om du är **gravid**, nyligen har fött barn eller har en **sjukdom eller skada** som påverkar träningen. Barn tränar tillsammans med en vuxen.',
     '**Dag 7, 14, 22 och 29** är lugna rörlighetspass i stället för vanliga pass. De är lika långa och ger också **100 p**. Dag 14 och 29 ligger före ett fystest, så att du är utvilad.',
-    'I vuxenläget har hälften av passen i vecka 3 och 4 **hårda hopp**. De andra är skonsammare för knän och hälsenor. Vill du undvika hopp helt väljer du **Skonsamt pass** i översikten.',
+    'I vecka 3 och 4 har de flesta passen **hopp**, till exempel hela burpees. Känns det i knän eller hälsenor, eller vill du undvika hopp helt, väljer du **Skonsamt pass** i översikten. Poängen är desamma.',
     'Efter ett vanligt pass kan du välja **Spara och varva ned**. Det är fyra lugna rörelser på sammanlagt **2 min**. Passet är redan sparat, så du kan avsluta när du vill.',
   ] },
   { icon: 'ljud', title: 'Ljud under passet', body: [
@@ -30,7 +30,7 @@ export const FAQ: FaqItem[] = [
     '**Hörs inget på iPhone?** Slå av **ljudlöst läge** med reglaget eller knappen på telefonens vänstra sida, eller i Kontrollcenter. I ljudlöst läge är både pip och röst tysta, även om musik hörs.',
     '**Hörs inget på Android?** Höj **medievolymen**. Volymen för ringsignalen påverkar inte passet.',
     '**Egen musik**, till exempel från Spotify, fortsätter spela när pip och röst hörs. Klockan **fortsätter** om du byter app, till exempel för att byta låt eller svara på ett sms. På Android hörs pip och röst även då, om du inte är borta länge. På iPhone är de tysta tills du är tillbaka. Tryck på **Pausa** om klockan ska stå still.',
-    'Försvinner ljudet när du har varit i en annan app? Tryck på **Pausa** och sedan **Fortsätt**. Hjälper det inte stänger du appen helt efter passet och öppnar den igen.',
+    'Försvinner ljudet när du har varit i en annan app? Tryck på **Pausa** och sedan **Fortsätt**. Hjälper det inte stänger du appen helt och öppnar den igen. Är du tillbaka inom **10 minuter** fortsätter passet där klockan är.',
     'Tal och pip stängs av var för sig vid Starta, under passet eller under Profil, **Ljud och pass**. Där finns även **Testa ljudet**.',
   ] },
   { icon: 'lage', title: 'Vuxen & Barn', body: [
@@ -87,7 +87,7 @@ export const FAQ: FaqItem[] = [
     'Listan visar **topp 10**. Din egen plats syns alltid, och **Visa alla** visar resten.',
     'De sju prickarna visar vilka dagar i veckan som är genomförda.',
     'Steg visas som **faktiska steg per dag i snitt**. Stegbanken påverkar inte listan. Passerade dagar utan steg räknas som **0**.',
-    '**Gemensamt veckomål** gäller extra armhävningar, sit-ups, knäböj och planka utöver passen. När alla fyra målen är nådda får alla som har bidragit en utmärkelse. Det ger inga poäng.',
+    '**Gemensamt veckomål** gäller det ni gör utöver passen. Målet per aktiv deltagare är **30 armhävningar**, **40 sit-ups**, **40 knäböj** och **2 minuter planka** i veckan. När alla fyra målen är nådda får alla som har bidragit en utmärkelse. Det ger inga poäng.',
     '**Utmärkelser** finns under Utveckling i valörerna brons, silver, guld och platina. Andra ser hur många du har, men inte vilka.',
     'Under listan visas de som **missade gårdagen** utan sjukdag. Tryck på ett namn för att **heja**. Personen ser hejaropet nästa gång appen öppnas. Du kan heja en gång per dag och person.',
     'Resultaten från fystestet, vikt, midjemått, längd och ålder delas **aldrig**.',

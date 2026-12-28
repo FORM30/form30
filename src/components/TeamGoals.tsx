@@ -4,7 +4,7 @@ import { Check, Medal, Plus, Trash2 } from 'lucide-react';
 import { actions, useAppData } from '../state/store';
 import { formatAmount, TEAM_GOALS } from '../data/teamGoals';
 import { addDays, formatDate, isoWeek, todayKey } from '../logic/date';
-import { teamTotals } from '../logic/team';
+import { teamTotals, teamWeek } from '../logic/team';
 import type { Participant } from '../sync/types';
 import { InfoButton } from './InfoButton';
 import { showSaved } from './overlays';
@@ -15,25 +15,22 @@ export function TeamGoals({ rows, self, reliable }: { rows: Participant[]; self:
   const [value, setValue] = useState('');
   const today = todayKey();
   const week = isoWeek(today);
-  const totals = teamTotals(rows, week.id);
+  const now = teamWeek(rows, week.monday);
+  const before = teamWeek(rows, addDays(week.monday, -7));
   const mine = teamTotals([self], week.id);
-  const last = teamTotals(rows, isoWeek(addDays(today, -7)).id);
   const selected = TEAM_GOALS.find((g) => g.id === kind)!;
   const entries = extras.filter((e) => e.date >= week.monday).reverse();
-  const lastText = TEAM_GOALS.filter((g) => last[g.id] > 0).map((g) => `${g.name} ${formatAmount(last[g.id], g.unit)}`).join(' · ');
-
-  const reached = TEAM_GOALS.filter((g) => totals[g.id] >= g.perPerson * rows.length).length;
-  const helpers = rows.filter((r) => Object.values(r.weekExtras[week.id] ?? {}).some((n) => n > 0)).map((r) => r.name || 'Du');
+  const all = now.reached === TEAM_GOALS.length;
+  // Radbrytning bara efter punkten.
+  const lastText = before.goals.filter((g) => g.total > 0).map((g) => `${g.name} ${formatAmount(g.total, g.unit)}`.replaceAll(' ', '\u00a0')).join('\u00a0· ');
 
   // Nådda veckor sparas, även om man öppnar appen först veckan därpå.
   useEffect(() => {
     if (!reliable) return;
-    for (const id of [week.id, isoWeek(addDays(today, -7)).id]) {
-      const sums = teamTotals(rows, id);
-      const contributed = Object.values(self.weekExtras[id] ?? {}).some((n) => n > 0);
-      if (contributed && TEAM_GOALS.every((g) => sums[g.id] >= g.perPerson * rows.length)) actions.addGoalWeek(id);
+    for (const state of [now, before]) {
+      if (state.reached === TEAM_GOALS.length && state.helpers.some((r) => r.id === self.id)) actions.addGoalWeek(state.id);
     }
-  }, [reliable, JSON.stringify([totals, last])]);
+  }, [reliable, JSON.stringify([now.goals, before.goals])]);
 
   const add = (event: FormEvent) => {
     event.preventDefault();
@@ -52,33 +49,29 @@ export function TeamGoals({ rows, self, reliable }: { rows: Participant[]; self:
             <h2 className="text-lg font-extrabold">Gemensamt veckomål</h2>
             <InfoButton topic="mal" />
           </div>
-          <p className="text-xs text-muted">Hjälp varandra att slå det. Vecka {week.week}, extra utöver passen.</p>
+          <p className="text-xs text-muted">Hjälp varandra att nå det, utöver passen.<br />Vecka {week.week} · räknat på {now.active} {now.active === 1 ? 'aktiv deltagare' : 'aktiva deltagare'}</p>
         </div>
-        {TEAM_GOALS.map((goal) => {
-          const target = goal.perPerson * rows.length;
-          const total = totals[goal.id];
-          return (
-            <div key={goal.id}>
-              <div className="flex items-baseline justify-between gap-2 text-sm">
-                <p className="flex items-center gap-1.5 font-semibold">
-                  {goal.name}{total >= target && <Check size={15} strokeWidth={2.25} className="text-green-600" aria-label="Målet är nått" />}
-                </p>
-                <p className="tabular-nums"><b>{formatAmount(total, goal.unit)}</b> <span className="text-muted">/ {formatAmount(target, goal.unit)}</span></p>
-              </div>
-              <div role="progressbar" aria-label={goal.name} aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(total, target)}
-                className="mt-1.5 h-2 overflow-hidden rounded-full bg-field">
-                <div className={`h-full rounded-full ${total >= target ? 'bg-green-600' : 'bg-accent'}`} style={{ width: `${Math.min(100, (total / target) * 100)}%` }} />
-              </div>
-              {mine[goal.id] > 0 && <p className="mt-1 text-xs text-muted">Varav du {formatAmount(mine[goal.id], goal.unit)}</p>}
+        {now.goals.map((goal) => (
+          <div key={goal.id}>
+            <div className="flex items-baseline justify-between gap-2 text-sm">
+              <p className="flex items-center gap-1.5 font-semibold">
+                {goal.name}{goal.reached && <Check size={15} strokeWidth={2.25} className="text-green-600" aria-label="Målet är nått" />}
+              </p>
+              <p className="tabular-nums"><b>{formatAmount(goal.total, goal.unit)}</b> <span className="text-muted">/ {formatAmount(goal.target, goal.unit)}</span></p>
             </div>
-          );
-        })}
+            <div role="progressbar" aria-label={goal.name} aria-valuemin={0} aria-valuemax={goal.target} aria-valuenow={Math.min(goal.total, goal.target)}
+              className="mt-1.5 h-2 overflow-hidden rounded-full bg-field">
+              <div className={`h-full rounded-full ${goal.reached ? 'bg-green-600' : 'bg-accent'}`} style={{ width: `${Math.min(100, (goal.total / goal.target) * 100)}%` }} />
+            </div>
+            {mine[goal.id] > 0 && <p className="mt-1 text-xs text-muted">Varav du {formatAmount(mine[goal.id], goal.unit)}</p>}
+          </div>
+        ))}
         <div className="flex items-center gap-3 rounded-2xl bg-field p-3">
-          <Medal size={20} strokeWidth={1.6} className={`shrink-0 ${reached === TEAM_GOALS.length ? 'text-green-600' : 'text-accent'}`} />
+          <Medal size={20} strokeWidth={1.6} className={`shrink-0 ${all ? 'text-green-600' : 'text-accent'}`} />
           <p className="text-xs">
-            <b>{reached === TEAM_GOALS.length ? 'Veckomålet är nått.' : `${reached} av ${TEAM_GOALS.length} mål nådda.`}</b>{' '}
-            {reached === TEAM_GOALS.length ? 'Alla som har bidragit får utmärkelsen.' : 'Klarar ni alla får alla som har bidragit en utmärkelse.'}
-            {helpers.length > 0 && <span className="mt-0.5 block text-muted">Har bidragit: {helpers.join(', ')}</span>}
+            <b>{all ? 'Veckomålet är nått.' : `${now.reached} av ${TEAM_GOALS.length} mål nådda.`}</b>{' '}
+            {all ? 'Alla som har bidragit får utmärkelsen.' : 'Klarar ni alla får alla som har bidragit en utmärkelse.'}
+            {now.helpers.length > 0 && <span className="mt-0.5 block text-muted">Har bidragit: {now.helpers.map((r) => r.name || 'Du').join(', ')}</span>}
           </p>
         </div>
         {lastText && <p className="border-t border-line pt-3 text-xs text-muted">Förra veckan: {lastText}</p>}

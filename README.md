@@ -98,9 +98,9 @@ Byt inte VAPID-nycklar senare. Då måste alla slå på notiser igen.
   ändrar dem inte.
 - Prova ändringen i testversionen (`npm run build:preview`) innan den läggs ut.
 - Byt aldrig adressen. Inloggningen och notiserna i telefonen hör ihop med den.
-- Telefonen hämtar den nya versionen i bakgrunden. Den tas i bruk när appen lämnas eller
-  startas nästa gång, utan någon fråga. Ett pågående pass, en öppen vy eller en påbörjad
-  inmatning avbryts aldrig.
+- Telefonen hämtar den nya versionen i bakgrunden när appen öppnas. Den tas i bruk efter några sekunder om man
+  inte har rört skärmen, annars när appen lämnas eller startas nästa gång, utan någon fråga. Ett pågående pass,
+  en öppen vy eller en påbörjad inmatning avbryts aldrig.
 - Databasen: lägg till fält och funktioner, men ta inte bort eller byt namn på det som
   äldre versioner använder. Nya fält till topplistan läggs i `stats` i `form30_save`.
 - Lagrade uppgifter: nya fält får standardvärden i `defaultData`. Byt aldrig betydelse
@@ -185,7 +185,9 @@ Lottie stöds. GIF har ingen hastighetsstyrning.
 ## Träningsspelaren
 
 Ett genomfört pass ligger kvar i telefonen (`form30:klart`) tills man har valt Spara pass eller
-Spara inte. Stängs appen innan dess kommer frågan tillbaka, i högst 72 timmar. Med liggande
+Spara inte. Stängs appen innan dess kommer frågan tillbaka, i högst 72 timmar. Ett pågående pass sparas i
+`form30:pagar`. Stänger telefonen appen medan man är i en annan app fortsätter passet där klockan är när man är
+tillbaka inom tio minuter, eller inom en timme om det var pausat. Med liggande
 telefon visas animationen till vänster och klockan till höger (`.player` i `src/index.css`).
 
 I fystestet räknar man själv. `src/data/fitness.ts` säger hur varje övning mäts: `antal` utan klocka,
@@ -217,7 +219,10 @@ Gränserna ändras i `src/data/medals.ts`. Texterna bakom infosymbolen finns i
 
 ## Gemensamt veckomål
 
-Övningar och mål per person ändras i `src/data/teamGoals.ts`.
+Övningar och mål per person ändras i `src/data/teamGoals.ts`. Ändra då även texterna i `faq.ts` och `info.ts`,
+testerna säger till om de skiljer sig. Målet räknas på aktiva deltagare (`activeCount` i `src/logic/team.ts`):
+de som har loggat något den här eller förra veckan, och de som började den här veckan. Då går målet att nå även om
+någon slutar. Nivån är vald så att det räcker om ungefär hälften bidrar.
 
 ## Vikt, midjemått och diplom
 

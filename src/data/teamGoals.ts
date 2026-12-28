@@ -1,4 +1,7 @@
-/* Gruppens veckomål utöver passen. Målet är per person och multipliceras med antalet deltagare. */
+/*
+ * Gruppens veckomål utöver passen. Målet är per aktiv deltagare (activeCount i src/logic/team.ts). Nivån är vald så att
+ * det räcker om hälften hjälps åt: då blir det ungefär en kvart extra i veckan för var och en av dem.
+ */
 export interface TeamGoal {
   id: string;
   name: string;
@@ -7,10 +10,10 @@ export interface TeamGoal {
 }
 
 export const TEAM_GOALS: TeamGoal[] = [
-  { id: 'armhavningar', name: 'Armhävningar', unit: 'st', perPerson: 70 },
-  { id: 'situps', name: 'Sit-ups', unit: 'st', perPerson: 100 },
-  { id: 'knaboj', name: 'Knäböj', unit: 'st', perPerson: 100 },
-  { id: 'planka', name: 'Planka', unit: 's', perPerson: 300 },
+  { id: 'armhavningar', name: 'Armhävningar', unit: 'st', perPerson: 30 },
+  { id: 'situps', name: 'Sit-ups', unit: 'st', perPerson: 40 },
+  { id: 'knaboj', name: 'Knäböj', unit: 'st', perPerson: 40 },
+  { id: 'planka', name: 'Planka', unit: 's', perPerson: 120 },
 ];
 
 /** Antal i stycken, tid som minuter och sekunder. */

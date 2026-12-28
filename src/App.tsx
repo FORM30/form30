@@ -21,7 +21,7 @@ import { launch } from './utils/launch';
 import { insideApp } from './utils/platform';
 import { rememberTab, takeTab } from './utils/updates';
 import { pushSupport, savePush } from './utils/push';
-import { readFinished } from './utils/drafts';
+import { readFinished, readRunning } from './utils/drafts';
 import { Welcome } from './components/Welcome';
 import { OpenOutside } from './components/OpenOutside';
 import { ReminderDialog } from './components/ReminderDialog';
@@ -83,7 +83,7 @@ export function App() {
   /** Flikarna man kom från, varje flik högst en gång. */
   const trail = useRef<TabId[]>([]);
   const [unread, setUnread] = useUnread(!!data.account);
-  const [session, setSession] = useState<Session | null>(() => readFinished<Session>());
+  const [session, setSession] = useState<Session | null>(() => readFinished<Session>() ?? readRunning<Session>()?.session ?? null);
   const [test, setTest] = useState<{ day: TestDay; season: number; late: number; start?: 'uppvarmning' | 'direkt' } | null>(null);
   const [library, setLibrary] = useState(false);
   const [training, setTraining] = useState(false);

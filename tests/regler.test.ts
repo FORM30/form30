@@ -2,7 +2,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { EXERCISES, BY_ID, CALM, EASIER, easierId, WARMUP } from '../src/data/exercises';
-import { teamTotals, weekExtras } from '../src/logic/team';
+import { INFO } from '../src/data/info';
+import { TEAM_GOALS } from '../src/data/teamGoals';
+import { activeCount, teamTotals, teamWeek, weekExtras } from '../src/logic/team';
+import type { Participant } from '../src/sync/types';
 import { buildPhases, COOLDOWN, getExtraWorkout, getWorkout, isFitnessDay, structureLabel, testDays, totalSeconds, type Workout } from '../src/logic/program';
 import { stepPoints, canRecord, computeSeason, pointsForPass, standing } from '../src/logic/scoring';
 import { addDays, calendarDates, isoWeek, periodTitle, weekdayIndex, todayKey } from '../src/logic/date';
@@ -661,6 +664,32 @@ describe('uppvärmning, tal, snitt och veckomål', () => {
     const other = { weekExtras: { '2027-W01': { armhavningar: 100, planka: 60 } } };
     expect(teamTotals([mine, other], '2027-W01')).toEqual({ armhavningar: 135, situps: 0, knaboj: 0, planka: 60 });
   });
+  it('räknar veckomålet på dem som är aktiva', () => {
+    const person = (id: string, patch: Partial<Participant> = {}): Participant => ({
+      id, name: id, points: 0, passes: 0, streak: 0, streakDate: null, weekSteps: {}, average: 0, averageSteps: 0, since: '2027-01-04', medals: 0, weeks: {}, weekExtras: {}, ...patch,
+    });
+    const week = (points: number) => ({ points, passes: 0, done: 0 });
+    // Första veckan räknas alla som har börjat, även före det första passet. Den som har valt ett senare startdatum räknas inte.
+    expect(activeCount([person('a'), person('b'), person('c', { since: '2027-01-12' })], '2027-01-04')).toBe(2);
+    // Vecka 2: poäng, steg eller extra den här eller förra veckan räcker. Den som aldrig kom i gång räknas inte längre.
+    const group = [
+      person('poäng nu', { weeks: { '2027-W02': week(100) } }), person('poäng förra', { weeks: { '2027-W01': week(80), '2027-W02': week(0) } }),
+      person('steg', { weekSteps: { '2027-W01': 4_000 } }), person('extra', { weekExtras: { '2027-W02': { situps: 10 } } }), person('borta'), person('ny', { since: '2027-01-13' }),
+      person('äldre version', { since: '' }),
+    ];
+    expect(activeCount(group, '2027-01-11')).toBe(5);
+    expect(activeCount([person('ensam')], '2027-02-01')).toBe(1);
+    const full = Object.fromEntries(TEAM_GOALS.map((g) => [g.id, g.perPerson * 2]));
+    const pair = [person('a', { weekExtras: { '2027-W01': full } }), person('b')];
+    expect(teamWeek(pair, '2027-01-04')).toMatchObject({ id: '2027-W01', active: 2, reached: 4, helpers: [{ id: 'a' }] });
+    expect(teamWeek([...pair, person('c')], '2027-01-04')).toMatchObject({ active: 3, reached: 0 });
+  });
+  it('skriver ut samma veckomål i texterna som det som gäller', () => {
+    const [push, sit, squat, plank] = TEAM_GOALS.map((g) => g.perPerson);
+    const faq = FAQ.find((item) => item.icon === 'grupp')!.body.join(' ').replaceAll('**', '');
+    for (const text of [faq, INFO.mal.join(' ')]) expect(text).toContain(`${push} armhävningar, ${sit} sit-ups, ${squat} knäböj och ${plank / 60} minuter planka`);
+    expect(INFO.mal.join(' ')).toContain(`${push / 2} armhävningar, ${sit / 2} sit-ups, ${squat / 2} knäböj och ${plank / 120} minut planka två gånger`);
+  });
 });
 
 describe('statistik och utmärkelser', () => {
@@ -896,6 +925,39 @@ describe('konto och synk mellan enheter', () => {
     expect(row.month).toEqual({ points: 4500, passes: 30, steps: 10_000 });
     expect(rank([{ ...row, month: undefined }], 'Pass', null)[0].value).toBe(row.passes);
     expect(JSON.stringify({ since: row.since, steps: row.averageSteps, medals: row.medals, weeks: row.weeks, month: row.month }).length).toBeLessThan(400);
+  });
+});
+
+describe('pågående pass när telefonen stänger appen', () => {
+  it('finns kvar en stund, längre om det var pausat', async () => {
+    store.clear();
+    const drafts = await import('../src/utils/drafts');
+    const phases = buildPhases(getWorkout('vuxen', 2));
+    const at = 1_800_000_000_000;
+    const clockAt = vi.spyOn(Date, 'now');
+    const later = (minutes: number) => clockAt.mockReturnValue(at + minutes * 60_000);
+    later(0);
+    const running = timer.startTimer(phases, at);
+    drafts.saveRunning({ session: { id: 7 }, warmup: false, timer: running });
+    later(9);
+    const kept = drafts.readRunning<{ id: number }>()!;
+    expect(kept.session.id).toBe(7);
+    // Klockan har gått vidare hela tiden: nio minuter in i passet, med tio sekunders förberedelse.
+    const now = timer.tick(phases, kept.timer, Date.now());
+    const done = phases.slice(0, now.index).reduce((sum, p) => sum + p.seconds, 0) + phases[now.index].seconds - now.remaining / 1000;
+    expect(done).toBe(9 * 60);
+    later(11);
+    expect(drafts.readRunning()).toBeNull();
+    later(0);
+    drafts.saveRunning({ session: { id: 7 }, warmup: false, timer: timer.pause(running, at + 4_000) });
+    later(45);
+    expect(timer.tick(phases, drafts.readRunning()!.timer, Date.now()).remaining).toBe(6_000);
+    later(61);
+    expect(drafts.readRunning()).toBeNull();
+    later(1);
+    drafts.clearDrafts();
+    expect(drafts.readRunning()).toBeNull();
+    clockAt.mockRestore();
   });
 });
 
