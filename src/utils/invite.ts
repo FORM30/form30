@@ -1,7 +1,7 @@
 /* Bjud in: öppnar telefonens delningsruta med färdig text, annars kopieras texten. */
 import { ADDRESS } from './platform';
 
-const TEXT = 'Häng med på FORM 30: 30 dagar med korta pass hemma, 15 minuter om dagen och ingen utrustning. Appen visar övningarna, räknar poängen och har en topplista där alla börjar om från noll varje måndag. Den är gratis och du är igång på några minuter.';
+const TEXT = 'Vill du komma i form tillsammans med oss? FORM 30 ger dig ett pass på 15 minuter om dagen i 30 dagar, hemma och utan utrustning. Appen visar övningarna, räknar poäng för pass och steg och har en topplista som börjar om varje måndag. Den är gratis.\n\nÖppna länken i mobilen, lägg appen på startskärmen och skapa ett konto. Ingen e-post behövs.';
 /** Tillägget gör att Messenger hämtar den nya förhandsvisningen i stället för en sparad. Appen är densamma. */
 const link = () => `${ADDRESS}?inbjudan`;
 
