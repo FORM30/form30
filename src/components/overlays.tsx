@@ -51,14 +51,16 @@ export const showInfo = (title: string, lines: readonly string[]) => set({ info:
 export const askConfirm = (request: Omit<ConfirmRequest, 'resolve'>) =>
   new Promise<boolean>((resolve) => set({ confirm: { ...request, resolve } }));
 
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+
+/** Sant medan "Sparas..." och "Sparat!" visas. Andra rutor väntar så länge. */
+export const useSaving = () => useSyncExternalStore(subscribe, () => state.save !== 'idle');
+
 export function Overlays() {
-  const { save, confirm, message, info } = useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => void listeners.delete(l);
-    },
-    () => state,
-  );
+  const { save, confirm, message, info } = useSyncExternalStore(subscribe, () => state);
   const answer = (ok: boolean) => {
     confirm?.resolve(ok);
     set({ confirm: null });

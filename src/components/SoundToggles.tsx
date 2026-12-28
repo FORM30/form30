@@ -19,7 +19,7 @@ export function SoundToggles() {
       {items.map(({ label, on, Icon, toggle }) => (
         <button key={label} onClick={toggle} role="switch" aria-checked={on} aria-label={label === 'Tal' ? 'Tal under passet' : 'Pip från klockan'}
           className={`card flex h-11 items-center justify-center gap-1 px-2.5 text-[13px] font-semibold whitespace-nowrap ${on ? '' : 'text-muted'}`}>
-          <Icon size={17} strokeWidth={1.75} /> {label}<span className="max-[359px]:hidden"> {on ? 'på' : 'av'}</span>
+          <Icon size={17} strokeWidth={1.75} /> {label}<span className="max-[359px]:hidden lying:max-[800px]:hidden"> {on ? 'på' : 'av'}</span>
         </button>
       ))}
     </div>

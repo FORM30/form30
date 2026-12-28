@@ -68,6 +68,11 @@ Konto. Topplistan nollställs direkt i databasen (`form30_restart`). Varje telef
 sig själv nästa gång den har nät (`src/sync/round.ts`) och behåller konto och inställningar.
 Byt ansvarig i tabellen `form30_accounts`, kolumnen `leader`.
 
+## Säsongsbyte
+
+Efter dag 30 börjar nästa säsong av sig själv och inget nollställs. Streaken och veckans
+Stegbank fortsätter över bytet (`previousSeason` i `src/logic/scoring.ts`).
+
 ## Börja om själv
 
 Alla ser "Börja om" under Profil. Det nollställer bara den egna profilen (`startOver` i
@@ -110,6 +115,12 @@ Alla 23 övningar har en inbyggd, ritad animation. Rörelserna finns i
 `src/data/moves.ts` och kroppens geometri i `src/logic/figure.ts`. Vill du visa egna filmer i stället, lägg filer i
 `public/media/` och peka på dem i `src/config/media.ts`. `.mp4`, `.webm`, GIF och
 Lottie stöds. GIF har ingen hastighetsstyrning.
+
+## Träningsspelaren
+
+Ett genomfört pass ligger kvar i telefonen (`form30:klart`) tills man har valt Spara pass eller
+Spara inte. Stängs appen innan dess kommer frågan tillbaka, i högst 72 timmar. Med liggande
+telefon visas animationen till vänster och klockan till höger (`.player` i `src/index.css`).
 
 ## Tal och pip
 

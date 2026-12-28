@@ -9,13 +9,14 @@ import { finishedSeasons } from './logic/diploma';
 import { DiplomaSheet } from './components/DiplomaSheet';
 import { CheerDialog } from './components/CheerDialog';
 import { canRecord, computeSeason } from './logic/scoring';
-import { getExtraWorkout, getWorkout, isFitnessDay } from './logic/program';
+import { getExtraWorkout, getWorkout, isFitnessDay, PROGRAM_DAYS } from './logic/program';
 import { addDays, todayKey } from './logic/date';
 import { buildRow, startSync, useSync } from './sync/sync';
 import { startAccount } from './sync/account';
 import { connected } from './sync/supabase';
 import { rememberTab, takeTab } from './utils/updates';
 import { savePush } from './utils/push';
+import { readFinished } from './utils/drafts';
 import { Welcome } from './components/Welcome';
 import { WeekReport, weekToReport } from './components/WeekReport';
 import { TopBar } from './components/TopBar';
@@ -25,7 +26,7 @@ import { PassbankSheet } from './components/PassbankSheet';
 import { PassSheet } from './components/PassSheet';
 import { FitnessTest } from './components/FitnessTest';
 import { WorkoutPlayer, type Session } from './components/WorkoutPlayer';
-import { Overlays } from './components/overlays';
+import { Overlays, useSaving } from './components/overlays';
 import { TrainTab } from './tabs/TrainTab';
 import { ScheduleTab } from './tabs/ScheduleTab';
 import { ParticipantsTab } from './tabs/ParticipantsTab';
@@ -56,7 +57,7 @@ export function App() {
   const today = useToday();
   const season = computeSeason(data, today);
   const [tab, setTab] = useState<TabId>(() => (takeTab() as TabId | null) ?? 'trana');
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Session | null>(() => readFinished<Session>());
   const [test, setTest] = useState<{ day: TestDay; start?: 'uppvarmning' | 'direkt' } | null>(null);
   const [library, setLibrary] = useState(false);
   const [passbank, setPassbank] = useState(false);
@@ -64,6 +65,7 @@ export function App() {
   const [overview, setOverview] = useState<number | 'extra' | null>(null);
   const [diploma, setDiploma] = useState<number | null>(null);
   const sync = useSync();
+  const saving = useSaving();
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -109,10 +111,11 @@ export function App() {
   };
 
   const welcome = !data.seenWelcome || (connected && !data.account);
-  const busy = welcome || !!session || test !== null || passbank || overview !== null;
+  const busy = welcome || saving || !!session || test !== null || passbank || overview !== null;
   const cheers = busy ? [] : sync.cheers.filter((c) => !data.seenCheers.includes(`${c.from}:${c.day}`));
-  // Ett nytt diplom öppnas av sig självt en gång.
-  const newDiploma = busy ? undefined : finishedSeasons(data, today).filter((s) => !data.seenDiplomas.includes(s)).at(-1);
+  // Ett nytt diplom öppnas av sig självt en gång. På dag 30 väntar det på dagens steg, så att poängen stämmer.
+  const complete = (s: number) => s !== data.season || season.days[PROGRAM_DAYS - 1].steps > 0;
+  const newDiploma = busy ? undefined : finishedSeasons(data, today).filter((s) => complete(s) && !data.seenDiplomas.includes(s)).at(-1);
   const shownDiploma = diploma ?? newDiploma;
   const closeDiploma = () => {
     finishedSeasons(data, today).forEach(actions.markDiplomaSeen);

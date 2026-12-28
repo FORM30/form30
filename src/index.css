@@ -2,6 +2,7 @@
 
 @custom-variant short (@media (max-height: 700px));
 @custom-variant tiny (@media (max-height: 600px));
+@custom-variant lying (@media (orientation: landscape) and (max-height: 500px));
 @custom-variant dark (&:where([data-appearance='morkt'] *));
 
 :root {
@@ -63,6 +64,31 @@
 .card { border: 1px solid var(--line); background: var(--card); border-radius: 24px; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Liggande telefon under passet: animationen till vänster, klockan och knapparna till höger. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .player {
+    max-width: none;
+    padding-left: calc(50% + 8px);
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .player > :first-child, .player > .player-media {
+    position: absolute;
+    left: max(16px, env(safe-area-inset-left, 0px));
+    right: calc(50% + 8px);
+  }
+  .player > .player-media {
+    container-type: size;
+    top: calc(env(safe-area-inset-top, 0px) + 66px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  }
+  .player > .player-clock { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .player-time { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
+  .player-time > span { font-size: max(32px, min(100cqh, 30cqw)); }
+}
+@media (orientation: landscape) and (max-height: 340px) {
+  .player-note { display: none; }
+}
 
 @keyframes tick {
   0% { transform: scale(1.12); }

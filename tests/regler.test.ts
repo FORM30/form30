@@ -204,6 +204,62 @@ describe('streak och passbank', () => {
     a.continueSeason(addDays(first, 95));
     expect(lib.getData()).toMatchObject({ season: 4, startDate: addDays(first, 90) });
   });
+  it('låter streaken och veckans Stegbank fortsätta när en ny säsong börjar mitt i veckan', () => {
+    const done = { pass: { kind: 'pass' as const, mode: 'barn' as const, at: '' } };
+    // Dag 30 är tisdag den 2 februari. Säsong 2 börjar på onsdagen.
+    const days: AppData['days'] = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [addDays(start, i), { ...done, steps: 10_000 }]));
+    days[addDays(start, 28)] = { ...done, steps: 12_500 };
+    days[addDays(start, 30)] = { steps: 7_000 };
+    lib.actions.restore(data({ mode: 'barn', days }), null);
+    lib.actions.continueSeason(addDays(start, 30));
+    const next = lib.getData();
+    expect(next.season).toBe(2);
+    // Dagens pass återstår: streaken från förra säsongen lever.
+    const morning = computeSeason(next, addDays(start, 30));
+    expect([morning.streak, morning.streakDate]).toEqual([30, addDays(start, 29)]);
+    // 2 500 steg från måndagen fyller på onsdagen, och 500 ligger kvar.
+    expect([morning.days[0].counted, morning.days[0].fromBank, morning.stepBank]).toEqual([9000, 2000, 500]);
+    lib.actions.completePass(addDays(start, 30), 'barn');
+    expect(computeSeason(lib.getData(), addDays(start, 30)).streak).toBe(31);
+    // En missad dag efter bytet bryter som vanligt.
+    expect(computeSeason(lib.getData(), addDays(start, 32)).streak).toBe(0);
+    // En missad dag 30 följer inte med.
+    const missed = { ...next, days: { ...next.days, [addDays(start, 29)]: {} } };
+    expect(computeSeason(missed, addDays(start, 30)).streak).toBe(0);
+    // Diplomet visar samma poäng som appen.
+    expect(diplomaData(next, 2).state.points).toBe(computeSeason(next, addDays(start, 59)).points);
+  });
+
+  it('håller raden i topplistan inom databasens gränser även efter ett år', () => {
+    const days = Object.fromEntries(Array.from({ length: 365 }, (_, i) =>
+      [addDays(start, i), { steps: 99_999, pass: { kind: 'pass' as const, mode: 'vuxen' as const, at: '' } }]));
+    lib.actions.restore(data({ days }), null);
+    const today = addDays(start, 364);
+    lib.actions.continueSeason(today);
+    const row = sync.buildRow(lib.getData(), 'x', today);
+    // jsonb skrivs med ett mellanslag efter kolon och komma.
+    const length = (v: unknown) => JSON.stringify(v, null, 1).replace(/\n\s*/g, ' ').length;
+    expect(Object.keys(row.weekSteps).length).toBe(6);
+    expect(length(row.weekSteps)).toBeLessThan(600);
+    expect(length({ since: row.since, steps: row.averageSteps, medals: row.medals, weeks: row.weeks, month: row.month })).toBeLessThan(800);
+    expect(row.streak).toBeGreaterThan(300);
+    expect(row.streak).toBeLessThan(3650);
+  });
+
+  it('frågar igen om ett genomfört pass som inte hann sparas', async () => {
+    const drafts = await import('../src/utils/drafts');
+    expect(drafts.readFinished()).toBeNull();
+    drafts.saveFinished({ day: 4, finished: true });
+    expect(drafts.readFinished()).toEqual({ day: 4, finished: true });
+    vi.useFakeTimers({ now: Date.now() + 73 * 3_600_000 });
+    expect(drafts.readFinished()).toBeNull();
+    vi.useRealTimers();
+    drafts.clearDrafts();
+    expect(drafts.readFinished()).toBeNull();
+    const phases = buildPhases(getWorkout('vuxen', 2));
+    expect(timer.finishedTimer(phases, 0)).toMatchObject({ finished: true, remaining: 0, index: phases.length - 1 });
+  });
+
   it('tar inte emot ett startdatum som gör att omgången redan är slut', () => {
     const a = lib.actions;
     a.clearDevice();

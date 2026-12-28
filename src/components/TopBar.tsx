@@ -9,7 +9,7 @@ export function TopBar({ streak }: { streak: number }) {
         </p>
         <p className="mt-1.5 whitespace-nowrap text-xs text-muted max-[359px]:text-[10.5px]">30 dagar · Kroppsvikt &amp; Förbränning</p>
       </div>
-      <p aria-label={`Streak: ${streak} dagar`} className="card flex shrink-0 items-center gap-1 px-2.5 py-1.5 text-[13px] font-semibold tabular-nums">
+      <p aria-label={`Streak: ${streak} ${streak === 1 ? 'dag' : 'dagar'}`} className="card flex shrink-0 items-center gap-1 px-2.5 py-1.5 text-[13px] font-semibold tabular-nums">
         <Flame size={15} strokeWidth={1.75} className="text-accent" />
         {streak} {streak === 1 ? 'dag' : 'dagar'}
       </p>

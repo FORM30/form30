@@ -23,10 +23,13 @@ export function buildRow(data: AppData, id: string, today = todayKey()): Partici
   const stats = computeStats(data, today);
   const days = timeline(data, today);
   const summaries = weekSummaries(days);
+  // Bara de senaste sex veckorna, så att raden aldrig växer över databasens gräns.
+  const oldest = isoWeek(addDays(today, -35)).id;
+  const weekSteps = Object.fromEntries(Object.entries(weeklyStepAverages(data, today)).filter(([week]) => week >= oldest));
   const recent = [addDays(today, -7), today].map((d) => isoWeek(d).id).filter((week) => summaries[week]);
   return {
     id, name: data.name, ...standing(data, state), streak: state.streak,
-    streakDate: state.streakDate, weekSteps: weeklyStepAverages(data, today), weekExtras: weekExtras(data, today),
+    streakDate: state.streakDate, weekSteps, weekExtras: weekExtras(data, today),
     round: data.round,
     since: data.history[0]?.startDate ?? data.startDate,
     month: monthSummary(days, today),

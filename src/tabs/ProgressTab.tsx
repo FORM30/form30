@@ -58,6 +58,7 @@ function Overview({ data, season, nav }: Props) {
   };
 
   const today = todayKey();
+  const days = timeline(data, today);
   return (
     <>
       <section className="rounded-3xl bg-dark p-5 text-white">
@@ -75,8 +76,8 @@ function Overview({ data, season, nav }: Props) {
           <p className="mt-1 text-xl font-extrabold tabular-nums">{data.passbank.length} / {PASSBANK_MAX}</p>
         </button>
       </div>
-      <WeekSteps season={season} />
-      <Statistics stats={computeStats(data, today)} days={timeline(data, today)} />
+      <WeekSteps all={days} stepBank={season.stepBank} />
+      <Statistics stats={computeStats(data, today)} days={days} />
       <button onClick={exportReport} className="card flex h-13 w-full items-center justify-center gap-2 font-semibold">
         <Download size={18} strokeWidth={1.75} /> Exportera Månadsrapport (PNG)
       </button>
@@ -103,7 +104,7 @@ function Overview({ data, season, nav }: Props) {
             {data.history.map((h) => (
               <li key={h.season} className="flex justify-between">
                 <span>Säsong {h.season}</span>
-                <span className="tabular-nums">{h.points} p · {h.passes} pass</span>
+                <span className="tabular-nums">{h.points.toLocaleString('sv-SE')} p · {h.passes} pass</span>
               </li>
             ))}
           </ul>

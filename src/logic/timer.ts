@@ -17,6 +17,9 @@ export const startTimer = (phases: Phase[], now: number): TimerState => ({
   finished: false,
 });
 
+/** Ett pass som redan är genomfört, till exempel när appen öppnas igen. */
+export const finishedTimer = (phases: Phase[], now: number): TimerState => ({ index: phases.length - 1, endsAt: now, remaining: 0, paused: false, finished: true });
+
 export function tick(phases: Phase[], s: TimerState, now: number): TimerState {
   if (s.paused || s.finished) return s;
   let { index, endsAt } = s;

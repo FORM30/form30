@@ -4,7 +4,7 @@ import { Pause, Play, SkipForward, X } from 'lucide-react';
 import { BY_ID } from '../data/exercises';
 import { COOLDOWN } from '../logic/program';
 import { useAppData } from '../state/store';
-import { signal } from '../utils/audio';
+import { signal, unlockAudio } from '../utils/audio';
 import { useWakeLock } from '../utils/wakeLock';
 import { showMessage } from './overlays';
 import { PlayerStage, shell } from './PlayerStage';
@@ -36,7 +36,7 @@ export function Cooldown({ onClose }: { onClose(): void }) {
   }, [seconds, state.index, running]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Nedvarvning" className={`${shell} gap-2.5`}>
+    <div role="dialog" aria-modal="true" aria-label="Nedvarvning" className={`${shell} player gap-2.5`}>
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-bold">Nedvarvning</p>
@@ -50,7 +50,7 @@ export function Cooldown({ onClose }: { onClose(): void }) {
         <button onClick={onClose} className="card flex h-14 flex-col items-center justify-center text-xs font-semibold">
           <X size={20} strokeWidth={1.75} /> Avsluta
         </button>
-        <button onClick={state.paused ? resume : pause} className="flex h-14 items-center justify-center gap-2 rounded-3xl bg-ink font-bold text-bg">
+        <button onClick={state.paused ? () => { unlockAudio(); resume(); } : pause} className="flex h-14 items-center justify-center gap-2 rounded-3xl bg-ink font-bold text-bg">
           {state.paused ? <Play size={20} /> : <Pause size={20} />}
           {state.paused ? 'Fortsätt' : 'Pausa'}
         </button>

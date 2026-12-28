@@ -6,7 +6,8 @@ import { BY_ID, chosen, WARMUP } from '../data/exercises';
 import { buildPhases, clock, inWorkout, totalSeconds, type Workout } from '../logic/program';
 import { PASSBANK_MAX } from '../logic/scoring';
 import { actions, useAppData } from '../state/store';
-import { signal, speak, stopSpeech } from '../utils/audio';
+import { signal, speak, stopSpeech, unlockAudio } from '../utils/audio';
+import { clearFinished, saveFinished } from '../utils/drafts';
 import { canVibrate } from '../utils/platform';
 import { useWakeLock } from '../utils/wakeLock';
 import { Cooldown } from './Cooldown';
@@ -23,14 +24,20 @@ export interface Session {
   mode: Mode;
   date: string;
   day: number;
+  /** Passet är redan genomfört. Bara frågan om det ska sparas återstår. */
+  finished?: boolean;
 }
 
-export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(): void }) {
+export function WorkoutPlayer({ session, onClose: close }: { session: Session; onClose(): void }) {
   const { voice, beeps, vibration, warmup, passbank, easier } = useAppData();
   const { workout, target } = session;
+  const onClose = () => {
+    clearFinished();
+    close();
+  };
   const [withWarmup] = useState(warmup);
   const phases = useMemo(() => buildPhases(workout, withWarmup), [workout, withWarmup]);
-  const { state, running, phase, seconds, pause, resume, skip, jumpTo } = usePhaseTimer(phases);
+  const { state, running, phase, seconds, pause, resume, skip, jumpTo } = usePhaseTimer(phases, session.finished);
   /** Passet är sparat och nedvarvningen pågår. */
   const [cooling, setCooling] = useState(false);
   const exercise = BY_ID[phase.kind === 'warmup' || workout.calm ? phase.exercise : chosen(phase.exercise, easier)];
@@ -77,16 +84,18 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
   const save = (coolDown: boolean) => {
     if (target === 'day') actions.completePass(session.date, session.mode);
     else actions.addReserve(session.mode);
+    clearFinished();
     showSaved();
     if (coolDown) setCooling(true);
     else onClose();
   };
 
-  const recorded = useRef(false);
+  const recorded = useRef(!!session.finished);
   useEffect(() => {
     if (!state.finished || recorded.current) return;
     recorded.current = true;
     pip('rest');
+    if (target === 'day' || !bankFull) saveFinished({ ...session, finished: true });
   }, [state.finished]);
 
   useEffect(() => stopSpeech, []);
@@ -130,7 +139,7 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={workout.name} className={`${shell} gap-2.5`} style={{ background: 'var(--bg)' }}>
+    <div role="dialog" aria-modal="true" aria-label={workout.name} className={`${shell} player gap-2.5`} style={{ background: 'var(--bg)' }}>
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-bold">{workout.name}</p>
@@ -158,14 +167,14 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
         <div className="h-1 overflow-hidden rounded-full bg-ink/10">
           <div className="h-full bg-ink" style={{ width: `${(done / total) * 100}%` }} />
         </div>
-        <p className="mt-1 text-center text-xs text-muted tabular-nums">Totalt {clock(Math.floor(done))} av {clock(total)}</p>
+        <p className="player-note mt-1 text-center text-xs text-muted tabular-nums">Totalt {clock(Math.floor(done))} av {clock(total)}</p>
       </div>
 
       <div className="grid grid-cols-[1fr_1.6fr_1fr] gap-2">
         <button onClick={abort} className="card flex h-14 flex-col items-center justify-center text-xs font-semibold">
           <X size={20} strokeWidth={1.75} /> Avbryt
         </button>
-        <button onClick={state.paused ? resume : pause}
+        <button onClick={state.paused ? () => { unlockAudio(); resume(); } : pause}
           className="flex h-14 items-center justify-center gap-2 rounded-3xl bg-ink font-bold text-bg">
           {state.paused ? <Play size={20} /> : <Pause size={20} />}
           {state.paused ? 'Fortsätt' : 'Pausa'}

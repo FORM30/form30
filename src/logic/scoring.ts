@@ -53,8 +53,15 @@ export const dayNumber = (startDate: string, date: string): number => diffDays(s
 export const stepPoints = (counted: number): number =>
   Math.floor(Math.min(counted, STEP_GOAL) / 1000) * (MAX_STEP_POINTS / (STEP_GOAL / 1000));
 
+/** Säsongen som slutade dagen före den här. Omgångarna följer direkt på varandra. */
+function previousSeason(data: AppData): SeasonState | null {
+  const before = data.history.find((h) => addDays(h.startDate, PROGRAM_DAYS) === data.startDate);
+  return before ? computeSeason({ ...data, startDate: before.startDate, fitness: before.fitness ?? {} }, data.startDate) : null;
+}
+
 export function computeSeason(data: AppData, todayDate: string): SeasonState {
   const today = dayNumber(data.startDate, todayDate);
+  const previous = previousSeason(data);
 
   const days: DayState[] = Array.from({ length: PROGRAM_DAYS }, (_, i) => {
     const day = i + 1;
@@ -81,7 +88,9 @@ export function computeSeason(data: AppData, todayDate: string): SeasonState {
   const passed = days.filter((d) => d.day <= today);
   for (const id of new Set(passed.map((d) => isoWeek(d.date).id))) {
     const week = passed.filter((d) => isoWeek(d.date).id === id);
-    let surplus = week.reduce((sum, d) => sum + Math.max(0, d.steps - STEP_GOAL), 0);
+    // Bytte säsongen mitt i veckan följer överskottet från veckans första dagar med.
+    let surplus = week.reduce((sum, d) => sum + Math.max(0, d.steps - STEP_GOAL), 0)
+      + (id === isoWeek(data.startDate).id ? previous?.stepBank ?? 0 : 0);
     // Poängen räknas per helt tusental. Stegen läggs därför där det är närmast till nästa
     // tusental, så att de aldrig flyttas utan att ge poäng.
     for (;;) {
@@ -103,14 +112,21 @@ export function computeSeason(data: AppData, todayDate: string): SeasonState {
 
   let streak = 0;
   let streakDate: string | null = null;
+  let broken = false;
   for (let day = Math.min(today, PROGRAM_DAYS); day >= 1; day--) {
     const d = days[day - 1];
     if (d.done) streak++;
     else if (!d.sick) {
       if (day === today) continue;
+      broken = true;
       break;
     }
     streakDate ??= d.date;
+  }
+  // Hela vägen till dag 1 utan avbrott: streaken fortsätter bakåt i förra säsongen.
+  if (!broken && today >= 1 && previous) {
+    streak += previous.streak;
+    streakDate ??= previous.streakDate;
   }
   // Pass som gjorts i förväg håller streaken vid liv även de dagarna.
   if (streakDate === todayDate) {

@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import type { Phase } from '../logic/program';
 import * as timer from '../logic/timer';
 
-export function usePhaseTimer(phases: Phase[]) {
-  const [state, setState] = useState(() => timer.startTimer(phases, Date.now()));
+export function usePhaseTimer(phases: Phase[], finished = false) {
+  const [state, setState] = useState(() => (finished ? timer.finishedTimer : timer.startTimer)(phases, Date.now()));
   const running = !state.paused && !state.finished;
 
   useEffect(() => {

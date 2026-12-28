@@ -1,15 +1,17 @@
 /* Veckans steg, måndag till söndag, med det som Stegbanken har flyttat. */
 import { addDays, isoWeek, todayKey } from '../logic/date';
-import { STEP_GOAL, type SeasonState } from '../logic/scoring';
+import { STEP_GOAL, type DayState } from '../logic/scoring';
 import { InfoButton } from './InfoButton';
 
 const DAYS = ['Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör', 'Sön'];
 const STRIPES = 'repeating-linear-gradient(45deg, var(--accent) 0 2px, transparent 2px 5px)';
 const number = (n: number) => n.toLocaleString('sv-SE');
 
-export function WeekSteps({ season }: { season: SeasonState }) {
-  const { monday } = isoWeek(todayKey());
-  const week = DAYS.map((name, i) => ({ name, day: season.days.find((d) => d.date === addDays(monday, i)) }));
+/** all: dagarna i alla säsonger, så att veckan visas hel även när en ny säsong börjar mitt i den. */
+export function WeekSteps({ all, stepBank }: { all: DayState[]; stepBank: number }) {
+  const today = todayKey();
+  const { monday } = isoWeek(today);
+  const week = DAYS.map((name, i) => ({ name, day: all.find((d) => d.date === addDays(monday, i)) }));
   const days = week.flatMap((w) => (w.day ? [w.day] : []));
   if (days.length === 0) return null;
 
@@ -40,7 +42,7 @@ export function WeekSteps({ season }: { season: SeasonState }) {
       </div>
       <div className="mt-1.5 grid grid-cols-7 gap-2 text-center text-[11px] text-muted">
         {week.map(({ name, day }) => (
-          <p key={name}>{name}<b className="block text-ink tabular-nums">{day && day.day <= season.today ? `${day.stepPoints} p` : '–'}</b></p>
+          <p key={name}>{name}<b className="block text-ink tabular-nums">{day && day.date <= today ? `${day.stepPoints} p` : '–'}</b></p>
         ))}
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
@@ -50,7 +52,7 @@ export function WeekSteps({ season }: { season: SeasonState }) {
       </ul>
       <p className="mt-2 text-xs text-muted">
         {moved > 0 ? `${number(moved)} steg har flyttats till svagare dagar. ` : ''}
-        {season.stepBank > 0 ? `${number(season.stepBank)} steg finns kvar att flytta till och med söndag.` : 'Inget överskott finns kvar just nu.'}
+        {stepBank > 0 ? `${number(stepBank)} steg finns kvar att flytta till och med söndag.` : 'Inget överskott finns kvar just nu.'}
       </p>
     </section>
   );

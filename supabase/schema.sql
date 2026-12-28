@@ -27,10 +27,13 @@ alter table public.form30_participants
   add column if not exists stats jsonb not null default '{}'
   check (jsonb_typeof(stats) = 'object' and length(stats::text) <= 800),
   drop constraint if exists form30_participants_points_check,
-  drop constraint if exists form30_participants_passes_check;
+  drop constraint if exists form30_participants_passes_check,
+  drop constraint if exists form30_participants_streak_check;
 alter table public.form30_participants
   add constraint form30_participants_points_check check (points between 0 and 90000),
-  add constraint form30_participants_passes_check check (passes between 0 and 600);
+  add constraint form30_participants_passes_check check (passes between 0 and 600),
+  -- Streaken fortsätter över säsongerna.
+  add constraint form30_participants_streak_check check (streak between 0 and 3650);
 
 drop function if exists public.form30_upsert(uuid, text, text, integer, integer, integer, date);
 drop function if exists public.form30_upsert(uuid, text, text, integer, integer, integer, date, jsonb);

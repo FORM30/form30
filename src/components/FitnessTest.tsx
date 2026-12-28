@@ -237,7 +237,7 @@ export function FitnessTest({ day, start: begin, onClose }: { day: TestDay; star
     const seconds = ((Math.max(1, left!) - 1) % WARMUP_SECONDS) + 1;
     const exercise = WARMUP[warmIndex];
     return (
-      <div role="dialog" aria-modal="true" aria-label="Uppvärmning" className={`${shell} gap-2.5`}>
+      <div role="dialog" aria-modal="true" aria-label="Uppvärmning" className={`${shell} player gap-2.5`}>
         {header}
         <PlayerStage kind="warmup" exercise={exercise.id} name={BY_ID[exercise.id].name} playing time={String(seconds)} left={seconds}
           progress={(elapsed % WARMUP_SECONDS) / WARMUP_SECONDS} />
@@ -255,7 +255,7 @@ export function FitnessTest({ day, start: begin, onClose }: { day: TestDay; star
     : countdown ? String(TEST_WORK_SECONDS) : clock(0);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Fystest, ${moment.name}`} className={`${shell} gap-2.5`}>
+    <div role="dialog" aria-modal="true" aria-label={`Fystest, ${moment.name}`} className={`${shell} player gap-2.5`}>
       {header}
       <PlayerStage kind={stage === 'ready' ? (resting ? 'rest' : 'ready') : stage} exercise={moment.exercise} name={moment.name}
         playing time={time} left={left}
