@@ -5,14 +5,15 @@ import type { Mode } from '../types';
 import { BY_ID, chosen, WARMUP } from '../data/exercises';
 import { buildPhases, clock, inWorkout, totalSeconds, type Workout } from '../logic/program';
 import { PASSBANK_MAX } from '../logic/scoring';
-import * as timer from '../logic/timer';
 import { actions, useAppData } from '../state/store';
 import { signal, speak, stopSpeech } from '../utils/audio';
 import { canVibrate } from '../utils/platform';
 import { useWakeLock } from '../utils/wakeLock';
+import { Cooldown } from './Cooldown';
 import { PlayerStage, shell } from './PlayerStage';
 import { SoundToggles } from './SoundToggles';
 import { askConfirm, showSaved } from './overlays';
+import { usePhaseTimer } from './usePhaseTimer';
 
 export interface Session {
   id: number;
@@ -29,12 +30,11 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
   const { workout, target } = session;
   const [withWarmup] = useState(warmup);
   const phases = useMemo(() => buildPhases(workout, withWarmup), [workout, withWarmup]);
-  const [state, setState] = useState(() => timer.startTimer(phases, Date.now()));
-  const phase = phases[state.index];
-  const exercise = BY_ID[phase.kind === 'warmup' ? phase.exercise : chosen(phase.exercise, easier)];
+  const { state, running, phase, seconds, pause, resume, skip, jumpTo } = usePhaseTimer(phases);
+  /** Passet är sparat och nedvarvningen pågår. */
+  const [cooling, setCooling] = useState(false);
+  const exercise = BY_ID[phase.kind === 'warmup' || workout.calm ? phase.exercise : chosen(phase.exercise, easier)];
   const isEasier = easier.includes(phase.exercise);
-  const seconds = Math.ceil(state.remaining / 1000);
-  const running = !state.paused && !state.finished;
   const bankFull = passbank.length >= PASSBANK_MAX;
 
   const total = totalSeconds(workout);
@@ -42,21 +42,6 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
     + (inWorkout(phase) ? phase.seconds - state.remaining / 1000 : 0);
 
   useWakeLock(!state.finished);
-
-  useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => setState((s) => timer.tick(phases, s, Date.now())), 100);
-    return () => clearInterval(id);
-  }, [running, phases]);
-
-  // Pausa när appen lämnar förgrunden, så att tid inte räknas utan träning.
-  useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') setState((s) => timer.pause(s, Date.now()));
-    };
-    document.addEventListener('visibilitychange', onHide);
-    return () => document.removeEventListener('visibilitychange', onHide);
-  }, []);
 
   const buzz = () => vibration && canVibrate && navigator.vibrate(200);
   const pip = (kind: keyof typeof signal) => beeps && signal[kind]();
@@ -89,11 +74,12 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
     if (swapNow) buzz();
   }, [seconds, state.index, running]);
 
-  const save = () => {
+  const save = (coolDown: boolean) => {
     if (target === 'day') actions.completePass(session.date, session.mode);
     else actions.addReserve(session.mode);
     showSaved();
-    onClose();
+    if (coolDown) setCooling(true);
+    else onClose();
   };
 
   const recorded = useRef(false);
@@ -107,13 +93,16 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
 
   const abort = async () => {
     const wasRunning = running;
-    setState((s) => timer.pause(s, Date.now()));
+    pause();
     const ok = await askConfirm({ title: 'Avbryta passet?', body: 'Passet sparas inte.', action: 'Avbryt passet' });
     if (ok) onClose();
-    else if (wasRunning) setState((s) => timer.resume(s, Date.now()));
+    else if (wasRunning) resume();
   };
 
+  if (cooling) return <Cooldown onClose={onClose} />;
+
   if (state.finished) {
+    const savable = target === 'day' || !bankFull;
     return (
       <div role="dialog" aria-modal="true" aria-label="Pass genomfört" className={`${shell} items-center justify-center text-center`}>
         <span className="grid size-20 place-items-center rounded-full bg-green-600 text-white">
@@ -125,10 +114,15 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
             : bankFull ? 'Passbanken är full, så passet kan inte sparas.'
             : `Sparas som reservpass i Passbanken (${passbank.length} / ${PASSBANK_MAX}).`}
         </p>
-        {(target === 'day' || !bankFull) && (
-          <button onClick={save} className="mt-8 h-13 w-full rounded-2xl bg-accent font-semibold text-white">Spara pass</button>
+        {savable && (
+          <button onClick={() => save(false)} className="mt-8 h-13 w-full rounded-2xl bg-accent font-semibold text-white">Spara pass</button>
         )}
-        <button onClick={onClose} className="card mt-2 h-13 w-full font-semibold">
+        {!workout.calm && (
+          <button onClick={() => (savable ? save(true) : setCooling(true))} className={`card h-13 w-full font-semibold ${savable ? 'mt-2' : 'mt-8'}`}>
+            {savable ? 'Spara och varva ned, 2 min' : 'Varva ned, 2 min'}
+          </button>
+        )}
+        <button onClick={onClose} className={savable ? 'mt-2 h-11 w-full text-sm font-semibold text-muted' : 'card mt-2 h-13 w-full font-semibold'}>
           {target === 'bank' && bankFull ? 'Stäng' : 'Spara inte'}
         </button>
       </div>
@@ -149,12 +143,12 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
       </div>
 
       <PlayerStage kind={phase.kind === 'roundRest' ? 'rest' : phase.kind} exercise={exercise.id} name={exercise.name}
-        swap={half > 0 && seconds <= half && seconds > half - 4}
-        easier={phase.kind === 'warmup' ? undefined : { on: isEasier, toggle: () => actions.setEasier([phase.exercise], !isEasier) }}
+        calm={workout.calm} swap={half > 0 && seconds <= half && seconds > half - 4}
+        easier={phase.kind === 'warmup' || workout.calm ? undefined : { on: isEasier, toggle: () => actions.setEasier([phase.exercise], !isEasier) }}
         playing={running} time={String(seconds)} left={seconds} progress={1 - state.remaining / (phase.seconds * 1000)} />
 
       {phase.kind === 'warmup' && (
-        <button onClick={() => setState((s) => timer.jumpTo(phases, s, WARMUP.length, Date.now()))}
+        <button onClick={() => jumpTo(WARMUP.length)}
           className="h-12 shrink-0 rounded-2xl bg-sky-600 font-semibold text-white">
           Hoppa över uppvärmningen
         </button>
@@ -171,12 +165,12 @@ export function WorkoutPlayer({ session, onClose }: { session: Session; onClose(
         <button onClick={abort} className="card flex h-14 flex-col items-center justify-center text-xs font-semibold">
           <X size={20} strokeWidth={1.75} /> Avbryt
         </button>
-        <button onClick={() => setState((s) => (s.paused ? timer.resume(s, Date.now()) : timer.pause(s, Date.now())))}
+        <button onClick={state.paused ? resume : pause}
           className="flex h-14 items-center justify-center gap-2 rounded-3xl bg-ink font-bold text-bg">
           {state.paused ? <Play size={20} /> : <Pause size={20} />}
           {state.paused ? 'Fortsätt' : 'Pausa'}
         </button>
-        <button onClick={() => setState((s) => timer.skip(phases, s, Date.now()))} aria-label="Hoppa till nästa"
+        <button onClick={skip} aria-label="Hoppa till nästa"
           className="card flex h-14 flex-col items-center justify-center text-xs font-semibold">
           <SkipForward size={20} strokeWidth={1.75} /> Nästa
         </button>

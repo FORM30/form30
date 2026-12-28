@@ -1,7 +1,7 @@
 /* Den gemensamma visningen i träningspasset och fystestet: banderoll, animation och stor klocka. */
 import { ExerciseMedia } from './ExerciseMedia';
 
-export type StageKind = 'warmup' | 'prep' | 'work' | 'rest' | 'ready';
+export type StageKind = 'warmup' | 'prep' | 'work' | 'rest' | 'ready' | 'cooldown';
 
 /** veil är texten över animationen. Den är tydligast vid vila, svagare vid uppvärmning och nedräkning. */
 const STYLE: Record<StageKind, { banner: string; fill: string; frame: string; tint: string; veil?: { text: string; layer: string; size: string } }> = {
@@ -12,6 +12,8 @@ const STYLE: Record<StageKind, { banner: string; fill: string; frame: string; ti
   work: { banner: 'ARBETE · KÖR!', fill: 'bg-green-600', frame: 'border-green-600', tint: 'bg-green-600/10' },
   rest: { banner: 'VILA · ÅTERHÄMTNING', fill: 'bg-red-600', frame: 'border-red-600', tint: 'bg-red-600/10',
     veil: { text: 'VILA', layer: 'bg-red-600/20 text-red-600/75', size: 'text-[clamp(84px,30vw,168px)]' } },
+  cooldown: { banner: 'NEDVARVNING', fill: 'bg-sky-600', frame: 'border-sky-600', tint: 'bg-sky-600/10',
+    veil: { text: 'VARVA NED', layer: 'bg-sky-600/8 text-sky-600/45', size: 'text-[clamp(40px,13.2vw,74px)]' } },
   ready: { banner: 'STARTA NÄR DU ÄR REDO', fill: 'bg-zinc-700', frame: 'border-zinc-500', tint: 'bg-card' },
 };
 
@@ -31,20 +33,22 @@ interface Props {
   /** 0–1, eller tomt när tiden är obegränsad. */
   progress?: number;
   note?: string;
+  /** Lugnt pass för återhämtning. */
+  calm?: boolean;
   /** Visar BYT SIDA över animationen. */
   swap?: boolean;
   /** Byte mellan vanlig och lättare variant. */
   easier?: { on: boolean; toggle(): void };
 }
 
-export function PlayerStage({ kind, exercise, name, playing, time, left, progress, note, swap, easier }: Props) {
+export function PlayerStage({ kind, exercise, name, playing, time, left, progress, note, calm, swap, easier }: Props) {
   const style = STYLE[kind];
   const veil = swap ? SWAP : style.veil;
   const resting = kind === 'rest';
   const last = left !== undefined && left <= 3 && playing;
   return (
     <>
-      <p className={`${style.fill} rounded-2xl py-2.5 text-center text-xl font-extrabold tracking-wide text-white`}>{style.banner}</p>
+      <p className={`${style.fill} rounded-2xl py-2.5 text-center text-xl font-extrabold tracking-wide text-white`}>{calm && kind === 'work' ? 'LUGNT TEMPO' : style.banner}</p>
 
       <div className={`${style.frame} relative min-h-0 flex-1 overflow-hidden rounded-3xl border-[3px] bg-card`}>
         <ExerciseMedia id={exercise} playing={playing} rate={resting ? 0.4 : 1} />

@@ -1,6 +1,6 @@
 /** Text inom **dubbla stjärnor** visas i fetstil. */
 export interface FaqItem {
-  icon: 'poang' | 'steg' | 'test' | 'bank' | 'sjuk' | 'grupp' | 'sasong' | 'lage' | 'kopia' | 'hemskarm';
+  icon: 'poang' | 'steg' | 'test' | 'bank' | 'sjuk' | 'grupp' | 'sasong' | 'lage' | 'kopia' | 'hemskarm' | 'trygg';
   title: string;
   body: string[];
 }
@@ -18,6 +18,12 @@ export const FAQ: FaqItem[] = [
     'Varje övning har en **lättare variant** utan hopp, till exempel armhävningar på knä. Välj den i översikten, för en övning eller hela passet, eller byt mitt under passet. Poängen är desamma. Det är bättre att arbeta hela intervallet i den lättare varianten än att vila halva tiden.',
     'Tre korta **pip** räknar ner. En lång hög ton betyder start och en lång låg ton betyder vila. Två snabba pip i sidoplankan betyder **byt sida**. Rösten säger bara **Kör** och **Vila**.',
     'Uppvärmningen på **2 min** är valfri, även före fystestet. Den ingår inte i passets tid och kan hoppas över.',
+  ] },
+  { icon: 'trygg', title: 'Träna säkert & återhämtning', body: [
+    'Träna på din egen nivå. **Avbryt** om du får ont, blir yr eller mår illa. Ring **112** vid bröstsmärta eller svårt att andas.',
+    'Fråga vården först om du är **gravid**, nyligen har fött barn eller har en **sjukdom eller skada** som påverkar träningen. Barn tränar tillsammans med en vuxen.',
+    '**Dag 7, 14, 22 och 29** är lugna rörlighetspass i stället för vanliga pass. De är lika långa och ger också **100 p**. Dag 14 och 29 ligger före ett fystest, så att du är utvilad.',
+    'Efter ett vanligt pass kan du välja **Spara och varva ned**. Det är fyra lugna rörelser på sammanlagt **2 min**. Passet är redan sparat, så du kan avsluta när du vill.',
   ] },
   { icon: 'lage', title: 'Vuxen & Barn', body: [
     '**Vuxen** kör **15 min** per pass med 40–50 sekunders arbete och 10–20 sekunders vila.',
@@ -44,7 +50,7 @@ export const FAQ: FaqItem[] = [
     '**Knäböj**, **utfall** och **halva burpees** räknas under **60 sekunder** vardera.',
     'Alla **6 moment** fylls i innan testet kan sparas. Det ger **+100 p**.',
     'Testet kan göras upp till **2 dagar i förväg**. Ett missat test kan genomföras senare.',
-    'Förändringen i procent mot föregående test visas under Utveckling, Fystest-historik.',
+    'Förändringen i procent mot föregående test visas under Utveckling, Fystest.',
     'Resultaten är **privata** och visas aldrig för andra.',
   ] },
   { icon: 'bank', title: 'Passbank & Extrapass', body: [
@@ -63,9 +69,11 @@ export const FAQ: FaqItem[] = [
     'Registrerade steg ger poäng som vanligt. Dagen räknas även med i stegens veckosnitt.',
     'Markeringen kan tas bort på samma ställe.',
   ] },
-  { icon: 'grupp', title: 'Deltagare & gruppkod (FORM30)', body: [
-    'Alla med gruppkoden **FORM30** visas i topplistan. Namnet i topplistan ändras under Profil.',
-    'Topplistan visar **Poäng**, **Pass** eller **Steg** för denna vecka, förra veckan eller totalt. Veckan är måndag till söndag, så alla börjar om lika varje måndag.',
+  { icon: 'grupp', title: 'Deltagare & topplista', body: [
+    'Alla som har skapat ett konto via länken visas i topplistan. Namnet ändras under Profil.',
+    'Topplistan visar **Poäng**, **Pass** eller **Steg** för **denna vecka**, **förra veckan** eller de senaste **30 dagarna**. Veckan är måndag till söndag, så alla börjar om lika varje måndag.',
+    'Vid lika poäng eller pass går den med **flest steg** före. I steglistan avgör poängen.',
+    'Listan visar **topp 10**. Din egen plats syns alltid, och **Visa alla** visar resten.',
     'De sju prickarna visar vilka dagar i veckan som är genomförda.',
     'Steg visas som **faktiska steg per dag i snitt**. Stegbanken påverkar inte listan. Passerade dagar utan steg räknas som **0**.',
     '**Gemensamt veckomål** gäller extra armhävningar, sit-ups, knäböj och planka utöver passen. När alla fyra målen är nådda får alla som har bidragit en utmärkelse. Det ger inga poäng.',
@@ -75,7 +83,7 @@ export const FAQ: FaqItem[] = [
   ] },
   { icon: 'sasong', title: 'Säsong 2 & datanollställning', body: [
     '**Säsong 2** blir synlig under Utveckling från **dag 21** och fortsätter av sig själv efter dag 30.',
-    'Poäng, steg, reservpass, utmärkelser och egna alternativ ligger kvar. Totalen i topplistan räknar ihop säsongerna.',
+    'Poäng, steg, reservpass, utmärkelser och egna alternativ ligger kvar. Topplistan fortsätter som vanligt, vecka för vecka.',
     'När dag 30 är genomförd eller har passerat får du ett **diplom** med poäng, utmärkelser och förändring i fystestet. Det finns kvar under Utveckling.',
     'Den som ansvarar för gruppen kan välja **ny start för alla**. Då nollställs allt som är loggat och alla får samma dag 1. Konto, namn och inställningar ligger kvar.',
     'Vill du själv starta om väljer du **Börja om** under Profil och vilket datum som är dag 1. Konto, namn och inställningar ligger kvar, och de andra påverkas inte. **Radera kontot** finns under Profil, Konto. Inget av dem kan ångras.',

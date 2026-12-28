@@ -11,6 +11,7 @@ import { MOMENTS } from '../data/fitness';
 import { actions, useAppData } from '../state/store';
 import { ExerciseModal } from './ExerciseLibrary';
 import { Facts, type Fact } from './Facts';
+import { HealthNotice } from './HealthNotice';
 import { Sheet } from './Sheet';
 import { StartOptions } from './SoundToggles';
 
@@ -31,13 +32,15 @@ interface Props {
 
 export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
   const [selected, setSelected] = useState<Exercise | null>(null);
-  const { warmup, passbank, easier } = useAppData();
+  const { warmup, passbank, easier, seenHealth } = useAppData();
   const fitness = !!day && isFitnessDay(mode, day.day);
   const workout = day ? getWorkout(mode, day.day) : getExtraWorkout(mode);
   const rows = fitness
     ? MOMENTS.map((m) => ({ id: m.exercise, name: m.name, note: m.timer === '60s' ? '60 s' : 'Stoppur' }))
     : workout.exercises.map((id) => ({ id, name: BY_ID[chosen(id, easier)].name, note: null }));
-  const allEasier = !fitness && workout.exercises.every((id) => easier.includes(id));
+  /** Lättare varianter finns inte för fystest och återhämtning. */
+  const variants = !fitness && !workout.calm;
+  const allEasier = variants && workout.exercises.every((id) => easier.includes(id));
 
   const counts = !!day && !day.done && canRecord(day.day, today);
   /** Ett missat fystest kan göras senare. Ett kommande kan göras tidigast två dagar i förväg. */
@@ -45,11 +48,12 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
   const note = !day ? (passbank.length < PASSBANK_MAX ? 'Passet kan sparas som reservpass i Passbanken.' : 'Passbanken är full. Passet kan köras men inte sparas.')
     : fitness && startable ? 'Räkna med cirka 20 minuter. Resultaten är privata och sparas när alla sex moment är klara.'
     : fitness ? 'Fystestet kan göras tidigast två dagar i förväg.'
-    : counts ? (day.day === today ? 'Du väljer efteråt om det ska sparas.' : `Räknas på dag ${day.day}, ${formatDate(day.date)}.`)
+    : counts ? (day.day === today ? (workout.calm ? 'Lugn rörlighet. Ger 100 p som andra pass.' : 'Du väljer efteråt om det ska sparas.') : `Räknas på dag ${day.day}, ${formatDate(day.date)}.`)
     : day.done ? 'Dagen är redan klar. Passet kan sparas i Passbanken.'
     : day.day > today ? 'Räknas på sin dag tidigast två dagar i förväg. Nu kan det sparas i Passbanken.'
     : 'Dagen har passerat. Passet kan sparas i Passbanken och sedan täcka dagen.';
 
+  const [notice, setNotice] = useState(false);
   const start = () => {
     unlockAudio();
     onStart();
@@ -60,10 +64,10 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
       <Sheet title={day ? `Dag ${day.day} · ${formatDate(day.date)}` : 'Passbank'} onClose={onClose}
         footer={startable && (
           <>
-            <button onClick={start} className="mb-2 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-lg font-bold text-white active:scale-[0.99]">
+            <button onClick={seenHealth ? start : () => setNotice(true)} className="mb-2 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-lg font-bold text-white active:scale-[0.99]">
               <Play size={20} strokeWidth={2} /> Starta
             </button>
-            <StartOptions />
+            <StartOptions warmupChoice={!workout.calm || fitness} />
           </>
         )}>
         <section className="card p-4">
@@ -79,7 +83,7 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
           <p className="mt-3 text-xs text-muted">{note}</p>
         </section>
 
-        {!fitness && (
+        {variants && (
           <button role="switch" aria-checked={allEasier} onClick={() => actions.setEasier(workout.exercises, !allEasier)}
             className="card mt-3 flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left">
             <span className="min-w-0 flex-1">
@@ -93,7 +97,7 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
         )}
 
         <ol className="card mt-3 divide-y divide-line overflow-hidden">
-          {warmup && startable && (
+          {warmup && startable && (fitness || !workout.calm) && (
             <li className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm text-muted">
               <span className="flex-1">Uppvärmning</span>
               <span className="text-xs">{(WARMUP.length * WARMUP_SECONDS) / 60} min</span>
@@ -101,13 +105,13 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
           )}
           {rows.map((row, i) => (
             <li key={row.id} className="flex items-center">
-              <button onClick={() => setSelected(BY_ID[row.id])} aria-label={`${row.name}, visa animation`} className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left ${fitness ? 'pr-4' : 'pr-1'}`}>
+              <button onClick={() => setSelected(BY_ID[row.id])} aria-label={`${row.name}, visa animation`} className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left ${variants ? 'pr-1' : 'pr-4'}`}>
                 <span className="w-4 shrink-0 text-sm font-bold text-accent tabular-nums">{i + 1}</span>
                 <span className="min-w-0 flex-1 text-sm font-semibold">{row.name}</span>
                 {row.note && <span className="text-xs text-muted">{row.note}</span>}
                 <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-muted" />
               </button>
-              {!fitness && (
+              {variants && (
                 <button role="switch" aria-checked={easier.includes(row.id)} aria-label={`Lättare variant av ${BY_ID[row.id].name}`}
                   onClick={() => actions.setEasier([row.id], !easier.includes(row.id))} className="grid h-12 shrink-0 place-items-center pr-3 pl-1">
                   <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${easier.includes(row.id) ? 'border-accent bg-accent/8' : 'border-line text-muted'}`}>Lättare</span>
@@ -117,6 +121,7 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
           ))}
         </ol>
       </Sheet>
+      {notice && <HealthNotice onClose={() => setNotice(false)} onAccept={() => { actions.markHealthSeen(); start(); }} />}
       {selected && <ExerciseModal exercise={selected} onClose={() => setSelected(null)} />}
     </>
   );

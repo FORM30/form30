@@ -27,7 +27,7 @@ export function SoundToggles() {
 }
 
 /** Under startknappen i översikten. Tal och pip spelar ett kort prov när de slås på. */
-export function StartOptions() {
+export function StartOptions({ warmupChoice }: { warmupChoice: boolean }) {
   const { warmup, voice, beeps } = useAppData();
   const items = [
     { label: 'Uppvärmning', on: warmup, Icon: warmup ? Zap : ZapOff, toggle: () => actions.setWarmup(!warmup) },
@@ -42,8 +42,8 @@ export function StartOptions() {
     } },
   ];
   return (
-    <div className="grid grid-cols-[1.35fr_1fr_1fr] gap-2">
-      {items.map(({ label, on, Icon, toggle }) => (
+    <div className={`grid gap-2 ${warmupChoice ? 'grid-cols-[1.35fr_1fr_1fr]' : 'grid-cols-2'}`}>
+      {items.slice(warmupChoice ? 0 : 1).map(({ label, on, Icon, toggle }) => (
         <button key={label} role="switch" aria-checked={on} aria-label={label} onClick={toggle}
           className={`flex h-16 flex-col items-center justify-center gap-1 rounded-2xl border text-xs font-semibold ${on ? 'border-accent bg-accent/8' : 'border-line bg-card text-muted'}`}>
           <Icon size={18} strokeWidth={1.75} className={on ? 'text-accent' : ''} />

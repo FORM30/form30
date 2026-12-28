@@ -3,7 +3,7 @@ import { getData, subscribe } from '../state/store';
 import { addDays, isoWeek, todayKey } from '../logic/date';
 import { computeSeason, standing } from '../logic/scoring';
 import { earnedMedals } from '../data/medals';
-import { computeStats, timeline, weekSummaries } from '../logic/stats';
+import { computeStats, monthSummary, timeline, weekSummaries } from '../logic/stats';
 import { weekExtras } from '../logic/team';
 import { weeklyStepAverages } from '../logic/steps';
 import type { AppData } from '../types';
@@ -21,13 +21,15 @@ export interface SyncState {
 export function buildRow(data: AppData, id: string, today = todayKey()): Participant {
   const state = computeSeason(data, today);
   const stats = computeStats(data, today);
-  const summaries = weekSummaries(timeline(data, today));
+  const days = timeline(data, today);
+  const summaries = weekSummaries(days);
   const recent = [addDays(today, -7), today].map((d) => isoWeek(d).id).filter((week) => summaries[week]);
   return {
     id, name: data.name, ...standing(data, state), streak: state.streak,
     streakDate: state.streakDate, weekSteps: weeklyStepAverages(data, today), weekExtras: weekExtras(data, today),
     round: data.round,
     since: data.history[0]?.startDate ?? data.startDate,
+    month: monthSummary(days, today),
     averageSteps: stats.averageSteps, medals: earnedMedals(stats).length,
     weeks: Object.fromEntries(recent.map((week) => [week, summaries[week]])),
   };

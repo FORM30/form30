@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { AppData } from '../types';
 import type { Nav } from '../nav';
-import { GROUP_CODE } from '../config/database';
 import { Leaderboard } from '../components/Leaderboard';
 import { TeamGoals } from '../components/TeamGoals';
 import { buildRow, syncNow, useSync, type SyncState } from '../sync/sync';
@@ -27,12 +26,11 @@ export function ParticipantsTab({ data, nav }: { data: AppData; nav: Nav }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-extrabold">Deltagare</h1>
-        <p className="card px-3 py-1.5 text-xs font-semibold">Gruppkod {GROUP_CODE}</p>
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted">{statusText(sync)}</p>
+      <div className="flex min-h-10 items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-extrabold">Deltagare</h1>
+          <p className="text-xs text-muted">{statusText(sync)}</p>
+        </div>
         {sync.status !== 'ejAnsluten' && (
           <button aria-label="Uppdatera listan" onClick={() => void syncNow()} className="card grid size-10 shrink-0 place-items-center">
             <RefreshCw size={16} strokeWidth={1.75} className={sync.status === 'synkar' ? 'animate-spin' : ''} />

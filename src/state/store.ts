@@ -51,6 +51,7 @@ export function defaultData(identity?: Pick<AppData, 'deviceId' | 'secret'>): Ap
     round: 0,
     restart: 0,
     seenWelcome: false,
+    seenHealth: false,
     account: null,
   };
 }
@@ -102,10 +103,10 @@ export const earliestStart = () => addDays(todayKey(), 1 - PROGRAM_DAYS);
 
 /** Tömmer allt som är loggat. Kontot, namnet och inställningarna ligger kvar. */
 function emptied(d: AppData): AppData {
-  const { account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime, height, age, goalWeight, options, easier, seenWelcome, round, restart } = d;
+  const { account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime, height, age, goalWeight, options, easier, seenWelcome, seenHealth, round, restart } = d;
   return {
     ...defaultData(d), account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime,
-    height, age, goalWeight, options, easier, seenWelcome, round, restart,
+    height, age, goalWeight, options, easier, seenWelcome, seenHealth, round, restart,
   };
 }
 
@@ -123,6 +124,7 @@ export const actions = {
   setPush: (push: Partial<PushSettings>) => update((d) => ({ ...d, push: { ...d.push, ...push } })),
   setWeekReport: (weekReport: boolean) => update((d) => ({ ...d, weekReport })),
   markWeekSeen: (seenWeek: string) => update((d) => ({ ...d, seenWeek })),
+  markHealthSeen: () => update((d) => ({ ...d, seenHealth: true })),
   markWelcomeSeen: () => update((d) => ({ ...d, seenWelcome: true })),
   /** Utan konto visas välkomstguiden igen. */
   setAccount: (account: Account | null) => update((d) => ({ ...d, account, seenWelcome: !!account && d.seenWelcome })),

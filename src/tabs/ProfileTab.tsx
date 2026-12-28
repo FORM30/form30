@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps, type FormEvent } from 'react';
-import { Archive, Bell, BookOpen, ChevronDown, ClipboardList, CircleUserRound, CloudUpload, Footprints, Library, MessageSquare, Moon, RefreshCw, RotateCcw, Smartphone, Sun, Thermometer, Trophy, UserRound, Users, Volume2 } from 'lucide-react';
+import { Archive, Bell, BookOpen, ChevronDown, ClipboardList, CircleUserRound, CloudUpload, Footprints, HeartPulse, Library, MessageSquare, Moon, RefreshCw, RotateCcw, Smartphone, Sun, Thermometer, Trophy, UserRound, Users, Volume2 } from 'lucide-react';
 import type { AppData } from '../types';
 import { actions } from '../state/store';
 import { FAQ, type FaqItem } from '../data/faq';
@@ -13,7 +13,7 @@ import { listFeedback } from '../sync/feedback';
 import { isInstalled, PREVIEW } from '../utils/platform';
 import { showMessage, showSaved } from '../components/overlays';
 
-const ICONS = { poang: Trophy, steg: Footprints, test: ClipboardList, bank: Archive, sjuk: Thermometer, grupp: Users, sasong: RefreshCw, lage: UserRound, kopia: CloudUpload, hemskarm: Smartphone };
+const ICONS = { poang: Trophy, steg: Footprints, test: ClipboardList, bank: Archive, sjuk: Thermometer, grupp: Users, sasong: RefreshCw, lage: UserRound, kopia: CloudUpload, hemskarm: Smartphone, trygg: HeartPulse };
 
 function Segmented<T extends string>({ label, info, value, options, onChange }: {
   label: string; info?: ComponentProps<typeof InfoButton>['topic']; value: T; options: [T, string, typeof Sun?][]; onChange(v: T): void;
@@ -135,13 +135,6 @@ export function ProfileTab({ data, onOpenLibrary }: { data: AppData; onOpenLibra
         </div>
       </form>
 
-      <BodyFacts key={data.height === null && data.age === null ? 'tom' : 'ifylld'} data={data} />
-
-      <Segmented label="Träningsläge" info="lage" value={data.mode} onChange={actions.setMode}
-        options={[['vuxen', 'Vuxen (15 min)'], ['barn', 'Barn (10 min)']]} />
-      <Segmented label="Utseende" value={data.theme} onChange={actions.setTheme}
-        options={[['ljust', 'Ljust', Sun], ['morkt', 'Mörkt', Moon]]} />
-
       <section className="card divide-y divide-line overflow-hidden">
         <LinkRow icon={CircleUserRound} label="Konto" value={data.account?.user} onClick={() => setSheet('konto')} />
         <LinkRow icon={Bell} label="Notiser" value={data.push.on ? 'På' : 'Av'} onClick={() => setSheet('notiser')} />
@@ -151,6 +144,14 @@ export function ProfileTab({ data, onOpenLibrary }: { data: AppData; onOpenLibra
         <LinkRow icon={RotateCcw} label="Börja om" onClick={() => setSheet('omstart')} />
         <LinkRow icon={Library} label={`Övningsbibliotek (${EXERCISES.length})`} onClick={onOpenLibrary} />
       </section>
+
+      <Segmented label="Träningsläge" info="lage" value={data.mode} onChange={actions.setMode}
+        options={[['vuxen', 'Vuxen (15 min)'], ['barn', 'Barn (10 min)']]} />
+      <Segmented label="Utseende" value={data.theme} onChange={actions.setTheme}
+        options={[['ljust', 'Ljust', Sun], ['morkt', 'Mörkt', Moon]]} />
+
+      <BodyFacts key={data.height === null && data.age === null ? 'tom' : 'ifylld'} data={data} />
+
       {sheet === 'notiser' && <NotificationSettings onClose={close} />}
       {sheet === 'ljud' && <SoundSettings onClose={close} />}
       {sheet === 'konto' && <AccountSettings onClose={close} />}

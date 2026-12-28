@@ -102,7 +102,7 @@ streak, snittpoäng, stegsnitt, antal utmärkelser, veckans genomförda dagar oc
 extra antal till veckomålet skickas. Fystestets resultat ingår aldrig.
 
 Den publika nyckeln följer med appen. Den som har den kan lägga till egna rader
-i listan men inte ändra andras. Gruppkoden är alltså inget lösenord.
+i listan men inte ändra andras. Dela därför bara länken med gruppen.
 
 ## Animationer och egna videor
 
@@ -159,6 +159,8 @@ nästa gång appen öppnas.
 - Extra pass Standard kan startas även på testdagar. Det ersätter inte testet.
 - Aktiviteter (powerwalk, cykling, löpning och egna) läggs till för hand efter
   genomförandet. Det äldsta reservpasset används först.
+- Topplistan visar topp 10 och den egna platsen. Vid lika avgör stegen (`src/logic/ranking.ts`).
+- Dag 7, 14, 22 och 29 är återhämtning (`RECOVERY_DAYS`). De är lika långa som andra pass.
 - Topplistan använder kalenderveckor, måndag till söndag. Passerade dagar utan steg räknas som 0.
 - En sjukdag ger inga passpoäng, bryter inte streaken och räknar stegen.
 - Ett vanligt pass räknas på sin egen dag eller upp till två dagar i förväg

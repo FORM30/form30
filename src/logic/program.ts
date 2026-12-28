@@ -5,6 +5,8 @@ export const PROGRAM_DAYS = 30;
 export const PREP_SECONDS = 10;
 export const WARMUP_SECONDS = 30;
 export const TEST_DAYS: TestDay[] = [1, 15, 30];
+/** Lugna dagar. Två av dem ligger dagen före ett fystest. */
+export const RECOVERY_DAYS = [7, 14, 22, 29];
 export const isTestDay = (day: number): day is TestDay => (TEST_DAYS as number[]).includes(day);
 
 export interface Structure {
@@ -19,10 +21,12 @@ export interface Workout {
   name: string;
   exercises: string[];
   structure: Structure;
+  /** Återhämtning: lugn rörlighet utan uppvärmning och nedvarvning. */
+  calm?: boolean;
 }
 
 export interface Phase {
-  kind: 'warmup' | 'prep' | 'work' | 'rest' | 'roundRest';
+  kind: 'warmup' | 'prep' | 'work' | 'rest' | 'roundRest' | 'cooldown';
   seconds: number;
   /** Övningen som pågår (work) eller kommer härnäst (övriga faser). */
   exercise: string;
@@ -56,12 +60,12 @@ const ADULT: Block[] = [
   ] },
   { from: 16, structure: s(2, 7, 50, 15, 20), workouts: [
     ['Styrka och tempo', ['knabojshopp', 'armhavningar', 'bergsklattrare', 'bakatutfall', 'tricepsdips', 'hoga-knan', 'rygglyft']],
-    ['Explosivitet', ['utfallshopp', 'rygglyft', 'cykelcrunches', 'halva-burpees', 'hoftlyft', 'axelklapp', 'plankhopp']],
+    ['Explosivitet', ['utfallshopp', 'rygglyft', 'planka', 'halva-burpees', 'hoftlyft', 'axelklapp', 'plankhopp']],
     ['Helkropp intensiv', ['sumoknaboj', 'bjorngang', 'situps', 'hela-burpees', 'armhavningar', 'krysshopp', 'sidoplanka']],
   ] },
   { from: 23, structure: s(4, 4, 45, 10, 20), workouts: [
     ['Finalcirkel A', ['knabojshopp', 'armhavningar', 'bergsklattrare', 'halva-burpees']],
-    ['Finalcirkel B', ['utfallshopp', 'rygglyft', 'cykelcrunches', 'krysshopp']],
+    ['Finalcirkel B', ['utfallshopp', 'rygglyft', 'planka', 'krysshopp']],
     ['Finalcirkel C', ['hela-burpees', 'knaboj', 'axelklapp', 'benlyft']],
   ] },
 ];
@@ -84,11 +88,24 @@ const EXTRA: Record<Mode, Workout> = {
   barn: { name: 'Extra pass', structure: CHILD[0].structure, exercises: ['krysshopp', 'sumoknaboj', 'situps', 'armhavningar', 'hoftlyft'] },
 };
 
+const RECOVERY: Record<Mode, Workout> = {
+  vuxen: { name: 'Återhämtning', calm: true, structure: s(2, 6, 60, 15, 30),
+    exercises: ['framatfallning', 'balvridning', 'hund', 'hoftbojare', 'barnets', 'knavridning'] },
+  barn: { name: 'Återhämtning', calm: true, structure: s(2, 5, 50, 10, 20),
+    exercises: ['framatfallning', 'balvridning', 'hund', 'barnets', 'knavridning'] },
+};
+
+export const COOLDOWN_SECONDS = 30;
+/** Valfri nedvarvning efter passet, två minuter. */
+export const COOLDOWN: Phase[] = ['framatfallning', 'hoftbojare', 'barnets', 'knavridning']
+  .map((exercise, index) => ({ kind: 'cooldown', seconds: COOLDOWN_SECONDS, exercise, round: 1, index }));
+
 export function isFitnessDay(mode: Mode, day: number): day is TestDay {
   return mode === 'vuxen' && isTestDay(day);
 }
 
 export function getWorkout(mode: Mode, day: number): Workout {
+  if (RECOVERY_DAYS.includes(day)) return RECOVERY[mode];
   const blocks = mode === 'vuxen' ? ADULT : CHILD;
   const block = [...blocks].reverse().find((b) => day >= b.from) ?? blocks[0];
   const n = block.workouts.length;
@@ -99,9 +116,9 @@ export function getWorkout(mode: Mode, day: number): Workout {
 export const getExtraWorkout = (mode: Mode): Workout => EXTRA[mode];
 
 /** Ingen vila efter sista övningen. Varvvilan ersätter övningsvilan mellan varven. */
-export function buildPhases({ exercises, structure }: Workout, warmup = false): Phase[] {
+export function buildPhases({ exercises, structure, calm }: Workout, warmup = false): Phase[] {
   const { rounds, work, rest, roundRest } = structure;
-  const phases: Phase[] = warmup
+  const phases: Phase[] = warmup && !calm
     ? WARMUP.map((e, i): Phase => ({ kind: 'warmup', seconds: WARMUP_SECONDS, exercise: e.id, round: 1, index: i }))
     : [];
   phases.push({ kind: 'prep', seconds: PREP_SECONDS, exercise: exercises[0], round: 1, index: 0 });

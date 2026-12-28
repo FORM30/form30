@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Archive, CalendarPlus, Thermometer, Trash2 } from 'lucide-react';
+import { Archive, Thermometer, Trash2 } from 'lucide-react';
 import type { AppData } from '../types';
 import type { Nav } from '../nav';
 import { actions, earliestStart } from '../state/store';
@@ -7,10 +7,8 @@ import { canRecord, PASSBANK_MAX, type DayState, type SeasonState } from '../log
 import { getWorkout, isFitnessDay, isTestDay, PROGRAM_DAYS, structureLabel } from '../logic/program';
 import { calendarDates, formatDate, formatMonth, periodTitle } from '../logic/date';
 import { passLabel } from '../data/activities';
-import { buildIcs } from '../utils/ics';
-import { saveFile } from '../utils/download';
 import { InfoButton } from '../components/InfoButton';
-import { askConfirm, showMessage, showSaved } from '../components/overlays';
+import { askConfirm, showSaved } from '../components/overlays';
 
 interface Props {
   data: AppData;
@@ -42,12 +40,6 @@ export function ScheduleTab({ data, season, nav }: Props) {
   const current = Math.min(PROGRAM_DAYS, Math.max(1, season.today));
   const [picked, setPicked] = useState<number | null>(null);
   const day = season.days[(picked ?? current) - 1];
-
-  const exportReminder = async () => {
-    const ics = buildIcs(data.startDate, data.reminderTime, `${data.deviceId}-s${data.season}`);
-    const ok = await saveFile('form30-paminnelse.ics', new Blob([ics], { type: 'text/calendar' }));
-    if (!ok) showMessage('Filen kunde inte sparas här.');
-  };
 
   return (
     <div className="space-y-3">
@@ -106,18 +98,6 @@ export function ScheduleTab({ data, season, nav }: Props) {
           <InfoButton topic="bank" />
         </div>
         <button onClick={nav.openPassbank} className={`${button} mt-3 bg-field`}>Öppna Passbank &amp; Extrapass</button>
-      </section>
-
-      <section className="card p-4">
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor="reminder" className="font-bold">Kalenderpåminnelse</label>
-          <input id="reminder" type="time" value={data.reminderTime}
-            onChange={(e) => e.target.value && actions.setReminderTime(e.target.value)}
-            className="h-11 shrink-0 rounded-2xl bg-field px-3 font-semibold max-[359px]:w-26" />
-        </div>
-        <button onClick={exportReminder} className={`${button} mt-3 bg-field`}>
-          <CalendarPlus size={17} strokeWidth={1.75} /> Exportera påminnelse (.ics)
-        </button>
       </section>
     </div>
   );

@@ -113,6 +113,8 @@ export interface AppData {
   /** Hur många gånger man själv har börjat om. */
   restart: number;
   seenWelcome: boolean;
+  /** Hälsorutan före det första passet har visats. */
+  seenHealth: boolean;
   /** Kontot på den här enheten. Följer aldrig med i kopian. */
   account: Account | null;
 }

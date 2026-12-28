@@ -77,6 +77,20 @@ export const WARMUP: Exercise[] = [
 
 EXERCISES.find((e) => e.id === 'sidoplanka')!.sides = true;
 
+/** Lugna rörelser för återhämtning och nedvarvning. Räknas inte som egna övningar. */
+export const CALM: Exercise[] = [
+  ex('framatfallning', 'Framåtfällning', 'Ben', 'ben', 8,
+    ['Fäll från höften med lätt böjda knän och låt armarna hänga.', 'Andas lugnt och res dig långsamt.']),
+  ex('hund', 'Nedåtgående hund', 'Överkropp', 'helkropp', 8,
+    ['Börja i planka och pressa höften uppåt och bakåt.', 'Sänk hälarna mot golvet så långt det känns bra.']),
+  { ...ex('hoftbojare', 'Höftböjarstretch', 'Ben', 'ben', 6,
+    ['Ha bakre knät i golvet och skjut höften lugnt framåt.', 'Håll överkroppen upprätt och byt sida vid signalen.']), sides: true },
+  ex('barnets', 'Barnets position', 'Bål', 'rygg', 8,
+    ['Gunga bakåt från händer och knän tills du sitter mot hälarna.', 'Sträck armarna framåt och slappna av i ryggen.']),
+  ex('knavridning', 'Liggande knävridning', 'Bål', 'bal', 4,
+    ['Ligg på rygg med böjda knän och armarna ut åt sidorna.', 'Sänk knäna från sida till sida och håll axlarna i golvet.']),
+];
+
 /** Id för den lättare varianten av en övning. */
 export const easierId = (id: string): string => `latt-${id}`;
 
@@ -115,4 +129,4 @@ export const EASIER: Exercise[] = [
 /** Övningen att visa: den lättare varianten om den är vald. */
 export const chosen = (id: string, easier: string[]): string => (easier.includes(id) ? easierId(id) : id);
 
-export const BY_ID: Record<string, Exercise> = Object.fromEntries([...EXERCISES, ...WARMUP, ...EASIER].map((e) => [e.id, e]));
+export const BY_ID: Record<string, Exercise> = Object.fromEntries([...EXERCISES, ...WARMUP, ...CALM, ...EASIER].map((e) => [e.id, e]));

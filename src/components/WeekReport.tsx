@@ -4,6 +4,7 @@ import type { AppData } from '../types';
 import type { Participant } from '../sync/types';
 import { addDays, formatDate, isoWeek } from '../logic/date';
 import { timeline, weekSummaries } from '../logic/stats';
+import { rank } from '../logic/ranking';
 import { teamTotals } from '../logic/team';
 import { weeklyStepAverages } from '../logic/steps';
 import { TEAM_GOALS } from '../data/teamGoals';
@@ -28,8 +29,9 @@ export function WeekReport({ data, rows, today, onClose }: { data: AppData; rows
   const difference = before ? mine.points - before.points : null;
 
   const group = rows.length > 1 ? rows : [];
-  const top = Math.max(0, ...group.map((r) => r.weeks[id]?.points ?? 0));
-  const winners = top > 0 ? group.filter((r) => r.weeks[id]?.points === top).map((r) => r.name || 'Du') : [];
+  const first = rank(group, 'Poäng', id).filter((r) => r.place === 1);
+  const top = first[0]?.value ?? 0;
+  const winners = top > 0 ? first.map((r) => r.row.name || 'Du') : [];
   const totals = teamTotals(rows, id);
   const reached = TEAM_GOALS.filter((g) => totals[g.id] >= g.perPerson * rows.length).length;
 

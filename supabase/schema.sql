@@ -445,8 +445,13 @@ begin
   if extract(isodow from v_local) = 1 and v_time between '08:00' and '12:00' then
     select max(public.form30_week_points(p.stats, v_week)) into v_top from public.form30_participants p;
     if coalesce(v_top, 0) > 0 then
-      select string_agg(p.name, ' och ' order by p.name) into v_names
-      from public.form30_participants p where public.form30_week_points(p.stats, v_week) = v_top;
+      -- Vid lika poäng vinner den med flest steg, precis som i topplistan.
+      select string_agg(x.name, ' och ' order by x.name) into v_names
+      from (
+        select p.name, rank() over (order by case when jsonb_typeof(p.week_steps->v_week) = 'number'
+          then (p.week_steps->>v_week)::numeric else 0 end desc) as place
+        from public.form30_participants p where public.form30_week_points(p.stats, v_week) = v_top
+      ) x where x.place = 1;
       return query
         with due as (
           update public.form30_push s set weekly_sent = v_today

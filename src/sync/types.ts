@@ -1,5 +1,8 @@
 import type { WeekSummary } from '../logic/stats';
 
+/** steps är snittet per dag. */
+export interface PeriodSummary { points: number; passes: number; steps: number }
+
 /** Allt som lämnar enheten. Fystestets resultat ingår medvetet inte. */
 export interface Participant {
   id: string;
@@ -22,6 +25,8 @@ export interface Participant {
   /** Poäng, pass och genomförda dagar för innevarande och förra veckan. */
   weeks: Record<string, WeekSummary>;
   weekExtras: Record<string, Record<string, number>>;
+  /** De senaste 30 dagarna. Saknas från telefoner med en äldre version. */
+  month?: PeriodSummary;
   /** Databasen tar inte emot rader från tiden före en omstart. */
   round?: number;
 }

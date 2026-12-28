@@ -45,8 +45,9 @@ export function ExerciseLibrary({ onClose }: { onClose(): void }) {
 
 export function ExerciseModal({ exercise: normal, onClose }: { exercise: Exercise; onClose(): void }) {
   const [playing, setPlaying] = useState(true);
+  const variant = BY_ID[easierId(normal.id)];
   const [easy, setEasy] = useState(useAppData().easier.includes(normal.id));
-  const exercise = easy ? BY_ID[easierId(normal.id)] : normal;
+  const exercise = easy && variant ? variant : normal;
 
   return (
     <div className="app-height fixed inset-x-0 top-0 z-50 flex items-end justify-center bg-black/55 sm:items-center" onClick={onClose}>
@@ -61,12 +62,12 @@ export function ExerciseModal({ exercise: normal, onClose }: { exercise: Exercis
             <X size={20} strokeWidth={1.75} />
           </button>
         </div>
-        <div role="radiogroup" aria-label="Variant" className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-field p-1">
+        {variant && <div role="radiogroup" aria-label="Variant" className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-field p-1">
           {([[false, 'Vanlig'], [true, 'Lättare']] as const).map(([value, label]) => (
             <button key={label} role="radio" aria-checked={easy === value} onClick={() => setEasy(value)}
               className={`h-10 rounded-xl text-sm font-semibold ${easy === value ? 'bg-card shadow-sm dark:bg-white/14' : 'text-muted'}`}>{label}</button>
           ))}
-        </div>
+        </div>}
         <div className="mt-3 aspect-[4/3] max-h-[34dvh] w-full overflow-hidden rounded-2xl bg-field">
           <ExerciseMedia id={exercise.id} playing={playing} />
         </div>

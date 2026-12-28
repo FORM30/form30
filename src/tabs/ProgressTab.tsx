@@ -17,9 +17,8 @@ import { finishedSeasons } from '../logic/diploma';
 import { renderReport } from '../utils/report';
 import { saveFile } from '../utils/download';
 import { showMessage } from '../components/overlays';
-import { ScrollTabs } from '../components/ScrollTabs';
 
-const SUBTABS = ['Översikt', 'Utmärkelser', 'Fystest', 'Fystest-historik'] as const;
+const SUBTABS = ['Översikt', 'Utmärkelser', 'Fystest'] as const;
 
 interface Props {
   data: AppData;
@@ -31,11 +30,17 @@ export function ProgressTab(props: Props) {
   const [sub, setSub] = useState<(typeof SUBTABS)[number]>('Översikt');
   return (
     <div className="space-y-3">
-      <ScrollTabs label="Utveckling" items={SUBTABS} active={sub} onChange={setSub} />
+      <div role="tablist" aria-label="Utveckling" className="grid grid-cols-3 gap-1.5 py-1">
+        {SUBTABS.map((item) => (
+          <button key={item} role="tab" aria-selected={item === sub} onClick={() => setSub(item)}
+            className={`h-10 rounded-full text-sm font-semibold ${item === sub ? 'bg-ink text-bg' : 'border border-line bg-card text-muted'}`}>
+            {item}
+          </button>
+        ))}
+      </div>
       {sub === 'Översikt' && <Overview {...props} />}
       {sub === 'Utmärkelser' && <MedalGrid stats={computeStats(props.data, todayKey())} />}
-      {sub === 'Fystest' && <Tests {...props} />}
-      {sub === 'Fystest-historik' && <History data={props.data} />}
+      {sub === 'Fystest' && <><Tests {...props} /><History data={props.data} /></>}
     </div>
   );
 }
@@ -137,11 +142,10 @@ function Tests({ data, season, nav }: Props) {
 }
 
 function History({ data }: { data: AppData }) {
-  if (!TEST_DAYS.some((d) => data.fitness[d])) {
-    return <p className="card p-4 text-sm text-muted">Inga sparade fystest ännu.</p>;
-  }
+  if (!TEST_DAYS.some((d) => data.fitness[d])) return null;
   return (
     <>
+      <h2 className="pt-2 font-bold">Resultat</h2>
       <div className="card overflow-hidden">
         <table className="w-full table-fixed text-sm">
           <thead>

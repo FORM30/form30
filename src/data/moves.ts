@@ -547,6 +547,78 @@ const bentLegs = (lower: (i: 0 | 1) => number): Figure => {
     both((i) => toe(legs[i][2], dir(lerp(60, 100, lower(i))))));
 };
 
+/* ---------- Återhämtning och nedvarvning ---------- */
+
+/** Lugnt fram, håll en stund och lugnt tillbaka. */
+const holdWave = (t: number): number => curve([0, 0.08, 0.42, 0.7], [0, 0, 1, 1], t);
+
+function forwardFold(t: number): Figure {
+  const u = holdWave(t);
+  const b = body([lerp(0, -9, u), lerp(57.8, 54.5, u), 0], dir(lerp(2, 132, u)));
+  const legs = standingLegs(b);
+  return figure(b, both((i, s) => {
+    // Armarna hänger rakt ned och når golvet framför fötterna.
+    const drop = Math.max(HAND + 2, b.shoulders[i][1] - 37.5);
+    return armTo(b.shoulders[i], [b.shoulders[i][0] + lerp(1, 3, u), drop, 8.5 * s], [-0.4, 0, s]);
+  }), legs, both((i) => toe(legs[i][2], FLAT)));
+}
+
+/** Från planka till höften högt. Benen vrids runt fötterna och armarna är raka hela vägen. */
+function downDog(t: number): Figure {
+  const u = holdWave(t);
+  const [leg, reachUp] = [53.9, 73.5];
+  const from = Math.asin((HIGH.pelvis[1] - PLANK_ANKLE) / leg);
+  const baseLine = Math.hypot(HAND_X, PLANK_ANKLE - HAND);
+  const to = Math.acos((leg ** 2 + baseLine ** 2 - reachUp ** 2) / (2 * leg * baseLine)) - Math.atan2(PLANK_ANKLE - HAND, HAND_X);
+  const angle = lerp(from, to, u);
+  const pelvis: V = [leg * Math.cos(angle), PLANK_ANKLE + leg * Math.sin(angle), 0];
+  // Bröstkorgen ligger en bållängd från höften och en armlängd från händerna.
+  const [torso, arm] = [36, 37.8];
+  const [dx, dy] = [HAND_X - pelvis[0], HAND - pelvis[1]];
+  const d = Math.min(torso + arm - 0.01, Math.hypot(dx, dy));
+  const along = (torso ** 2 - arm ** 2 + d ** 2) / (2 * d);
+  const out = Math.sqrt(Math.max(0, torso ** 2 - along ** 2));
+  const [ax, ay] = [dx / d, dy / d];
+  const b = body(pelvis, unit([ax * along - ay * out, ay * along + ax * out, 0]));
+  return figure(b, both((i, s) => armTo(b.shoulders[i], [HAND_X, HAND, 9 * s], BACK)), plankLegs(b),
+    both((_, s) => toe([0, PLANK_ANKLE, 6 * s], dir(lerp(165, 148, u)))));
+}
+
+/** Bakre knät ligger i golvet och höften skjuts framåt. */
+function hipStretch(t: number): Figure {
+  const u = holdWave(t);
+  const angle = lerp(2, 30, u) * (Math.PI / 180);
+  const b = body([27 * Math.sin(angle), KNEE + 27 * Math.cos(angle), 0], dir(lerp(2, -7, u)));
+  const knee: V = [0, KNEE, b.hips[1][2]];
+  const ankle: V = [-27, KNEE, b.hips[1][2]];
+  const legs: Pair<Limb<V>> = [legTo(b.hips[0], [27, ANKLE, 6], FORWARD), [b.hips[1], knee, ankle]];
+  return figure(b, both((i, s) => armTo(b.shoulders[i], add(b.hips[i], [3, 4, 3 * s]), [-0.7, 0, s])),
+    legs, [toe(legs[0][2], FLAT), toe(ankle, dir(266))]);
+}
+
+/** Från händer och knän tills man sitter mot hälarna med raka armar. */
+function childPose(t: number): Figure {
+  const u = holdWave(t);
+  const angle = lerp(0, -60, u) * (Math.PI / 180);
+  const b = body([27 * Math.sin(angle), KNEE + 27 * Math.cos(angle), 0], dir(lerp(76, 102, u)));
+  const legs = both((i): Limb<V> => {
+    const z = b.hips[i][2];
+    return [b.hips[i], [0, KNEE, z], [-27, KNEE, z]];
+  });
+  return figure(b, both((i, s) => armTo(b.shoulders[i], [43, HAND, 10 * s], [0, 0.35, s])), legs,
+    both((i) => toe(legs[i][2], dir(266))));
+}
+
+/** Liggande på rygg. Benen vrids runt kroppens längdaxel. */
+function kneeDrop(t: number): Figure {
+  const angle = 1.27 * Math.sin(TAU * t);
+  const up: V = [0, Math.cos(angle), -Math.sin(angle)];
+  const b = body([0, FLOOR_BODY + 1.5, 0], dir(-90), [0, Math.sin(angle), Math.cos(angle)], [0, 0, 1]);
+  const bend = (degrees: number): V => add([Math.sin((degrees * Math.PI) / 180), 0, 0], up, Math.cos((degrees * Math.PI) / 180));
+  const legs = both((i) => legOf(b.hips[i], bend(48), bend(142)));
+  return figure(b, both((i, s) => armOf(b.shoulders[i], [0.12, -0.08, s])), legs, both((i) => toe(legs[i][2], bend(98))));
+}
+
 export const MOVES: Record<string, Move> = {
   krysshopp: { yaw: -90, pitch: 6, even: true, at: jack },
   'hoga-knan': { yaw: -25, pitch: 8, reps: 2, at: highKnees },
@@ -582,6 +654,12 @@ export const MOVES: Record<string, Move> = {
   armcirklar: { yaw: -58, pitch: 8, even: true, at: armCircles },
   balvridning: { yaw: -68, pitch: 14, even: true, at: trunkTwist },
   'lugna-knaboj': { yaw: -28, pitch: 8, at: squat },
+  // Återhämtning och nedvarvning
+  framatfallning: { yaw: -26, pitch: 8, at: forwardFold },
+  hund: { yaw: -22, pitch: 12, at: downDog },
+  hoftbojare: { yaw: -24, pitch: 10, at: hipStretch },
+  barnets: { yaw: -24, pitch: 14, at: childPose },
+  knavridning: { yaw: -74, pitch: 34, reps: 2, even: true, at: kneeDrop },
   // Lättare varianter
   'latt-krysshopp': { yaw: -90, pitch: 6, reps: 2, even: true, at: stepJack },
   'latt-hoga-knan': { yaw: -25, pitch: 8, at: march },

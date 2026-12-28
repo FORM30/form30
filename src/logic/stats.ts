@@ -31,6 +31,21 @@ export function weekSummaries(days: DayState[]): Record<string, WeekSummary> {
   return weeks;
 }
 
+export const MONTH_DAYS = 30;
+
+/** Senaste 30 dagarna, med i dag. Pass som gjorts i förväg räknas med. */
+export function monthSummary(days: DayState[], today: string): { points: number; passes: number; steps: number } {
+  const from = addDays(today, 1 - MONTH_DAYS);
+  const recent = days.filter((d) => d.date >= from);
+  // Samma regel som för veckans snitt: i dag räknas när stegen är sparade, tidigare dagar alltid.
+  const walked = recent.filter((d) => d.date < today || (d.date === today && d.steps > 0));
+  return {
+    points: recent.reduce((sum, d) => sum + d.points, 0),
+    passes: recent.filter((d) => d.done).length,
+    steps: walked.length ? Math.round(walked.reduce((sum, d) => sum + d.steps, 0) / walked.length) : 0,
+  };
+}
+
 interface Logged { id: string; name?: string; minutes: number }
 
 /** Aktiviteter och extra pass: loggade, sparade i Passbanken och använda. Var och en räknas en gång. */
