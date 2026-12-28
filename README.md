@@ -54,6 +54,13 @@ under Deltagare delar därför `?inbjudan`, som öppnar samma app men alltid få
 `og:url`, för då används den sparade. Har bilden bytts kan den gamla rensas på
 developers.facebook.com/tools/debug med Scrape Again. Texten i inbjudan står i `src/utils/invite.ts`.
 
+## Appikonen
+
+Ikonen ritas i `public/icon.svg`. `icon-192.png`, `icon-512.png` och `apple-touch-icon.png` (180) är samma bild.
+Allt viktigt ska ligga inom en cirkel på 80 % av bredden, för Android beskär kanterna. Byts bilden ska siffran
+efter `?` i båda manifesten höjas, annars märker telefonerna inte ändringen. Android frågar innan ikonen byts.
+På iPhone byts den först när appen läggs till på nytt.
+
 ## Genvägar på ikonen
 
 Håller man inne ikonen på Android visas Dagens pass, Registrera steg och Topplistan. De står i

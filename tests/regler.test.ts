@@ -437,7 +437,7 @@ describe('surfplatta, genvägar och delad länk', () => {
     const { shortcuts, icons } = manifest('manifest.webmanifest');
     expect(shortcuts).toHaveLength(3);
     for (const { url } of shortcuts) expect(readLaunch(url.slice(url.indexOf('?')))).not.toBeNull();
-    for (const { src } of [...icons, ...shortcuts.flatMap((s: { icons: unknown[] }) => s.icons)]) expect(existsSync(new URL(`../public/${src}`, import.meta.url))).toBe(true);
+    for (const { src } of [...icons, ...shortcuts.flatMap((s: { icons: unknown[] }) => s.icons)]) expect(existsSync(new URL(`../public/${src.split('?')[0]}`, import.meta.url))).toBe(true);
   });
   it('skiljer surfplattans manifest bara i att skärmen får rotera', () => {
     const { orientation, related_applications: phoneApps, ...phone } = manifest('manifest.webmanifest');
