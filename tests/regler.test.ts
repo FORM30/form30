@@ -6,6 +6,8 @@ import { stepPoints, canRecord, computeSeason, standing } from '../src/logic/sco
 import { addDays, calendarDates, isoWeek, periodTitle, weekdayIndex, todayKey } from '../src/logic/date';
 import { weeklyStepAverages } from '../src/logic/steps';
 import { passLabel } from '../src/data/activities';
+import { FAQ } from '../src/data/faq';
+import { KINDS, MOMENTS, TEST_REST_SECONDS, TEST_WORK_SECONDS } from '../src/data/fitness';
 import { MOVES } from '../src/data/moves';
 import { BONES, size, sub, type Limb, type V } from '../src/logic/figure';
 import { baseline, improvement, withBaseline } from '../src/logic/fitness';
@@ -317,6 +319,17 @@ describe('streak och passbank', () => {
 });
 
 describe('fystest och kalender', () => {
+  it('säger när man ska räkna själv och har två minuters frivillig vila', () => {
+    expect(MOMENTS.map((m) => `${m.short}: ${KINDS[m.kind].note}`)).toEqual([
+      'Armhävningar: Antal', 'Sit-ups: Antal', 'Planka: Tid', 'Knäböj: Antal på 60 s', 'Utfall: Antal på 60 s', 'Halva burpees: Antal på 60 s',
+    ]);
+    // Bara plankan mäts i sekunder. I de andra räknar man.
+    expect(MOMENTS.filter((m) => m.unit === 's').map((m) => m.kind)).toEqual(['tid']);
+    expect([TEST_REST_SECONDS, TEST_WORK_SECONDS]).toEqual([120, 60]);
+    const text = FAQ.find((item) => item.icon === 'test')!.body.join(' ');
+    expect(text).toContain('**2 minuter**');
+    expect(text).toContain('**Bara fystestet**');
+  });
   it('räknar förbättring mot föregående test', () => {
     const fitness = { 1: { values: [10, 20, 60, 30, 0, 8], savedAt: '' }, 15: { values: [12, 19, 90, 30, 5, 10], savedAt: '' } };
     expect([0, 1, 2, 3, 4, 5].map((i) => improvement(fitness, 15, i))).toEqual([20, -5, 50, 0, null, 25]);

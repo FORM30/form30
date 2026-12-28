@@ -1,21 +1,28 @@
-/* Översikten före start. Alla pass och fystest öppnas här, även kommande dagar. */
+/* Översikten före start: Starta och valen överst, sedan information. Alla pass och fystest öppnas här, även kommande dagar. */
 import { useState } from 'react';
-import { Check, ChevronRight, Play } from 'lucide-react';
+import { Check, Hash, Hourglass, Info, Play, Timer, type LucideIcon } from 'lucide-react';
 import type { Mode } from '../types';
 import { ADVANCE_DAYS, canRecord, PASS_POINTS, PASSBANK_MAX, type DayState } from '../logic/scoring';
 import { unlockAudio } from '../utils/audio';
 import { getExtraWorkout, getWorkout, isFitnessDay, totalSeconds, WARMUP_SECONDS, type Workout } from '../logic/program';
 import { formatDate } from '../logic/date';
 import { BY_ID, chosen, WARMUP, type Exercise } from '../data/exercises';
-import { MOMENTS } from '../data/fitness';
+import { KINDS, MOMENTS } from '../data/fitness';
 import { actions, useAppData } from '../state/store';
 import { ExerciseModal } from './ExerciseLibrary';
 import { Facts, type Fact } from './Facts';
 import { HealthNotice } from './HealthNotice';
+import { Sentences } from './Sentences';
 import { Sheet } from './Sheet';
 import { StartOptions } from './SoundToggles';
 
-export const TEST_FACTS: Fact[] = [['6', 'Moment'], ['Privat', 'Resultat'], [`${PASS_POINTS} p`, 'Poäng']];
+export const TEST_FACTS: Fact[] = [[String(MOMENTS.length), 'Övningar'], ['ca 20 min', 'Tid'], [`${PASS_POINTS} p`, 'Poäng']];
+/** Det enda man behöver veta före fystestet. */
+const TEST_INFO: [LucideIcon, string][] = [
+  [Hash, 'Räkna själv hur många du klarar.'],
+  [Hourglass, 'Vilan är frivillig. Den gör att du orkar mer.'],
+  [Timer, 'Bara fystestet är så här. Övriga pass går på tid.'],
+];
 export const workoutFacts = (workout: Workout): Fact[] => {
   const { rounds, count, work, rest } = workout.structure;
   return [[`${rounds} × ${count}`, 'Varv × övningar'], [`${work} / ${rest} s`, 'Arbete / vila'], [`${totalSeconds(workout) / 60} min`, 'Tid']];
@@ -36,7 +43,7 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
   const fitness = !!day && isFitnessDay(mode, day.day, season);
   const workout = day ? getWorkout(mode, day.day, season) : getExtraWorkout(mode);
   const rows = fitness
-    ? MOMENTS.map((m) => ({ id: m.exercise, name: m.name, note: m.timer === '60s' ? '60 s' : 'Stoppur' }))
+    ? MOMENTS.map((m) => ({ id: m.exercise, name: m.name, note: KINDS[m.kind].note }))
     : workout.exercises.map((id) => ({ id, name: BY_ID[chosen(id, easier)].name, note: null }));
   /** Lättare varianter finns inte för fystest och återhämtning. */
   const variants = !fitness && !workout.calm;
@@ -46,8 +53,7 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
   /** Ett missat fystest kan göras senare. Ett kommande kan göras tidigast två dagar i förväg. */
   const startable = !fitness || (!day.done && day.day <= today + ADVANCE_DAYS);
   const note = !day ? (passbank.length < PASSBANK_MAX ? 'Passet kan sparas som reservpass i Passbanken.' : 'Passbanken är full. Passet kan köras men inte sparas.')
-    : fitness && startable ? 'Räkna med cirka 20 minuter. Resultaten är privata och sparas när alla sex moment är klara.'
-    : fitness ? 'Fystestet kan göras tidigast två dagar i förväg.'
+    : fitness ? (startable ? null : 'Fystestet kan göras tidigast två dagar i förväg.')
     : counts ? (day.day === today ? (workout.calm ? 'Lugn rörlighet. Ger 100 p som andra pass.' : 'Du väljer efteråt om det ska sparas.') : `Räknas på dag ${day.day}, ${formatDate(day.date)}.`)
     : day.done ? 'Dagen är redan klar. Passet kan sparas i Passbanken.'
     : day.day > today ? 'Räknas på sin dag tidigast två dagar i förväg. Nu kan det sparas i Passbanken.'
@@ -61,32 +67,16 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
 
   return (
     <>
-      <Sheet title={day ? `Dag ${day.day} · ${formatDate(day.date)}` : 'Passbank'} onClose={onClose}
-        footer={startable && (
-          <>
-            <button onClick={seenHealth ? start : () => setNotice(true)} className="mb-2 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-lg font-bold text-white active:scale-[0.99]">
-              <Play size={20} strokeWidth={2} /> Starta
-            </button>
-            <StartOptions warmupChoice={!workout.calm || fitness} />
-          </>
+      <Sheet title={fitness ? 'Fystest' : day ? workout.name : 'Extra pass Standard'} eyebrow={day ? `Dag ${day.day} · ${formatDate(day.date)}` : 'Passbank'} onClose={onClose}
+        top={startable && (
+          <button onClick={seenHealth ? start : () => setNotice(true)} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-lg font-bold text-white active:scale-[0.99]">
+            <Play size={20} strokeWidth={2} /> Starta
+          </button>
         )}>
-        <section className="card p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xl font-extrabold tracking-tight">{fitness ? 'Obligatoriskt Fystest' : day ? workout.name : 'Extra pass Standard'}</h3>
-            {day?.done && (
-              <p className="flex shrink-0 items-center gap-1 rounded-full bg-green-600/12 px-2.5 py-1 text-xs font-semibold text-green-700 dark:text-green-400">
-                <Check size={14} strokeWidth={2.25} /> Genomfört
-              </p>
-            )}
-          </div>
-          <Facts items={fitness ? TEST_FACTS : workoutFacts(workout)} />
-          <p className="mt-3 text-xs text-muted">{note}</p>
-          {fitness && startable && <p className="mt-1.5 text-xs text-muted">Gör armhävningarna på tå eller knä, men likadant varje gång. Räkna bara hela repetitioner.</p>}
-        </section>
-
+        {startable && <StartOptions warmupChoice={!workout.calm || fitness} />}
         {variants && (
           <button role="switch" aria-checked={allEasier} onClick={() => actions.setEasier(workout.exercises, !allEasier)}
-            className="card mt-3 flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left">
+            className="card mt-2 flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left">
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">Skonsamt pass</span>
               <span className="block text-xs text-muted">Lättare variant av alla övningar, utan hopp</span>
@@ -96,6 +86,28 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
             </span>
           </button>
         )}
+
+        <div className={`mb-2 flex items-center justify-between gap-2 ${startable ? 'mt-6' : ''}`}>
+          <h3 className="flex items-center gap-1.5 text-sm font-bold text-muted"><Info size={16} strokeWidth={1.75} /> Info om {fitness ? 'fystestet' : 'passet'}</h3>
+          {day?.done && (
+            <p className="flex shrink-0 items-center gap-1 rounded-full bg-green-600/12 px-2.5 py-1 text-xs font-semibold text-green-700 dark:text-green-400">
+              <Check size={14} strokeWidth={2.25} /> Genomfört
+            </p>
+          )}
+        </div>
+        <section className="card px-4 pt-1 pb-4">
+          <Facts items={fitness ? TEST_FACTS : workoutFacts(workout)} />
+          {note && <p className="mt-3 text-xs text-muted">{note}</p>}
+          {fitness && (
+            <ul className="mt-3 space-y-2">
+              {TEST_INFO.map(([Icon, text]) => (
+                <li key={text} className="flex items-center gap-2.5 text-[13px]">
+                  <Icon size={16} strokeWidth={1.75} className="shrink-0 text-accent" /> <span><Sentences text={text} /></span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <ol className="card mt-3 divide-y divide-line overflow-hidden">
           {warmup && startable && (fitness || !workout.calm) && (
@@ -110,7 +122,7 @@ export function PassSheet({ day, mode, today, onStart, onClose }: Props) {
                 <span className="w-4 shrink-0 text-sm font-bold text-accent-text tabular-nums">{i + 1}</span>
                 <span className="min-w-0 flex-1 text-sm font-semibold">{row.name}</span>
                 {row.note && <span className="text-xs text-muted">{row.note}</span>}
-                <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-muted" />
+                <Info size={16} strokeWidth={1.5} className="shrink-0 text-muted" />
               </button>
               {variants && (
                 <button role="switch" aria-checked={easier.includes(row.id)} aria-label={`Lättare variant av ${BY_ID[row.id].name}`}

@@ -47,7 +47,7 @@ export function Cooldown({ onClose }: { onClose(): void }) {
       <PlayerStage kind="cooldown" exercise={exercise.id} name={exercise.name} swap={half > 0 && seconds <= half && seconds > half - 4}
         playing={running} time={String(seconds)} left={seconds} progress={1 - state.remaining / (phase.seconds * 1000)} />
       <div className="grid grid-cols-[1fr_1.6fr_1fr] gap-2">
-        <button onClick={onClose} className="card flex h-14 flex-col items-center justify-center text-xs font-semibold">
+        <button data-back onClick={onClose} className="card flex h-14 flex-col items-center justify-center text-xs font-semibold">
           <X size={20} strokeWidth={1.75} /> Avsluta
         </button>
         <button onClick={state.paused ? () => { unlockAudio(); resume(); } : pause} className="flex h-14 items-center justify-center gap-2 rounded-3xl bg-ink font-bold text-bg">

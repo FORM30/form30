@@ -38,8 +38,13 @@ self.addEventListener('push', (event) => {
   }));
 });
 
+// En notis om ny feedback öppnar inkorgen. Se src/utils/notice.ts.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    .then((windows) => (windows[0] ? windows[0].focus() : self.clients.openWindow('./'))));
+  const inbox = event.notification.tag.startsWith('feedback') ? '#feedback' : '';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+    if (!windows[0]) return self.clients.openWindow('./' + inbox);
+    if (inbox) windows[0].postMessage(inbox);
+    return windows[0].focus();
+  }));
 });

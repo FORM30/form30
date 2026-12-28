@@ -18,7 +18,8 @@ const device = (theme: string) =>
   [isApple ? 'iPhone eller iPad' : isPhone ? 'Android' : 'Dator', isInstalled() ? 'hemskärm' : 'webbläsare',
     `${innerWidth} × ${innerHeight}`, theme === 'morkt' ? 'mörkt' : 'ljust', `version ${__BUILD__}`].join(' · ');
 
-export function FeedbackSheet({ onClose, onChange }: { onClose(): void; onChange(open: number): void }) {
+/** jump: visa inkorgen direkt, för att det finns något oläst. */
+export function FeedbackSheet({ jump, onClose, onChange }: { jump: boolean; onClose(): void; onChange(open: number): void }) {
   const { account, theme } = useAppData();
   const [leader, setLeader] = useState(false);
   useEffect(() => void isLeader().then(setLeader), []);
@@ -27,7 +28,7 @@ export function FeedbackSheet({ onClose, onChange }: { onClose(): void; onChange
       {account ? <Form theme={theme} /> : (
         <p className="card p-4 text-sm text-muted">Feedback går att skicka från den riktiga appen, när du är inloggad.</p>
       )}
-      {leader && <Inbox onChange={onChange} />}
+      {leader && <Inbox jump={jump} onChange={onChange} />}
     </Sheet>
   );
 }
@@ -113,7 +114,8 @@ function Form({ theme }: { theme: string }) {
   );
 }
 
-function Inbox({ onChange }: { onChange(open: number): void }) {
+function Inbox({ jump, onChange }: { jump: boolean; onChange(open: number): void }) {
+  const section = useRef<HTMLElement>(null);
   const [items, setItems] = useState<FeedbackItem[] | null>(null);
   const [failed, setFailed] = useState(false);
   const show = (list: FeedbackItem[]) => {
@@ -121,6 +123,9 @@ function Inbox({ onChange }: { onChange(open: number): void }) {
     onChange(list.filter((i) => !i.done).length);
   };
   useEffect(() => void listFeedback().then(show, () => setFailed(true)), []);
+  useEffect(() => {
+    if (jump && items) section.current?.scrollIntoView();
+  }, [items === null]);
 
   const toggle = async (item: FeedbackItem) => {
     try {
@@ -132,7 +137,7 @@ function Inbox({ onChange }: { onChange(open: number): void }) {
   };
 
   return (
-    <section className="mt-6">
+    <section ref={section} className="mt-6 min-h-[70dvh]">
       <h3 className="font-bold">Från deltagarna</h3>
       <p className="mt-0.5 mb-2 text-xs text-muted">Bara du ser det här.</p>
       {failed ? <p className="card p-4 text-sm text-muted">Ingen kontakt just nu. Öppna sidan igen om en stund.</p>

@@ -71,7 +71,7 @@ export function NewMedals({ ids, onClose }: { ids: string[]; onClose(): void }) 
             );
           })}
         </ul>
-        <button onClick={onClose} className="mt-6 h-12 w-full shrink-0 rounded-2xl bg-accent font-semibold text-white">Stäng</button>
+        <button data-back onClick={onClose} className="mt-6 h-12 w-full shrink-0 rounded-2xl bg-accent font-semibold text-white">Stäng</button>
       </div>
     </div>
   );

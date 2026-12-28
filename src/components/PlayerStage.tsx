@@ -1,5 +1,6 @@
 /* Den gemensamma visningen i träningspasset och fystestet: banderoll, animation och stor klocka. */
 import { ExerciseMedia } from './ExerciseMedia';
+import { Sentences } from './Sentences';
 
 export type StageKind = 'warmup' | 'prep' | 'work' | 'rest' | 'ready' | 'cooldown';
 
@@ -8,15 +9,17 @@ const STYLE: Record<StageKind, { banner: string; fill: string; frame: string; ti
   warmup: { banner: 'UPPVÄRMNING', fill: 'bg-sky-600', frame: 'border-sky-600', tint: 'bg-sky-600/10',
     veil: { text: 'VÄRM UPP', layer: 'bg-sky-600/8 text-sky-600/45', size: 'text-[clamp(44px,15vw,84px)] lying:text-[17cqw]' } },
   prep: { banner: 'NEDRÄKNING', fill: 'bg-orange-500', frame: 'border-orange-500', tint: 'bg-orange-500/10',
-    veil: { text: 'REDO', layer: 'bg-orange-500/8 text-orange-500/45', size: 'text-[clamp(84px,29vw,160px)] lying:text-[32cqw]' } },
+    veil: { text: 'REDO', layer: 'bg-orange-500/8 text-orange-500/45', size: 'text-[clamp(56px,min(29vw,15dvh),160px)] lying:text-[32cqw]' } },
   work: { banner: 'ARBETE · KÖR!', fill: 'bg-green-600', frame: 'border-green-600', tint: 'bg-green-600/10' },
   rest: { banner: 'VILA · ÅTERHÄMTNING', fill: 'bg-red-600', frame: 'border-red-600', tint: 'bg-red-600/10',
-    veil: { text: 'VILA', layer: 'bg-red-600/20 text-red-600/75', size: 'text-[clamp(84px,30vw,168px)] lying:text-[34cqw]' } },
+    veil: { text: 'VILA', layer: 'bg-red-600/20 text-red-600/75', size: 'text-[clamp(56px,min(30vw,15dvh),168px)] lying:text-[34cqw]' } },
   cooldown: { banner: 'NEDVARVNING', fill: 'bg-sky-600', frame: 'border-sky-600', tint: 'bg-sky-600/10',
     veil: { text: 'VARVA NED', layer: 'bg-sky-600/8 text-sky-600/45', size: 'text-[clamp(40px,13.2vw,74px)] lying:text-[15cqw]' } },
   ready: { banner: 'STARTA NÄR DU ÄR REDO', fill: 'bg-zinc-700', frame: 'border-zinc-500', tint: 'bg-card' },
 };
 
+/** Fystestet: man räknar själv. */
+const COUNT = { text: 'RÄKNA', layer: 'bg-green-600/8 text-green-700/60 dark:text-green-400/65', size: 'text-[clamp(56px,min(22.5vw,15dvh),124px)] lying:text-[25cqw]' };
 const SWAP = { text: 'BYT SIDA', layer: 'bg-green-600/15 text-green-700/75 dark:text-green-400/80', size: 'text-[clamp(44px,15.5vw,86px)] lying:text-[17.5cqw]' };
 
 export const shell = 'safe-top safe-bottom app-height fixed inset-x-0 top-0 z-40 mx-auto flex max-w-[520px] flex-col bg-bg px-4';
@@ -26,13 +29,19 @@ interface Props {
   exercise: string;
   name: string;
   playing: boolean;
-  /** Det som visas på klockan. */
-  time: string;
+  /** Det som visas på klockan. Tomt när ingen tid mäts. */
+  time?: string;
   /** Sekunder kvar vid nedräkning. De tre sista betonas. */
   left?: number;
   /** 0–1, eller tomt när tiden är obegränsad. */
   progress?: number;
   note?: string;
+  /** Egen text i banderollen. */
+  banner?: string;
+  /** Vad man ska göra, under namnet. */
+  task?: string;
+  /** Visar RÄKNA över animationen. */
+  count?: boolean;
   /** Lugnt pass för återhämtning. */
   calm?: boolean;
   /** Visar BYT SIDA över animationen. */
@@ -41,14 +50,14 @@ interface Props {
   easier?: { on: boolean; toggle(): void };
 }
 
-export function PlayerStage({ kind, exercise, name, playing, time, left, progress, note, calm, swap, easier }: Props) {
+export function PlayerStage({ kind, exercise, name, playing, time, left, progress, note, banner, task, count, calm, swap, easier }: Props) {
   const style = STYLE[kind];
-  const veil = swap ? SWAP : style.veil;
+  const veil = swap ? SWAP : count ? COUNT : style.veil;
   const resting = kind === 'rest';
   const last = left !== undefined && left <= 3 && playing;
   return (
     <>
-      <p className={`${style.fill} rounded-2xl py-2.5 text-center text-xl font-extrabold tracking-wide text-white`}>{calm && kind === 'work' ? 'LUGNT TEMPO' : style.banner}</p>
+      <p className={`${style.fill} rounded-2xl py-2.5 text-center text-xl font-extrabold tracking-wide text-white`}>{calm && kind === 'work' ? 'LUGNT TEMPO' : banner ?? style.banner}</p>
 
       <div className={`${style.frame} player-media relative min-h-0 flex-1 overflow-hidden rounded-3xl border-[3px] bg-card`}>
         <ExerciseMedia id={exercise} playing={playing} rate={resting ? 0.4 : 1} />
@@ -64,15 +73,18 @@ export function PlayerStage({ kind, exercise, name, playing, time, left, progres
         )}
       </div>
 
-      <div className={`${style.frame} ${style.tint} player-clock rounded-3xl border-[3px] px-4 py-3 text-center short:py-2`}>
+      <div className={`${style.frame} ${style.tint} player-clock rounded-3xl border-[3px] px-4 py-3 text-center short:py-2 lying:justify-center`}>
         {resting && <p className="text-xs font-bold tracking-[0.18em] text-red-600 dark:text-red-400">NÄSTA ÖVNING</p>}
         <p className="text-2xl leading-tight font-extrabold short:text-xl">{name}</p>
+        {task && <p className="mt-0.5 text-lg leading-snug font-semibold short:text-base">{task}</p>}
         {kind === 'prep' && <p className="mt-1 text-xs font-bold tracking-[0.18em] text-accent-text dark:text-orange-400">STARTAR OM</p>}
-        <p key={last ? left : 'steady'} role="timer"
-          className={`player-time ${time.length > 3 ? 'text-[clamp(64px,min(26vw,17dvh),128px)]' : 'text-[clamp(72px,min(34vw,17dvh),168px)]'} leading-none font-extrabold tabular-nums ${last ? 'tick' : ''}`}>
-          <span>{time}</span>
-        </p>
-        {note && <p className="player-note mt-1 text-sm text-muted">{note}</p>}
+        {time !== undefined && (
+          <p key={last ? left : 'steady'} role="timer"
+            className={`player-time ${time.length > 3 ? 'text-[clamp(64px,min(26vw,17dvh),128px)]' : 'text-[clamp(72px,min(34vw,17dvh),168px)]'} leading-none font-extrabold tabular-nums ${last ? 'tick' : ''}`}>
+            <span>{time}</span>
+          </p>
+        )}
+        {note && <p className="player-note mt-1 text-sm text-muted"><Sentences text={note} /></p>}
         {progress !== undefined && (
           <div className="mt-2 h-3.5 overflow-hidden rounded-full bg-ink/10">
             <div className={`${style.fill} h-full`} style={{ width: `${Math.min(1, progress) * 100}%` }} />

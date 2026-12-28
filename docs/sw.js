@@ -1,5 +1,5 @@
-const VERSION = "f5787c07c8";
-const ASSETS = ["./","./apple-touch-icon.png","./assets/index-Bw_zgD5B.js","./assets/index-kkFDpc9n.css","./assets/kor-Ce_M2XKN.mp3","./assets/lottie_light-C3xmVdOJ.js","./assets/vila-ImkHEyo0.mp3","./icon-192.png","./icon-512.png","./icon.svg","./index.html","./manifest.webmanifest"];
+const VERSION = "05af2363af";
+const ASSETS = ["./","./apple-touch-icon.png","./assets/index-0lHtYm2w.css","./assets/index-CqHd1tnZ.js","./assets/kor-Ce_M2XKN.mp3","./assets/lottie_light-BUhu4k4G.js","./assets/vila-ImkHEyo0.mp3","./icon-192.png","./icon-512.png","./icon.svg","./index.html","./manifest.webmanifest"];
 const CACHE = `form30-${VERSION}`;
 
 // En ny version hämtas i bakgrunden och väntar tills appen ber om den.
@@ -38,8 +38,13 @@ self.addEventListener('push', (event) => {
   }));
 });
 
+// En notis om ny feedback öppnar inkorgen. Se src/utils/notice.ts.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    .then((windows) => (windows[0] ? windows[0].focus() : self.clients.openWindow('./'))));
+  const inbox = event.notification.tag.startsWith('feedback') ? '#feedback' : '';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+    if (!windows[0]) return self.clients.openWindow('./' + inbox);
+    if (inbox) windows[0].postMessage(inbox);
+    return windows[0].focus();
+  }));
 });

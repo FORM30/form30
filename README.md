@@ -87,6 +87,11 @@ Alla ser "Börja om" under Profil. Det nollställer bara den egna profilen (`sta
 `form30_feedback`. Den som ansvarar för gruppen läser dem på samma sida. Bilderna krymps i
 telefonen (`src/utils/image.ts`). Text och bilder är inte krypterade.
 
+Den som ansvarar för gruppen får en notis direkt när något kommer in, om pushnotiser är på.
+Telefonen anmäler sig själv varje gång appen startar (`form30_push_feedback`). Utskicket startas av
+en utlösare i `supabase/cron.sql`. Notisen öppnar inkorgen, och en prick på Profil visar att något är
+oläst. Valet "Ny feedback" under Profil, Notiser stänger av notisen.
+
 ## Lättare varianter
 
 Varje övning har en lättare variant i `EASIER` i `src/data/exercises.ts`, med egen rörelse i
@@ -125,6 +130,16 @@ Ett genomfört pass ligger kvar i telefonen (`form30:klart`) tills man har valt 
 Spara inte. Stängs appen innan dess kommer frågan tillbaka, i högst 72 timmar. Med liggande
 telefon visas animationen till vänster och klockan till höger (`.player` i `src/index.css`).
 
+I fystestet räknar man själv. `src/data/fitness.ts` säger hur varje övning mäts: `antal` utan klocka,
+`minut` på 60 sekunder eller `tid` när appen tar tiden. Där ändras även den frivilliga vilan.
+
+## Tillbakaknappen på Android
+
+Den stänger den översta rutan, går sedan till föregående flik och frågar på Träna innan appen stängs.
+Koden finns i `src/utils/backButton.ts`. En ny ruta behöver bara `role="dialog"` och attributet
+`data-back` på knappen som stänger den. `data-stay` med en kort text används när man måste välja först.
+På iPhone finns ingen sådan knapp, så där är inget ändrat.
+
 ## Tal och pip
 
 Rösten säger bara Kör och Vila: `kor.mp3` och `vila.mp3` i `src/assets/rost/`. De är gjorda
@@ -157,7 +172,7 @@ får en notis om de är påslagna, och ser annars hejaropet nästa gång appen �
 | --- | --- |
 | `src/tabs/` | En fil per flik |
 | `src/components/` | Träningsspelare, fystest, bibliotek, Passbank, media |
-| `src/data/` | Övningar, fystestmoment, FAQ |
+| `src/data/` | Övningar, fystest, FAQ |
 | `src/logic/` | Passupplägg, timer, poäng, stegbank |
 | `src/state/` | Lagring i localStorage |
 | `src/sync/` | Konto, topplista och synk |

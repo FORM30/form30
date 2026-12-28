@@ -4,20 +4,28 @@ export interface Moment {
   /** Övningen som visas i animationen. */
   exercise: string;
   unit: 'st' | 's';
-  /** Stoppur räknar uppåt, nedräkning går från 60 sekunder. */
-  timer: 'stoppur' | '60s';
+  /** antal: räkna själv, ingen klocka. minut: räkna själv i 60 sekunder. tid: appen tar tiden. */
+  kind: 'antal' | 'minut' | 'tid';
+  hint?: string;
 }
 
 export const MOMENTS: Moment[] = [
-  { name: 'Max antal armhävningar', short: 'Armhävningar', exercise: 'armhavningar', unit: 'st', timer: 'stoppur' },
-  { name: 'Max antal sit-ups', short: 'Sit-ups', exercise: 'situps', unit: 'st', timer: 'stoppur' },
-  { name: 'Maxtid i planka', short: 'Planka', exercise: 'planka', unit: 's', timer: 'stoppur' },
-  { name: '60 sekunder knäböj', short: 'Knäböj', exercise: 'knaboj', unit: 'st', timer: '60s' },
-  { name: '60 sekunder utfall', short: 'Utfall', exercise: 'utfall-framat', unit: 'st', timer: '60s' },
-  { name: '60 sekunder halva burpees', short: 'Halva burpees', exercise: 'halva-burpees', unit: 'st', timer: '60s' },
+  { name: 'Max antal armhävningar', short: 'Armhävningar', exercise: 'armhavningar', unit: 'st', kind: 'antal', hint: 'På tå eller knä, men likadant varje gång.' },
+  { name: 'Max antal sit-ups', short: 'Sit-ups', exercise: 'situps', unit: 'st', kind: 'antal' },
+  { name: 'Maxtid i planka', short: 'Planka', exercise: 'planka', unit: 's', kind: 'tid' },
+  { name: 'Max antal knäböj', short: 'Knäböj', exercise: 'knaboj', unit: 'st', kind: 'minut' },
+  { name: 'Max antal utfall', short: 'Utfall', exercise: 'utfall-framat', unit: 'st', kind: 'minut' },
+  { name: 'Max antal halva burpees', short: 'Halva burpees', exercise: 'halva-burpees', unit: 'st', kind: 'minut' },
 ];
+
+/** note: i listan före start. task: vad man ska göra, före start. banner: samma sak i korthet, medan övningen pågår. */
+export const KINDS: Record<Moment['kind'], { note: string; task: string; banner: string }> = {
+  antal: { note: 'Antal', task: 'Räkna så många du orkar', banner: 'SÅ MÅNGA DU ORKAR' },
+  minut: { note: 'Antal på 60 s', task: 'Räkna så många du hinner på 60 s', banner: 'SÅ MÅNGA DU HINNER' },
+  tid: { note: 'Tid', task: 'Håll så länge du kan', banner: 'SÅ LÄNGE DU KAN' },
+};
 
 export const TEST_PREP_SECONDS = 10;
 export const TEST_WORK_SECONDS = 60;
-/** Rekommenderad vila mellan momenten. Nästa moment startas alltid för hand. */
-export const TEST_REST_SECONDS = 150;
+/** Frivillig vila mellan övningarna. Nästa övning startas alltid för hand. */
+export const TEST_REST_SECONDS = 120;

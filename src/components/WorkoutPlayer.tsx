@@ -113,7 +113,7 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
   if (state.finished) {
     const savable = target === 'day' || !bankFull;
     return (
-      <div role="dialog" aria-modal="true" aria-label="Pass genomfört" className={`${shell} items-center justify-center text-center`}>
+      <div role="dialog" aria-modal="true" aria-label="Pass genomfört" data-stay="Välj först om passet ska sparas." className={`${shell} items-center justify-center text-center`}>
         <span className="grid size-20 place-items-center rounded-full bg-green-600 text-white">
           <Check size={40} strokeWidth={2} />
         </span>
@@ -131,7 +131,7 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
             {savable ? 'Spara och varva ned, 2 min' : 'Varva ned, 2 min'}
           </button>
         )}
-        <button onClick={onClose} className={savable ? 'mt-2 h-11 w-full text-sm font-semibold text-muted' : 'card mt-2 h-13 w-full font-semibold'}>
+        <button data-back={savable ? undefined : ''} onClick={onClose} className={savable ? 'mt-2 h-11 w-full text-sm font-semibold text-muted' : 'card mt-2 h-13 w-full font-semibold'}>
           {target === 'bank' && bankFull ? 'Stäng' : 'Spara inte'}
         </button>
       </div>
@@ -171,7 +171,7 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
       </div>
 
       <div className="grid grid-cols-[1fr_1.6fr_1fr] gap-2">
-        <button onClick={abort} className="card flex h-14 flex-col items-center justify-center text-xs font-semibold">
+        <button data-back onClick={abort} className="card flex h-14 flex-col items-center justify-center text-xs font-semibold">
           <X size={20} strokeWidth={1.75} /> Avbryt
         </button>
         <button onClick={state.paused ? () => { unlockAudio(); resume(); } : pause}

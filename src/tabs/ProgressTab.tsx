@@ -154,7 +154,7 @@ function History({ data }: { data: AppData }) {
         <table className="w-full table-fixed text-sm">
           <thead>
             <tr className="border-b border-line text-xs text-muted">
-              <th className="w-[38%] py-3 pl-4 text-left font-semibold">Moment</th>
+              <th className="w-[38%] py-3 pl-4 text-left font-semibold">Övning</th>
               {TEST_DAYS.map((d) => <th key={d} className="pr-2 text-right font-semibold last:pr-4">{d === 1 && carried ? 'Start' : `Dag ${d}`}</th>)}
             </tr>
           </thead>

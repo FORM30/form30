@@ -126,6 +126,8 @@ export interface PushSettings {
   reminder: boolean;
   cheer: boolean;
   weekly: boolean;
+  /** Ny feedback. Bara för den som ansvarar för gruppen. På tills den stängs av. */
+  feedback?: boolean;
 }
 
 export interface Account {

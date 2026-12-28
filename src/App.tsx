@@ -13,7 +13,10 @@ import { getExtraWorkout, getWorkout, isFitnessDay, PROGRAM_DAYS } from './logic
 import { addDays, todayKey } from './logic/date';
 import { buildRow, startSync, useSync } from './sync/sync';
 import { startAccount } from './sync/account';
+import { listFeedback } from './sync/feedback';
 import { connected } from './sync/supabase';
+import { startBackButton, topDialog } from './utils/backButton';
+import { onOpenFeedback, wantsFeedback } from './utils/notice';
 import { rememberTab, takeTab } from './utils/updates';
 import { pushSupport, savePush } from './utils/push';
 import { readFinished } from './utils/drafts';
@@ -27,7 +30,7 @@ import { PassbankSheet } from './components/PassbankSheet';
 import { PassSheet } from './components/PassSheet';
 import { FitnessTest } from './components/FitnessTest';
 import { WorkoutPlayer, type Session } from './components/WorkoutPlayer';
-import { Overlays, useSaving } from './components/overlays';
+import { Overlays, showMessage, useSaving } from './components/overlays';
 import { TrainTab } from './tabs/TrainTab';
 import { ScheduleTab } from './tabs/ScheduleTab';
 import { ParticipantsTab } from './tabs/ParticipantsTab';
@@ -53,11 +56,30 @@ function useToday() {
   return today;
 }
 
+/** Obesvarad feedback, hämtad när appen öppnas. Alltid 0 för andra än den som ansvarar för gruppen. */
+function useUnread(account: boolean) {
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    const load = () => {
+      if (document.visibilityState === 'visible') void listFeedback().then((list) => setUnread(list.filter((i) => !i.done).length), () => {});
+    };
+    load();
+    document.addEventListener('visibilitychange', load);
+    return () => document.removeEventListener('visibilitychange', load);
+  }, [account]);
+  return [unread, setUnread] as const;
+}
+
 export function App() {
   const data = useAppData();
   const today = useToday();
   const season = computeSeason(data, today);
-  const [tab, setTab] = useState<TabId>(() => (takeTab() as TabId | null) ?? 'trana');
+  /** Öppnad från en notis om ny feedback. */
+  const [inbox, setInbox] = useState(wantsFeedback);
+  const [tab, showTab] = useState<TabId>(() => (inbox ? 'profil' : (takeTab() as TabId | null) ?? 'trana'));
+  /** Flikarna man kom från, varje flik högst en gång. */
+  const trail = useRef<TabId[]>([]);
+  const [unread, setUnread] = useUnread(!!data.account);
   const [session, setSession] = useState<Session | null>(() => readFinished<Session>());
   const [test, setTest] = useState<{ day: TestDay; start?: 'uppvarmning' | 'direkt' } | null>(null);
   const [library, setLibrary] = useState(false);
@@ -75,6 +97,28 @@ export function App() {
     // Telefonen kan ha bytt prenumeration sedan sist.
     if (getData().push.on) void savePush();
   }, []);
+
+  const setTab = (next: TabId) => {
+    if (next !== tab) trail.current = [...trail.current.filter((t) => t !== next && t !== tab), tab];
+    showTab(next);
+  };
+  /** Tillbakaknappen på Android: stänger den översta rutan, annars föregående flik. Träna är alltid sist. */
+  const goBack = () => {
+    const dialog = topDialog();
+    const button = dialog?.querySelector<HTMLElement>('[data-back]');
+    if (button) button.click();
+    else if (dialog?.dataset.stay) showMessage(dialog.dataset.stay);
+    else if (!dialog && (trail.current.length > 0 || tab !== 'trana')) showTab(trail.current.pop() ?? 'trana');
+    else return false;
+    return true;
+  };
+  const back = useRef(goBack);
+  back.current = goBack;
+  useEffect(() => startBackButton(() => back.current(), () => showMessage('Tryck en gång till för att stänga appen.')), []);
+  useEffect(() => onOpenFeedback(() => {
+    showTab('profil');
+    setInbox(true);
+  }), []);
 
   useEffect(() => {
     document.documentElement.dataset.appearance = data.theme;
@@ -139,10 +183,13 @@ export function App() {
           {tab === 'schema' && <ScheduleTab data={data} season={season} nav={nav} />}
           {tab === 'deltagare' && <ParticipantsTab data={data} nav={nav} />}
           {tab === 'utveckling' && <ProgressTab data={data} season={season} nav={nav} />}
-          {tab === 'profil' && <ProfileTab key={restoreCount()} data={data} onOpenLibrary={nav.openLibrary} />}
+          {tab === 'profil' && (
+            <ProfileTab key={restoreCount()} data={data} onOpenLibrary={nav.openLibrary} unread={unread} onUnread={setUnread}
+              inbox={inbox} onInboxOpened={() => setInbox(false)} />
+          )}
         </div>
       </main>
-      <BottomNav active={tab} onChange={setTab} />
+      <BottomNav active={tab} dot={unread > 0 ? 'profil' : undefined} onChange={setTab} />
 
       {library && <ExerciseLibrary onClose={() => setLibrary(false)} />}
       {passbank && <PassbankSheet onClose={() => setPassbank(false)} onOpenExtra={nav.openExtra} />}

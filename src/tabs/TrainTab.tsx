@@ -76,7 +76,8 @@ function Frame({ eyebrow, done, topic, title, text, facts, children }: {
         </div>
       </div>
       <h1 className="mt-2 text-[26px] leading-tight font-extrabold tracking-tight short:mt-1 short:text-[22px]">{title}</h1>
-      {text && <p className="mt-1 text-[13px] text-muted">{text}</p>}
+      {/* På de lägsta skärmarna får raden inte plats tillsammans med faktarutan. */}
+      {text && <p className={`mt-1 text-[13px] text-muted ${facts ? 'tiny:hidden' : ''}`}>{text}</p>}
       {facts && <Facts items={facts} />}
       <div className="mt-4 space-y-2 short:mt-3">{children}</div>
     </section>
@@ -109,7 +110,7 @@ function TodayCard({ data, season, nav }: Props) {
   if (isFitnessDay(data.mode, day.day, data.season)) {
     const testDay = day.day;
     return (
-      <Frame eyebrow={eyebrow} done={!!day.done} topic="test" title="Obligatoriskt Fystest" facts={TEST_FACTS}>
+      <Frame eyebrow={eyebrow} done={!!day.done} topic="test" title="Fystest" text="Så många du orkar. Bara du ser resultatet." facts={TEST_FACTS}>
         {day.done === 'test'
           ? <button className={secondary} onClick={() => nav.openTest(testDay)}>Visa resultat</button>
           : <button className={primary} onClick={() => nav.openPass(testDay)}>Öppna dagens fystest</button>}

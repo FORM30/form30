@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Pause, Play, X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import { BY_ID, easierId, EXERCISES, type Exercise } from '../data/exercises';
 import { useAppData } from '../state/store';
 import { CATEGORY_ICON, ExerciseMedia } from './ExerciseMedia';
@@ -44,7 +44,6 @@ export function ExerciseLibrary({ onClose }: { onClose(): void }) {
 }
 
 export function ExerciseModal({ exercise: normal, onClose }: { exercise: Exercise; onClose(): void }) {
-  const [playing, setPlaying] = useState(true);
   const variant = BY_ID[easierId(normal.id)];
   const [easy, setEasy] = useState(useAppData().easier.includes(normal.id));
   const exercise = easy && variant ? variant : normal;
@@ -58,7 +57,7 @@ export function ExerciseModal({ exercise: normal, onClose }: { exercise: Exercis
             <h3 className="text-xl font-bold">{exercise.name}</h3>
             <p className="text-sm text-muted">{exercise.category}</p>
           </div>
-          <button aria-label="Stäng" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full bg-field">
+          <button data-back aria-label="Stäng" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full bg-field">
             <X size={20} strokeWidth={1.75} />
           </button>
         </div>
@@ -69,12 +68,8 @@ export function ExerciseModal({ exercise: normal, onClose }: { exercise: Exercis
           ))}
         </div>}
         <div className="mt-3 aspect-[4/3] max-h-[34dvh] w-full overflow-hidden rounded-2xl bg-field">
-          <ExerciseMedia id={exercise.id} playing={playing} />
+          <ExerciseMedia id={exercise.id} playing />
         </div>
-        <button onClick={() => setPlaying(!playing)} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-ink font-semibold text-bg">
-          {playing ? <Pause size={17} strokeWidth={1.75} /> : <Play size={17} strokeWidth={1.75} />}
-          {playing ? 'Pausa' : 'Spela'}
-        </button>
         <h4 className="mt-4 text-sm font-bold">Teknik</h4>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
           {exercise.tips.map((tip) => <li key={tip}>{tip}</li>)}

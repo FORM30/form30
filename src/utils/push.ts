@@ -1,4 +1,5 @@
 /* Pushnotiser. Kräver databasen, HTTPS och en service worker. */
+import { storageKey } from '../logic/backup';
 import { getData } from '../state/store';
 import { connected, rpc } from '../sync/supabase';
 import { PREVIEW, isApple, isInstalled } from './platform';
@@ -27,7 +28,7 @@ async function subscription(create: boolean): Promise<PushSubscription | null> {
 /** Skickar prenumerationen och valen till databasen. */
 export async function savePush(create = false): Promise<boolean> {
   try {
-    const { deviceId, secret, push, reminderTime } = getData();
+    const { deviceId, secret, push, reminderTime, account } = getData();
     const sub = await subscription(create);
     const keys = sub?.toJSON().keys;
     if (!sub || !keys) return false;
@@ -35,6 +36,8 @@ export async function savePush(create = false): Promise<boolean> {
       p_id: deviceId, p_secret: secret, p_endpoint: sub.endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth,
       p_settings: { remind_at: push.reminder ? reminderTime : null, cheer: push.cheer, weekly: push.weekly },
     });
+    // Databasen bortser från det här för alla utom den som ansvarar för gruppen.
+    if (account) await rpc('form30_push_feedback', { p_key: await storageKey(account.code), p_endpoint: sub.endpoint, p_on: push.feedback !== false }).catch(() => {});
     return true;
   } catch {
     return false;

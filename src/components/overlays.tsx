@@ -74,7 +74,7 @@ export function Overlays() {
             <h2 className="text-lg font-bold">{confirm.title}</h2>
             <p className="mt-1 text-sm text-muted">{confirm.body}</p>
             <div className="mt-5 grid grid-cols-2 gap-2">
-              <button className="h-12 rounded-2xl bg-field font-semibold" onClick={() => answer(false)}>Tillbaka</button>
+              <button data-back className="h-12 rounded-2xl bg-field font-semibold" onClick={() => answer(false)}>Tillbaka</button>
               <button className="h-12 rounded-2xl bg-red-600 font-semibold text-white" onClick={() => answer(true)}>{confirm.action}</button>
             </div>
           </div>
@@ -85,7 +85,7 @@ export function Overlays() {
           <div role="dialog" aria-modal="true" aria-label={info.title} className="card w-full max-w-sm p-5">
             <h2 className="text-lg font-bold">{info.title}</h2>
             <div className="mt-2 space-y-1.5 text-sm">{info.lines.map((line) => <p key={line}>{line}</p>)}</div>
-            <button className="mt-5 h-12 w-full rounded-2xl bg-field font-semibold">Stäng</button>
+            <button data-back className="mt-5 h-12 w-full rounded-2xl bg-field font-semibold">Stäng</button>
           </div>
         </div>
       )}

@@ -444,6 +444,19 @@ begin
     select s.endpoint, s.p256dh, s.auth, 'Hejarop'::text, g.names || ' hejar på dig.', 'hejarop'::text
     from grouped g join public.form30_push s on s.participant = g.to_id and s.cheer;
 
+  -- Ny feedback till den som ansvarar för gruppen.
+  return query
+    with fresh as (
+      update public.form30_feedback f set notified = true
+      where not f.notified
+      returning f.id, f.username, f.kind, regexp_replace(f.body, '\s+', ' ', 'g') as words
+    )
+    select s.endpoint, s.p256dh, s.auth, 'Feedback från ' || initcap(f.username),
+      case f.kind when 'fel' then 'Fel: ' when 'forslag' then 'Förslag: ' else '' end
+        || case when length(f.words) > 140 then left(f.words, 139) || '…' else f.words end,
+      'feedback-' || f.id
+    from fresh f cross join public.form30_push s where s.feedback;
+
   -- Veckosummering på måndag mitt på dagen, så att söndagens steg hinner fyllas i först.
   if extract(isodow from v_local) = 1 and v_time between '12:00' and '16:00' then
     select max(public.form30_week_points(p.stats, v_week)) into v_top from public.form30_participants p;
@@ -538,3 +551,14 @@ grant execute on function public.form30_feedback_send(text, text, text, jsonb, t
 grant execute on function public.form30_feedback_list(text) to anon, authenticated;
 grant execute on function public.form30_feedback_images(text, bigint) to anon, authenticated;
 grant execute on function public.form30_feedback_done(text, bigint, boolean) to anon, authenticated;
+
+-- Notis vid ny feedback. Bara telefoner där den som ansvarar för gruppen är inloggad kan slå på den.
+alter table public.form30_push add column if not exists feedback boolean not null default false;
+alter table public.form30_feedback add column if not exists notified boolean not null default false;
+
+create or replace function public.form30_push_feedback(p_key text, p_endpoint text, p_on boolean) returns void
+language sql security definer set search_path = ''
+as $$ update public.form30_push set feedback = p_on where endpoint = p_endpoint and public.form30_leader(p_key); $$;
+
+revoke all on function public.form30_push_feedback(text, text, boolean) from public;
+grant execute on function public.form30_push_feedback(text, text, boolean) to anon, authenticated;

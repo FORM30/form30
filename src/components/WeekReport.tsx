@@ -64,7 +64,7 @@ export function WeekReport({ data, rows, today, onClose }: { data: AppData; rows
         )}
         {reached > 0 && <p className="mt-3 text-sm text-muted">Veckomålet: {reached} av {TEAM_GOALS.length} mål nådda tillsammans.</p>}
         {missing && <p className="mt-3 text-sm text-muted">Söndagens steg saknas. Fyll i dem under Träna.</p>}
-        <button onClick={onClose} className="mt-5 h-12 w-full rounded-2xl bg-accent font-semibold text-white">Börja nya veckan</button>
+        <button data-back onClick={onClose} className="mt-5 h-12 w-full rounded-2xl bg-accent font-semibold text-white">Börja nya veckan</button>
       </div>
     </div>
   );

@@ -12,7 +12,7 @@ export function CheerDialog({ names, onClose }: { names: string[]; onClose(): vo
         </span>
         <h2 className="mt-4 text-xl font-extrabold">{list.format(names)} hejar på dig</h2>
         <p className="mt-1 text-sm text-muted">En missad dag är bara en dag. Nästa pass räknas.</p>
-        <button onClick={onClose} className="mt-6 h-12 w-full rounded-2xl bg-accent font-semibold text-white">Tack</button>
+        <button data-back onClick={onClose} className="mt-6 h-12 w-full rounded-2xl bg-accent font-semibold text-white">Tack</button>
       </div>
     </div>
   );

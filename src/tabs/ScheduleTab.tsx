@@ -187,8 +187,8 @@ function DayCard({ data, season, day, nav }: Props & { day: DayState }) {
         <h2 className="font-bold">Dag {day.day} · {formatDate(day.date)}</h2>
         <p className="rounded-full bg-field px-2.5 py-1 text-xs font-semibold">{status}</p>
       </div>
-      <p className="mt-2 text-sm font-semibold">{fitness ? 'Obligatoriskt Fystest' : workout.name}</p>
-      <p className="text-xs text-muted">{fitness ? '6 moment · Privat resultat · +100 p' : structureLabel(workout)}</p>
+      <p className="mt-2 text-sm font-semibold">{fitness ? 'Fystest' : workout.name}</p>
+      <p className="text-xs text-muted">{fitness ? '6 övningar · cirka 20 min · 100 p' : structureLabel(workout)}</p>
       {usedReserve && <p className="mt-2 text-sm">Reservpass: <b>{passLabel(usedReserve)}</b></p>}
       <p className="mt-2 text-sm tabular-nums">
         Steg: <b>{day.steps.toLocaleString('sv-SE')}</b>

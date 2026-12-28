@@ -6,7 +6,8 @@ export const PREVIEW = import.meta.env.MODE === 'preview';
 const agent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
 /** iPhone och iPad. Nyare iPad uppger sig vara Mac men har pekskärm. */
 export const isApple = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
-export const isPhone = isApple || /Android/.test(agent);
+export const isAndroid = /Android/.test(agent);
+export const isPhone = isApple || isAndroid;
 
 export const isInstalled = (): boolean =>
   matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;

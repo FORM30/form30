@@ -8,7 +8,7 @@ export interface FaqItem {
 export const FAQ: FaqItem[] = [
   { icon: 'poang', title: 'Poängsystem', body: [
     'Du kan få högst **150 p** per dag och **4 500 p** under en omgång på **30 dagar**.',
-    'Dagspass eller obligatoriskt fystest ger **100 p**. Ett dagspass är **15 min** för vuxen och **10 min** för barn.',
+    'Dagspass eller fystest ger **100 p**. Ett dagspass är **15 min** för vuxen och **10 min** för barn.',
     'Stegen ger högst **50 p**, vilket nås vid **10 000 steg**.',
     'Ett pass kan göras på sin egen dag eller upp till **2 dagar i förväg**. Det räknas och grönmarkeras på passets egen dag.',
     'En missad dag kan täckas med ett reservpass.',
@@ -52,13 +52,15 @@ export const FAQ: FaqItem[] = [
     'Ange dagens totala antal steg under Träna. Sparar du igen samma dag ersätts värdet.',
     '**Glömt en dag?** Gårdagens steg fyller du i under Träna och äldre dagar under Schema. Poängen räknas om direkt.',
   ] },
-  { icon: 'test', title: 'Obligatoriskt Fystest (Dag 1, 15, 30)', body: [
+  { icon: 'test', title: 'Fystest (dag 1, 15 och 30)', body: [
     'I vuxenläge ersätter fystestet dagens pass **dag 1, 15 och 30**. I barnläge körs vanliga pass.',
-    'Varje moment börjar med **10 sekunders nedräkning**. Mellan momenten rekommenderas **2–3 minuters vila**. Du startar nästa moment själv.',
-    'Max antal **armhävningar**, max antal **sit-ups** och maxtid i **planka** mäts med stoppur.',
-    '**Knäböj**, **utfall** och **halva burpees** räknas under **60 sekunder** vardera.',
+    '**Bara fystestet** är upplagt så här. Övriga pass går på tid, och där behöver du inte räkna.',
+    '**Armhävningar och sit-ups:** räkna själv så många du orkar. Ingen klocka.',
+    '**Planka:** håll så länge du kan. Appen tar tiden.',
+    '**Knäböj, utfall och halva burpees:** räkna själv så många du hinner på **60 sekunder**.',
+    'Vilan mellan övningarna är **frivillig**. Klockan räknar **2 minuter**, men du startar nästa övning när du vill. Vilan gör att du orkar mer.',
     '**Armhävningarna** görs på tå eller knä, men likadant varje gång, så att resultaten går att jämföra. Räkna bara hela repetitioner.',
-    'Alla **6 moment** fylls i innan testet kan sparas. Det ger **+100 p**.',
+    'Alla **6 övningar** fylls i innan testet kan sparas. Det ger **+100 p**.',
     'Testet kan göras upp till **2 dagar i förväg**. Ett missat test kan genomföras senare.',
     'Förändringen i procent mot föregående test visas under Utveckling, Fystest.',
     'Från **säsong 2** är dag 1 ett lugnt pass, eftersom testet på dag 30 gjordes dagen innan. Det senaste resultatet blir **startvärde**.',

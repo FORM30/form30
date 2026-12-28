@@ -13,7 +13,7 @@ export function HealthNotice({ onAccept, onClose }: { onAccept(): void; onClose(
         <h2 className="text-lg font-bold">Innan du börjar</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-sm">{HEALTH.map((line) => <li key={line}>{line}</li>)}</ul>
         <button onClick={onAccept} className="mt-5 h-13 w-full rounded-2xl bg-accent font-semibold text-white">Jag förstår, starta</button>
-        <button onClick={onClose} className="mt-1 h-11 w-full text-sm font-semibold text-muted">Tillbaka</button>
+        <button data-back onClick={onClose} className="mt-1 h-11 w-full text-sm font-semibold text-muted">Tillbaka</button>
       </div>
     </div>
   );

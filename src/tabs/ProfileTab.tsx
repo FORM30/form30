@@ -1,39 +1,45 @@
-import { useEffect, useState, type ComponentProps, type FormEvent } from 'react';
-import { Archive, Bell, BookOpen, ChevronDown, ClipboardList, CircleUserRound, CloudUpload, Footprints, HeartPulse, Library, MessageSquare, Moon, RefreshCw, RotateCcw, Smartphone, Sun, Thermometer, Trophy, UserRound, Users, Volume2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Archive, Bell, BookOpen, Check, ChevronDown, ClipboardList, CircleUserRound, CloudUpload, Footprints, HeartPulse, Library, MessageSquare, Moon, RefreshCw, RotateCcw, Smartphone, Sun, SunMoon, Thermometer, Trophy, UserRound, Users, Volume2 } from 'lucide-react';
 import type { AppData } from '../types';
 import { actions } from '../state/store';
 import { FAQ, type FaqItem } from '../data/faq';
 import { EXERCISES } from '../data/exercises';
 import { bmi, inRange, LIMITS, LOWEST_GOAL_BMI, parseNumber } from '../logic/body';
-import { InfoButton } from '../components/InfoButton';
 import { AccountSettings, InstallGuide, LinkRow, NotificationSettings, SoundSettings, StartOver } from '../components/Settings';
 import { FeedbackSheet } from '../components/FeedbackSheet';
 import { Welcome } from '../components/Welcome';
-import { listFeedback } from '../sync/feedback';
 import { isInstalled, PREVIEW } from '../utils/platform';
 import { showMessage, showSaved } from '../components/overlays';
 
 const ICONS = { poang: Trophy, steg: Footprints, test: ClipboardList, bank: Archive, sjuk: Thermometer, grupp: Users, sasong: RefreshCw, lage: UserRound, kopia: CloudUpload, hemskarm: Smartphone, trygg: HeartPulse, ljud: Volume2 };
 
-function Segmented<T extends string>({ label, info, value, options, onChange }: {
-  label: string; info?: ComponentProps<typeof InfoButton>['topic']; value: T; options: [T, string, typeof Sun?][]; onChange(v: T): void;
+/** Ett val mellan två lägen. Öppnas från en rad och stängs när man har valt. */
+function Choice<T extends string>({ title, value, options, onChange, onClose }: {
+  title: string; value: T; options: { id: T; label: string; text?: string; icon?: typeof Sun }[]; onChange(v: T): void; onClose(): void;
 }) {
   return (
-    <section className="card p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="font-bold">{label}</h2>
-        {info && <InfoButton topic={info} />}
+    <div className="app-height fixed inset-x-0 top-0 z-50 grid place-items-center bg-black/55 p-6" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="card w-full max-w-sm p-5">
+        <h2 className="text-lg font-bold">{title}</h2>
+        <div role="radiogroup" aria-label={title} className="mt-3 space-y-2">
+          {options.map(({ id, label, text, icon: Icon }) => {
+            const chosen = value === id;
+            return (
+              <button key={id} role="radio" aria-checked={chosen} onClick={() => { onChange(id); onClose(); }}
+                className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border px-4 py-2.5 text-left ${chosen ? 'border-accent bg-accent/8' : 'border-line'}`}>
+                {Icon && <Icon size={18} strokeWidth={1.6} className={`shrink-0 ${chosen ? 'text-accent' : 'text-muted'}`} />}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{label}</span>
+                  {text && <span className="block text-xs text-muted">{text}</span>}
+                </span>
+                {chosen && <Check size={18} strokeWidth={2} className="shrink-0 text-accent" />}
+              </button>
+            );
+          })}
+        </div>
+        <button data-back onClick={onClose} className="mt-3 h-12 w-full rounded-2xl bg-field font-semibold">Stäng</button>
       </div>
-      <div role="radiogroup" aria-label={label} className="mt-2 grid grid-cols-2 gap-1 rounded-2xl bg-field p-1">
-        {options.map(([id, text, Icon]) => (
-          <button key={id} role="radio" aria-checked={value === id} onClick={() => onChange(id)}
-            className={`flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold ${value === id ? 'bg-card shadow-sm dark:bg-white/14' : 'text-muted'}`}>
-            {Icon && <Icon size={16} strokeWidth={1.75} />}
-            {text}
-          </button>
-        ))}
-      </div>
-    </section>
+    </div>
   );
 }
 
@@ -107,13 +113,29 @@ function BodyFacts({ data }: { data: AppData }) {
   );
 }
 
-export function ProfileTab({ data, onOpenLibrary }: { data: AppData; onOpenLibrary(): void }) {
-  const [name, setName] = useState(data.name);
-  const [sheet, setSheet] = useState<'notiser' | 'ljud' | 'konto' | 'installera' | 'guide' | 'omstart' | 'feedback' | null>(null);
+interface Props {
+  data: AppData;
+  onOpenLibrary(): void;
   /** Obesvarad feedback. Alltid 0 för andra än den som ansvarar för gruppen. */
-  const [unread, setUnread] = useState(0);
-  useEffect(() => void listFeedback().then((list) => setUnread(list.filter((i) => !i.done).length), () => {}), []);
+  unread: number;
+  onUnread(count: number): void;
+  /** En notis om ny feedback har öppnat appen. */
+  inbox: boolean;
+  onInboxOpened(): void;
+}
+
+export function ProfileTab({ data, onOpenLibrary, unread, onUnread, inbox, onInboxOpened }: Props) {
+  const [name, setName] = useState(data.name);
+  const [sheet, setSheet] = useState<'notiser' | 'ljud' | 'konto' | 'lage' | 'utseende' | 'installera' | 'guide' | 'omstart' | 'feedback' | null>(null);
   const close = () => setSheet(null);
+  /** Räknas upp av notisen, så att en inkorg som redan är öppen hämtas på nytt. */
+  const [visit, setVisit] = useState(0);
+  useEffect(() => {
+    if (!inbox) return;
+    setSheet('feedback');
+    setVisit((n) => n + 1);
+    onInboxOpened();
+  }, [inbox]);
 
   const save = (event: FormEvent) => {
     event.preventDefault();
@@ -135,27 +157,35 @@ export function ProfileTab({ data, onOpenLibrary }: { data: AppData; onOpenLibra
         </div>
       </form>
 
+      <BodyFacts key={data.height === null && data.age === null ? 'tom' : 'ifylld'} data={data} />
+
       <section className="card divide-y divide-line overflow-hidden">
         <LinkRow icon={CircleUserRound} label="Konto" value={data.account?.user} onClick={() => setSheet('konto')} />
         <LinkRow icon={Bell} label="Notiser" value={data.push.on ? 'På' : 'Av'} onClick={() => setSheet('notiser')} />
         <LinkRow icon={Volume2} label="Ljud och pass" onClick={() => setSheet('ljud')} />
+        <LinkRow icon={UserRound} label="Träningsläge" value={data.mode === 'vuxen' ? 'Vuxen (15 min)' : 'Barn (10 min)'} onClick={() => setSheet('lage')} />
+        <LinkRow icon={SunMoon} label="Utseende" value={data.theme === 'morkt' ? 'Mörkt' : 'Ljust'} onClick={() => setSheet('utseende')} />
         {!PREVIEW && !isInstalled() && <LinkRow icon={Smartphone} label="Lägg till på hemskärmen" onClick={() => setSheet('installera')} />}
         <LinkRow icon={BookOpen} label="Välkomstguide" onClick={() => setSheet('guide')} />
         <LinkRow icon={RotateCcw} label="Börja om" onClick={() => setSheet('omstart')} />
         <LinkRow icon={Library} label={`Övningsbibliotek (${EXERCISES.length})`} onClick={onOpenLibrary} />
       </section>
 
-      <Segmented label="Träningsläge" info="lage" value={data.mode} onChange={actions.setMode}
-        options={[['vuxen', 'Vuxen (15 min)'], ['barn', 'Barn (10 min)']]} />
-      <Segmented label="Utseende" value={data.theme} onChange={actions.setTheme}
-        options={[['ljust', 'Ljust', Sun], ['morkt', 'Mörkt', Moon]]} />
-
-      <BodyFacts key={data.height === null && data.age === null ? 'tom' : 'ifylld'} data={data} />
-
+      {sheet === 'lage' && (
+        <Choice title="Träningsläge" value={data.mode} onChange={actions.setMode} onClose={close} options={[
+          { id: 'vuxen', label: 'Vuxen', text: '15 min per pass, med fystest.' },
+          { id: 'barn', label: 'Barn', text: '10 min per pass, utan fystest.' },
+        ]} />
+      )}
+      {sheet === 'utseende' && (
+        <Choice title="Utseende" value={data.theme} onChange={actions.setTheme} onClose={close} options={[
+          { id: 'ljust', label: 'Ljust', icon: Sun }, { id: 'morkt', label: 'Mörkt', icon: Moon },
+        ]} />
+      )}
       {sheet === 'notiser' && <NotificationSettings onClose={close} />}
       {sheet === 'ljud' && <SoundSettings onClose={close} />}
       {sheet === 'konto' && <AccountSettings onClose={close} />}
-      {sheet === 'feedback' && <FeedbackSheet onClose={close} onChange={setUnread} />}
+      {sheet === 'feedback' && <FeedbackSheet key={visit} jump={visit > 0 || unread > 0} onClose={close} onChange={onUnread} />}
       {sheet === 'omstart' && <StartOver onClose={close} />}
       {sheet === 'guide' && <Welcome replay onClose={close} />}
       {sheet === 'installera' && <InstallGuide onClose={close} />}

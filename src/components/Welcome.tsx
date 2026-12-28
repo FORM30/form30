@@ -272,9 +272,9 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
     <div role="dialog" aria-modal="true" aria-label={title} className="app-height fixed inset-x-0 top-0 z-50 flex flex-col bg-bg">
       <div className="safe-top mx-auto w-full max-w-[460px] px-4">
         <div className="flex h-11 items-center justify-between">
-          {back ? <button aria-label="Tillbaka" onClick={back} className="card grid size-11 place-items-center"><ArrowLeft size={20} strokeWidth={1.75} /></button>
+          {back ? <button data-back aria-label="Tillbaka" onClick={back} className="card grid size-11 place-items-center"><ArrowLeft size={20} strokeWidth={1.75} /></button>
             : <p className="text-[22px] leading-none font-extrabold tracking-tight">FORM <span className="text-accent">30</span></p>}
-          {replay && <button aria-label="Stäng" onClick={onClose} className="card grid size-11 place-items-center"><X size={20} strokeWidth={1.75} /></button>}
+          {replay && <button data-back aria-label="Stäng" onClick={onClose} className="card grid size-11 place-items-center"><X size={20} strokeWidth={1.75} /></button>}
         </div>
         <div aria-hidden className="mt-3 flex gap-1.5">
           {path.map((id, i) => <span key={id} className={`h-1 flex-1 rounded-full ${i <= at ? 'bg-accent' : 'bg-ink/10'}`} />)}

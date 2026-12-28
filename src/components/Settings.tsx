@@ -57,6 +57,8 @@ export function NotificationSettings({ onClose }: { onClose(): void }) {
   const { push, reminderTime, weekReport, name } = useAppData();
   const [support, setSupport] = useState(pushSupport);
   const [working, setWorking] = useState(false);
+  const [leader, setLeader] = useState(false);
+  useEffect(() => void isLeader().then(setLeader), []);
 
   const master = async (on: boolean) => {
     if (on && !name) return showMessage('Ange först ett användarnamn under Profil.');
@@ -95,6 +97,7 @@ export function NotificationSettings({ onClose }: { onClose(): void }) {
         )}
         <Toggle label="Hejarop" text="När någon hejar på dig" on={push.cheer} onChange={(cheer) => change({ cheer })} />
         <Toggle label="Veckans vinnare" text="Måndag kl. 12" on={push.weekly} onChange={(weekly) => change({ weekly })} />
+        {leader && <Toggle label="Ny feedback" text="Direkt när någon skickar. Bara du ser det här valet." on={push.feedback !== false} onChange={(feedback) => change({ feedback })} />}
       </Group>
       <h3 className="mt-5 mb-2 text-sm font-bold">I appen</h3>
       <Group>
