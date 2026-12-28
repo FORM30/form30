@@ -16,10 +16,13 @@ import { SoundToggles } from './SoundToggles';
 
 const draftKey = (season: number, day: TestDay) => `form30:fystest:${season}:${day}`;
 
+/** Resultat från en äldre version kan sakna de sista övningarna. */
+const fill = (values: (string | number)[]) => MOMENTS.map((_, i) => String(values[i] ?? ''));
+
 function readDraft(key: string): string[] | null {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? 'null');
-    return Array.isArray(value) && value.length === MOMENTS.length ? value : null;
+    return Array.isArray(value) ? fill(value) : null;
   } catch {
     return null;
   }
@@ -38,13 +41,13 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
   const { voice, beeps, vibration } = data;
   const saved = (season === data.season ? data.fitness : data.history.find((h) => h.season === season)?.fitness)?.[day];
   const key = draftKey(season, day);
-  const [values, setValues] = useState<string[]>(() => readDraft(key) ?? saved?.values.map(String) ?? MOMENTS.map(() => ''));
+  const [values, setValues] = useState<string[]>(() => readDraft(key) ?? fill(saved?.values ?? []));
   const firstEmpty = TEST_ORDER.findIndex((i) => values[i] === '');
   /** Platsen i testet. index är platsen i de sparade resultaten. */
   const [place, setPlace] = useState(Math.max(0, firstEmpty));
   const index = TEST_ORDER[place];
   // Ett påbörjat test fortsätter med en kort vila, så att man hinner se vad som kommer.
-  const [stage, setStage] = useState<Stage>(firstEmpty < 0 ? 'summary' : begin === 'uppvarmning' ? 'warmup' : begin && !firstEmpty ? 'work' : 'rest');
+  const [stage, setStage] = useState<Stage>(firstEmpty < 0 || (saved && !begin) ? 'summary' : begin === 'uppvarmning' ? 'warmup' : begin && !firstEmpty ? 'work' : 'rest');
   /** När nuvarande steg började, och när den senaste vilan började. */
   const [startedAt, setStartedAt] = useState(Date.now);
   const [restFrom, setRestFrom] = useState<number | null>(() => (stage === 'rest' ? Date.now() - (TEST_REST_SECONDS - TEST_LEAD_SECONDS) * 1000 : null));
@@ -96,13 +99,6 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
     setPaused(false);
   };
 
-  // Som i passen: tid räknas inte när appen är i bakgrunden.
-  useEffect(() => {
-    if (!active) return;
-    const onHide = () => document.visibilityState === 'hidden' && pause();
-    document.addEventListener('visibilitychange', onHide);
-    return () => document.removeEventListener('visibilitychange', onHide);
-  }, [active]);
   // Öppnat utan att man har tryckt på Starta.
   useEffect(() => {
     if (!begin && stage === 'rest') pause();
@@ -134,7 +130,8 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
     enter('result');
     buzz();
     pip('rest');
-    setRestFrom(last ? null : Date.now());
+    // Vilan räknas från att minuten tog slut, även om telefonen hade stoppat sidan just då.
+    setRestFrom(last ? null : Math.min(Date.now(), countdown ? startedAt + TEST_WORK_SECONDS * 1000 : Infinity));
     if (!last) say('vila');
   };
 
@@ -224,7 +221,7 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
   };
 
   if (stage === 'summary') {
-    const complete = values.every((v) => v !== '');
+    const complete = TEST_ORDER.every((i) => values[i] !== '');
     return (
       <Sheet title={`Fystest · Dag ${day}`} onClose={onClose}>
         <p className="mb-3 text-sm text-muted">Bara du ser resultatet.{!saved && ' Övriga pass går på tid, så där behöver du inte räkna.'}</p>

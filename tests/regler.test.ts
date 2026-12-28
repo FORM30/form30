@@ -118,10 +118,12 @@ describe('passupplägg', () => {
     expect(days).toEqual([3, 6, 17, 20, 24, 27]);
   });
   it('har hårda hopp i högst hälften av passen i vecka 3 och 4 för vuxna', () => {
-    const hard = ['knabojshopp', 'utfallshopp', 'hela-burpees'];
+    const hard = ['knabojshopp', 'utfallshopp'];
     const days = Array.from({ length: 13 }, (_, i) => i + 16).filter((day) => !getWorkout('vuxen', day).calm);
     expect(days).toHaveLength(12);
-    expect(days.filter((day) => getWorkout('vuxen', day).exercises.some((id) => hard.includes(id)))).toEqual([17, 20, 23, 25, 26, 28]);
+    expect(days.filter((day) => getWorkout('vuxen', day).exercises.some((id) => hard.includes(id)))).toEqual([17, 20]);
+    // Halva burpees i vecka 1 och 2, sedan bara hela.
+    for (const [mode, day, w] of all) expect(w.exercises, `${mode} dag ${day}`).not.toContain(day < 16 ? 'hela-burpees' : 'halva-burpees');
     // Aldrig mer än två övningar på händerna i rad.
     const hands = ['armhavningar', 'tricepsdips', 'axelklapp', 'bergsklattrare', 'plankhopp', 'bjorngang', 'halva-burpees', 'hela-burpees'];
     for (const day of days) {
@@ -481,19 +483,20 @@ describe('fystest och kalender', () => {
   it('fystestet tar ungefär lika lång tid som ett pass', () => {
     // 20 armhävningar à 2 s, 30 sit-ups à 2,5 s och planka i 70 s. Resultaten skrivs in under vilan, det sista och sparandet tar 15 s.
     const work = { antal: 0, tid: 70, minut: TEST_WORK_SECONDS };
-    const active = MOMENTS.reduce((sum, m) => sum + work[m.kind], 20 * 2 + 30 * 2.5 + 15);
-    const total = (active + (MOMENTS.length - 1) * TEST_REST_SECONDS) / 60;
+    const active = TEST_ORDER.reduce((sum, i) => sum + work[MOMENTS[i].kind], 20 * 2 + 30 * 2.5 + 15);
+    const total = (active + (TEST_ORDER.length - 1) * TEST_REST_SECONDS) / 60;
     expect(Math.abs(total - TEST_MINUTES)).toBeLessThan(1.5);
     expect(TEST_MINUTES).toBe(totalSeconds(getWorkout('vuxen', 2)) / 60);
   });
   it('varvar muskelgrupperna men sparar resultaten på samma plats som förut', () => {
-    expect(TEST_ORDER.map((i) => MOMENTS[i].short)).toEqual(['Armhävningar', 'Knäböj', 'Planka', 'Utfall', 'Sit-ups', 'Halva burpees']);
-    expect(MOMENTS.map((m) => m.exercise)).toEqual(['armhavningar', 'situps', 'planka', 'knaboj', 'utfall-framat', 'halva-burpees']);
-    expect(shared(TEST_ORDER.map((i) => MOMENTS[i].exercise), false)).toEqual([]);
+    expect(TEST_ORDER.map((i) => MOMENTS[i].short)).toEqual(['Armhävningar', 'Sit-ups', 'Knäböj', 'Planka', 'Utfall', 'Burpees']);
+    expect(MOMENTS.map((m) => m.exercise)).toEqual(['armhavningar', 'situps', 'planka', 'knaboj', 'utfall-framat', 'halva-burpees', 'hela-burpees']);
+    // Burpees tar på hela kroppen och ligger därför sist.
+    expect(shared(TEST_ORDER.slice(0, -1).map((i) => MOMENTS[i].exercise), false)).toEqual([]);
   });
   it('säger när man ska räkna själv och har frivillig vila', () => {
-    expect(MOMENTS.map((m) => `${m.short}: ${KINDS[m.kind].note}`)).toEqual([
-      'Armhävningar: Antal', 'Sit-ups: Antal', 'Planka: Tid', 'Knäböj: Antal på 60 s', 'Utfall: Antal på 60 s', 'Halva burpees: Antal på 60 s',
+    expect(TEST_ORDER.map((i) => `${MOMENTS[i].short}: ${KINDS[MOMENTS[i].kind].note}`)).toEqual([
+      'Armhävningar: Antal', 'Sit-ups: Antal', 'Knäböj: Antal på 60 s', 'Planka: Tid', 'Utfall: Antal på 60 s', 'Burpees: Antal på 60 s',
     ]);
     // Bara plankan mäts i sekunder. I de andra räknar man.
     expect(MOMENTS.filter((m) => m.unit === 's').map((m) => m.kind)).toEqual(['tid']);

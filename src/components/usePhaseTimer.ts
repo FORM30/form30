@@ -1,4 +1,4 @@
-/* Klockan bakom passet och nedvarvningen. Pausar när appen lämnar förgrunden. */
+/* Klockan bakom passet och nedvarvningen. Den fortsätter när man byter app och räknar ikapp om telefonen har stoppat sidan. */
 import { useEffect, useState } from 'react';
 import type { Phase } from '../logic/program';
 import * as timer from '../logic/timer';
@@ -12,15 +12,6 @@ export function usePhaseTimer(phases: Phase[], finished = false) {
     const id = setInterval(() => setState((s) => timer.tick(phases, s, Date.now())), 100);
     return () => clearInterval(id);
   }, [running, phases]);
-
-  // Tid ska inte räknas utan träning.
-  useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') setState((s) => timer.pause(s, Date.now()));
-    };
-    document.addEventListener('visibilitychange', onHide);
-    return () => document.removeEventListener('visibilitychange', onHide);
-  }, []);
 
   return {
     state, running,

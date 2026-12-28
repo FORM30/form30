@@ -307,9 +307,11 @@ function sidePlank(t: number): Figure {
 
 /* ---------- Burpees ---------- */
 
-interface Key { at: number; hip: [number, number]; lean: number; hand: [number, number]; foot: [number, number]; tip: number }
-const key = (at: number, hip: Key['hip'], lean: number, hand: Key['hand'], foot: Key['foot'], tip: number): Key =>
-  ({ at, hip, lean, hand, foot, tip });
+interface Key { at: number; hip: [number, number]; lean: number; hand: [number, number]; foot: [number, number]; tip: number; /** Halva avståndet mellan händerna. */ gap: number }
+const key = (at: number, hip: Key['hip'], lean: number, hand: Key['hand'], foot: Key['foot'], tip: number, gap = 9): Key =>
+  ({ at, hip, lean, hand, foot, tip, gap });
+/** Händerna möts över huvudet. */
+const CLAP = 1.5;
 
 const GROUND: [number, number] = [HAND_X, HAND];
 const STAND_X = HAND_X - 27;
@@ -319,9 +321,9 @@ const hop = (at: number) => key(at, [HAND_X - 37, 36], 82, GROUND, [STAND_X - 32
 const high = (at: number) => key(at, [HIGH.pelvis[0], HIGH.pelvis[1]], 70.6, GROUND, [0, PLANK_ANKLE], 165);
 const LOW = plankBody(15);
 const low = (at: number) => key(at, [LOW.pelvis[0], LOW.pelvis[1]], 87.4, GROUND, [0, PLANK_ANKLE], 165);
-/** Armarna förs framåt och upp i en båge. */
-const armsUp = (at: number) => key(at, [STAND_X, 57.5], 2, [STAND_X + 37, 92], [STAND_X, ANKLE], 105);
-const jump = (at: number) => key(at, [STAND_X, 76], 0, [STAND_X + 3, 149], [STAND_X, 22], 162);
+/** Armarna förs ut och upp i en båge. */
+const armsUp = (at: number) => key(at, [STAND_X, 57.5], 2, [STAND_X + 14, 104], [STAND_X, ANKLE], 105, 38);
+const jump = (at: number) => key(at, [STAND_X, 80], 0, [STAND_X + 3, 153], [STAND_X, 26], 162, CLAP);
 
 const keyed = (keys: Key[]) => (t: number): Figure => {
   const times = keys.map((k) => k.at);
@@ -330,7 +332,7 @@ const keyed = (keys: Key[]) => (t: number): Figure => {
   const legs = both((i, s) => legTo(b.hips[i], [get((k) => k.foot[0]), get((k) => k.foot[1]), 7 * s], FORWARD));
   const tip = dir(get((k) => k.tip));
   return figure(b,
-    both((i, s) => armTo(b.shoulders[i], [get((k) => k.hand[0]), get((k) => k.hand[1]), 9 * s], BACK)),
+    both((i, s) => armTo(b.shoulders[i], [get((k) => k.hand[0]), get((k) => k.hand[1]), get((k) => k.gap) * s], BACK)),
     legs, both((i) => toe(legs[i][2], tip)));
 };
 
@@ -499,28 +501,33 @@ function kneeSidePlank(t: number): Figure {
     legs, both((i) => toe(legs[i][2], [-0.7, 0, -0.7])));
 }
 
-/** Burpee där en fot i taget kliver bak och in. */
+/** Burpee där en fot i taget kliver bak och in. Slutar på tå med en klapp över huvudet i stället för ett hopp. */
 function stepBurpee(t: number): Figure {
-  const times = [0, 0.05, 0.2, 0.36, 0.46, 0.54, 0.64, 0.8, 0.95];
+  const times = [0, 0.04, 0.17, 0.31, 0.4, 0.47, 0.56, 0.7, 0.81, 0.88, 0.92];
   const pick = (values: number[]) => curve(times, values, t);
   const x = STAND_X;
+  const rise = 5 * smooth(0.8, 0.87, t) * (1 - smooth(0.93, 1, t));
   const b = body([
-    pick([x, x, x - 11, HAND_X - 36, HIGH.pelvis[0], HIGH.pelvis[0], HAND_X - 36, x - 11, x]),
-    pick([57.8, 57.8, 25, 30, HIGH.pelvis[1], HIGH.pelvis[1], 30, 25, 57.8]), 0,
-  ], dir(pick([1, 1, 66, 77, 70.6, 70.6, 77, 66, 1])));
+    pick([x, x, x - 11, HAND_X - 36, HIGH.pelvis[0], HIGH.pelvis[0], HAND_X - 36, x - 11, x, x, x]),
+    pick([57.8, 57.8, 25, 30, HIGH.pelvis[1], HIGH.pelvis[1], 30, 25, 57.8, 57.8, 57.8]) + rise, 0,
+  ], dir(pick([1, 1, 66, 77, 70.6, 70.6, 77, 66, 1, 0, 0])));
   const legs = both((i, s) => {
-    const [from, to] = i ? [0.34, 0.45] : [0.22, 0.34];
-    const [home, done] = i ? [0.68, 0.79] : [0.56, 0.68];
+    const [from, to] = i ? [0.29, 0.39] : [0.19, 0.29];
+    const [home, done] = i ? [0.59, 0.69] : [0.49, 0.59];
     const u = smooth(from, to, t) * (1 - smooth(home, done, t));
-    const heel = smooth(0.08, 0.2, t) * (1 - smooth(0.8, 0.92, t));
-    return legTo(b.hips[i], [lerp(x, 0, u), lerp(ANKLE + 3 * heel, PLANK_ANKLE, u) + 6 * Math.sin(Math.PI * u), 7 * s], FORWARD);
+    const heel = smooth(0.07, 0.17, t) * (1 - smooth(0.7, 0.8, t));
+    return legTo(b.hips[i], [lerp(x, 0, u), lerp(ANKLE + 3 * heel, PLANK_ANKLE, u) + 7 * Math.sin(Math.PI * u) + rise, 7 * s], FORWARD);
   });
-  const hand = (up: number, down: number) => pick([up, up, down, down, down, down, down, down, up]);
+  const hand = [
+    pick([x + 4, x + 4, HAND_X, HAND_X, HAND_X, HAND_X, HAND_X, HAND_X, x + 14, x + 3, x + 3]),
+    pick([57, 57, HAND, HAND, HAND, HAND, HAND, HAND, 104, 137, 137]) + rise,
+    pick([9, 9, 9, 9, 9, 9, 9, 9, 38, CLAP, CLAP]),
+  ];
   return figure(b,
-    both((i, s) => armTo(b.shoulders[i], [hand(x + 4, HAND_X), hand(57, HAND), 9 * s], BACK)), legs,
+    both((i, s) => armTo(b.shoulders[i], [hand[0], hand[1], hand[2] * s], BACK)), legs,
     both((i) => {
       const u = clamp((x - legs[i][2][0]) / x);
-      return toe(legs[i][2], dir(lerp(lerp(100, 118, smooth(0.08, 0.2, t) * (1 - smooth(0.8, 0.92, t))), 165, u)));
+      return toe(legs[i][2], dir(lerp(lerp(100, 118, smooth(0.07, 0.17, t) * (1 - smooth(0.7, 0.8, t))) + 5 * rise, 165, u)));
     }));
 }
 
@@ -626,12 +633,12 @@ export const MOVES: Record<string, Move> = {
   bjorngang: { yaw: -24, pitch: 14, at: bearCrawl },
   plankhopp: { yaw: 48, pitch: 34, at: plankJack },
   'halva-burpees': {
-    yaw: -22, pitch: 10,
-    at: keyed([stand(0), stand(0.06), crouch(0.26), hop(0.35), high(0.44), high(0.56), hop(0.65), crouch(0.74), stand(0.94)]),
+    yaw: -40, pitch: 12,
+    at: keyed([stand(0), crouch(0.17), hop(0.24), high(0.32), high(0.42), hop(0.49), crouch(0.57), armsUp(0.7), jump(0.79), jump(0.83), armsUp(0.92)]),
   },
   'hela-burpees': {
-    yaw: -22, pitch: 10,
-    at: keyed([stand(0), crouch(0.14), hop(0.2), high(0.26), low(0.38), high(0.5), hop(0.56), crouch(0.63), stand(0.74), armsUp(0.79), jump(0.865), armsUp(0.94)]),
+    yaw: -40, pitch: 12,
+    at: keyed([stand(0), crouch(0.12), hop(0.17), high(0.23), low(0.34), high(0.45), hop(0.5), crouch(0.57), armsUp(0.7), jump(0.79), jump(0.83), armsUp(0.92)]),
   },
   knaboj: { yaw: -28, pitch: 8, at: squat },
   knabojshopp: { yaw: -28, pitch: 8, at: squatJump },
@@ -666,8 +673,8 @@ export const MOVES: Record<string, Move> = {
   'latt-bergsklattrare': { yaw: -22, pitch: 14, at: climber },
   'latt-plankhopp': { yaw: 48, pitch: 34, at: plankStep },
   'latt-bjorngang': { yaw: -24, pitch: 14, at: birdDog },
-  'latt-halva-burpees': { yaw: -22, pitch: 10, at: stepBurpee },
-  'latt-hela-burpees': { yaw: -22, pitch: 10, at: stepBurpee },
+  'latt-halva-burpees': { yaw: -40, pitch: 12, at: stepBurpee },
+  'latt-hela-burpees': { yaw: -40, pitch: 12, at: stepBurpee },
   'latt-knaboj': { yaw: -28, pitch: 8, at: squatTo(0.55) },
   'latt-knabojshopp': { yaw: -28, pitch: 8, at: squat },
   'latt-sumoknaboj': { yaw: -80, pitch: 8, even: true, at: sumoTo(41) },

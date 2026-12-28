@@ -45,9 +45,9 @@ interface Block {
 
 /*
  * Ordningen varvar ben, bål och överkropp. Två övningar för samma muskelgrupp följer
- * aldrig på varandra, inte heller över en varvgräns. I vecka 3 och 4 har
- * hälften av passen hårda hopp (knäböjshopp, utfallshopp, hela burpees), så att knän och
- * hälsenor hinner återhämta sig. Testas i tests/.
+ * aldrig på varandra, inte heller över en varvgräns. Halva burpees finns i
+ * vecka 1 och 2, hela burpees från vecka 3. Hårda benhopp (knäböjshopp och utfallshopp) finns i högst
+ * hälften av passen i vecka 3 och 4, så att knän och hälsenor hinner återhämta sig. Testas i tests/.
  */
 const ADULT: Block[] = [
   { from: 2, structure: s(3, 5, 40, 20, 30), workouts: [
@@ -62,11 +62,11 @@ const ADULT: Block[] = [
   ] },
   { from: 16, structure: s(2, 7, 50, 15, 20), workouts: [
     ['Styrka och tempo', ['knaboj', 'armhavningar', 'bakatutfall', 'tricepsdips', 'hoga-knan', 'rygglyft', 'bergsklattrare']],
-    ['Explosivitet', ['halva-burpees', 'rygglyft', 'plankhopp', 'hoftlyft', 'planka', 'utfallshopp', 'axelklapp']],
-    ['Helkropp intensiv', ['sumoknaboj', 'sidoplanka', 'armhavningar', 'situps', 'halva-burpees', 'krysshopp', 'bjorngang']],
+    ['Explosivitet', ['hela-burpees', 'planka', 'utfallshopp', 'axelklapp', 'hoftlyft', 'plankhopp', 'rygglyft']],
+    ['Helkropp intensiv', ['sumoknaboj', 'sidoplanka', 'armhavningar', 'situps', 'hela-burpees', 'krysshopp', 'bjorngang']],
   ] },
   { from: 23, structure: s(4, 4, 45, 10, 20), workouts: [
-    ['Finalcirkel A', ['knabojshopp', 'armhavningar', 'cykelcrunches', 'halva-burpees']],
+    ['Finalcirkel A', ['hela-burpees', 'situps', 'armhavningar', 'krysshopp']],
     ['Finalcirkel B', ['axelklapp', 'bakatutfall', 'planka', 'krysshopp']],
     ['Finalcirkel C', ['hela-burpees', 'rygglyft', 'knaboj', 'benlyft']],
   ] },
@@ -79,7 +79,7 @@ const CHILD: Block[] = [
     ['Helkropp', ['bakatutfall', 'axelklapp', 'krysshopp', 'rygglyft', 'bjorngang']],
   ] },
   { from: 16, structure: s(2, 6, 35, 15, 30), workouts: [
-    ['Utmaningen', ['halva-burpees', 'krysshopp', 'cykelcrunches', 'knaboj', 'armhavningar', 'hoftlyft']],
+    ['Utmaningen', ['hela-burpees', 'cykelcrunches', 'knaboj', 'armhavningar', 'hoftlyft', 'krysshopp']],
     ['Tempo och balans', ['sumoknaboj', 'axelklapp', 'hoga-knan', 'rygglyft', 'knabojshopp', 'plankhopp']],
     ['Styrkecirkel', ['bergsklattrare', 'utfallshopp', 'tricepsdips', 'sidoplanka', 'krysshopp', 'bakatutfall']],
   ] },

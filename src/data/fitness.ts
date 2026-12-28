@@ -9,7 +9,7 @@ export interface Moment {
   hint?: string;
 }
 
-/** Resultaten sparas i den här ordningen. Ändra den aldrig, för då hamnar gamla resultat på fel övning. */
+/** Resultaten sparas i den här ordningen. Ändra den aldrig, för då hamnar gamla resultat på fel övning. Nya övningar läggs sist. Halva burpees ingår inte längre i testet. */
 export const MOMENTS: Moment[] = [
   { name: 'Max antal armhävningar', short: 'Armhävningar', exercise: 'armhavningar', unit: 'st', kind: 'antal', hint: 'På tå eller knä, men likadant varje gång.' },
   { name: 'Max antal sit-ups', short: 'Sit-ups', exercise: 'situps', unit: 'st', kind: 'antal' },
@@ -17,10 +17,11 @@ export const MOMENTS: Moment[] = [
   { name: 'Max antal knäböj', short: 'Knäböj', exercise: 'knaboj', unit: 'st', kind: 'minut' },
   { name: 'Max antal utfall', short: 'Utfall', exercise: 'utfall-framat', unit: 'st', kind: 'minut' },
   { name: 'Max antal halva burpees', short: 'Halva burpees', exercise: 'halva-burpees', unit: 'st', kind: 'minut' },
+  { name: 'Max antal burpees', short: 'Burpees', exercise: 'hela-burpees', unit: 'st', kind: 'minut', hint: 'Bröstet till golvet, upphopp och klapp.' },
 ];
 
-/** Ordningen testet görs och visas i, som platser i MOMENTS. Varvar överkropp, ben och bål. */
-export const TEST_ORDER = [0, 3, 2, 4, 1, 5];
+/** Övningarna i testet, i den ordning de görs och visas. Siffrorna är platser i MOMENTS. */
+export const TEST_ORDER = [0, 1, 3, 2, 4, 6];
 
 /** note: i listan före start. task: vad man ska göra, under vilan före. banner: samma sak i korthet, medan övningen pågår. */
 export const KINDS: Record<Moment['kind'], { note: string; task: string; banner: string }> = {

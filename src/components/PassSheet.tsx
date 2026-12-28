@@ -17,7 +17,7 @@ import { Sentences } from './Sentences';
 import { Sheet } from './Sheet';
 import { StartOptions } from './SoundToggles';
 
-export const testFacts = (points = PASS_POINTS): Fact[] => [[String(MOMENTS.length), 'Övningar'], [`ca ${TEST_MINUTES} min`, 'Tid'], [`${points} p`, 'Poäng']];
+export const testFacts = (points = PASS_POINTS): Fact[] => [[String(TEST_ORDER.length), 'Övningar'], [`ca ${TEST_MINUTES} min`, 'Tid'], [`${points} p`, 'Poäng']];
 /** Det enda man behöver veta före fystestet. */
 const TEST_INFO: [LucideIcon, string][] = [
   [Hash, 'Räkna själv hur många du klarar.'],

@@ -267,5 +267,6 @@ får en notis om de är påslagna, och ser annars hejaropet nästa gång appen �
   i efterhand (`LATE_DAYS`). Körs det en annan dag räknas det som extra träning.
 - Säsong 2 visas från dag 21 (`NEXT_SEASON_DAY`). Efter dag 30 fortsätter nästa
   omgång av sig själv med samma upplägg. Poäng och historik ligger kvar.
-- Spelaren pausar om appen hamnar i bakgrunden.
+- Klockan i pass och fystest fortsätter när man byter app. Den bygger på tidsstämplar och räknar ikapp om
+  telefonen har stoppat sidan. Bara Pausa stannar den.
 - Ett pass räknas som genomfört även om man hoppar framåt med "Nästa".
