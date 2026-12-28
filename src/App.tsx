@@ -175,7 +175,7 @@ export function App() {
   const askReminder = quiet && shownDiploma === undefined && !data.seenReminder && !data.push.on && season.passes > 0 && pushSupport() === 'redo';
 
   return (
-    <div className="app-height flex flex-col overflow-hidden">
+    <div className="app-height fixed inset-x-0 top-0 flex flex-col overflow-hidden">
       <main ref={main} className="safe-top flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto flex min-h-full max-w-[460px] flex-col px-4 pb-[calc(env(safe-area-inset-bottom,0px)+88px)]">
           <TopBar streak={season.streak} />
