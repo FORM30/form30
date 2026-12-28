@@ -5,6 +5,7 @@ import { actions, getData, subscribe } from '../state/store';
 import { decrypt, encrypt, newCode, parse, serialize, storageKey } from '../logic/backup';
 import { derive, loginName, newSalt } from '../logic/account';
 import { same } from '../logic/merge';
+import { showInfo } from '../components/overlays';
 import { clearDrafts, clearFeedbackDraft } from '../utils/drafts';
 import { syncRound } from './round';
 import { connected, rpc } from './supabase';
@@ -17,22 +18,32 @@ const set = (next: Status) => {
   listeners.forEach((l) => l());
 };
 
-/** Den version som telefonen och databasen senast hade gemensamt. */
+/** Den version som telefonen och databasen senast hade gemensamt. Följer uppgifterna när två fönster är öppna, se state/store.ts. */
 const BASE_KEY = 'form30:bas';
 let base: string | null = null;
-try {
-  base = localStorage.getItem(BASE_KEY);
-} catch { /* Spärrad lagring: allt jämförs mot databasen i stället. */ }
+/** Det som ligger i lagringen, så långt den här sidan vet. */
+let written: string | null = null;
+function getBase(): string | null {
+  try {
+    const found = localStorage.getItem(BASE_KEY);
+    if (found !== written) base = written = found;
+  } catch { /* Spärrad lagring: allt jämförs mot databasen i stället. */ }
+  return base;
+}
 function setBase(text: string | null) {
   base = text;
   try {
     if (text === null) localStorage.removeItem(BASE_KEY);
     else localStorage.setItem(BASE_KEY, text);
+    written = text;
   } catch { /* Se ovan. */ }
 }
 
 /** Jämför innehållet, inte texten: ordningen på fälten kan skilja mellan två enheter. */
-const isSaved = (text: string) => base !== null && (text === base || same(parse(text), parse(base)));
+const isSaved = (text: string) => {
+  const last = getBase();
+  return last !== null && (text === last || same(parse(text), parse(last)));
+};
 
 interface Stored { rev: number; payload: string | null }
 
@@ -40,12 +51,16 @@ interface Stored { rev: number; payload: string | null }
 async function pull(code: string, rev: number): Promise<void> {
   const row = await rpc<Stored | null>('form30_backup_load', { p_key: await storageKey(code), p_known: rev });
   // Kontot är borttaget. Uppgifterna ligger kvar i telefonen och följer med om man skapar ett nytt.
-  if (!row) return actions.setAccount(null);
+  if (!row) {
+    actions.setAccount(null);
+    return showInfo('Kontot finns inte längre', ['Det har raderats av den som ansvarar för gruppen eller från en annan enhet.', 'Det du har loggat finns kvar i den här telefonen och följer med om du skapar ett nytt konto.']);
+  }
   if (!row.payload) return;
   const text = await decrypt(row.payload, code);
   const theirs = parse(text);
   if (!theirs || getData().account?.code !== code) return;
-  actions.mergeCloud(base ? parse(base) : null, theirs, row.rev);
+  const last = getBase();
+  actions.mergeCloud(last ? parse(last) : null, theirs, row.rev);
   setBase(text);
 }
 

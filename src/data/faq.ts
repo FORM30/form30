@@ -1,6 +1,6 @@
 /** Text inom **dubbla stjärnor** visas i fetstil. */
 export interface FaqItem {
-  icon: 'poang' | 'steg' | 'test' | 'bank' | 'sjuk' | 'grupp' | 'sasong' | 'lage' | 'kopia' | 'hemskarm' | 'trygg' | 'ljud';
+  icon: 'poang' | 'steg' | 'test' | 'extra' | 'sjuk' | 'grupp' | 'sasong' | 'lage' | 'kopia' | 'hemskarm' | 'trygg' | 'ljud';
   title: string;
   body: string[];
 }
@@ -11,10 +11,10 @@ export const FAQ: FaqItem[] = [
     'Dagspass eller fystest ger **100 p**. Ett dagspass är **15 min** för vuxen och **10 min** för barn.',
     'Stegen ger högst **50 p**, vilket nås vid **10 000 steg**.',
     'Ett pass kan göras på sin egen dag eller upp till **2 dagar i förväg**. Det räknas och grönmarkeras på passets egen dag.',
-    'En missad dag kan täckas med ett reservpass.',
+    'Ett missat pass eller fystest kan **tas igen i 2 dagar**. Det ger **80 p** och din streak fortsätter. Den som gör passen i tid ligger därför alltid före vid lika många steg. Görs passet ännu senare räknas det som **extra träning**, utan poäng.',
+    'Topplistan **Denna vecka** börjar om från noll varje måndag, så att alla får en ny chans.',
     'Varje pass öppnas med en **översikt** där du ser innehållet, väljer uppvärmning, tal och pip och trycker på **Starta**. Andra dagars pass öppnas under Schema.',
     'Efter passet väljer du **Spara pass** eller **Spara inte**. Ett sparat pass kan raderas under Schema.',
-    'Ett pass som inte kan räknas på sin egen dag kan sparas i **Passbanken**.',
     'Varje övning har en **lättare variant** utan hopp, till exempel armhävningar på knä. Välj den i översikten, för en övning eller hela passet, eller byt mitt under passet. Poängen är desamma. Det är bättre att arbeta hela intervallet i den lättare varianten än att vila halva tiden.',
     'Uppvärmningen på **2 min** är valfri, även före fystestet. Den ingår inte i passets tid och kan hoppas över.',
   ] },
@@ -61,20 +61,17 @@ export const FAQ: FaqItem[] = [
     'Vilan mellan övningarna är **frivillig**. Klockan räknar **2 minuter**, men du startar nästa övning när du vill. Vilan gör att du orkar mer.',
     '**Armhävningarna** görs på tå eller knä, men likadant varje gång, så att resultaten går att jämföra. Räkna bara hela repetitioner.',
     'Alla **6 övningar** fylls i innan testet kan sparas. Det ger **+100 p**.',
-    'Testet kan göras upp till **2 dagar i förväg**. Ett missat test kan genomföras senare.',
+    'Testet kan göras upp till **2 dagar i förväg** eller tas igen i **2 dagar** för **80 p**. Görs det senare sparas resultatet, men det ger inga poäng.',
     'Förändringen i procent mot föregående test visas under Utveckling, Fystest.',
     'Från **säsong 2** är dag 1 ett lugnt pass, eftersom testet på dag 30 gjordes dagen innan. Det senaste resultatet blir **startvärde**.',
     'Resultaten är **privata** och visas aldrig för andra.',
   ] },
-  { icon: 'bank', title: 'Passbank & Extrapass', body: [
-    'Passbanken rymmer högst **3 reservpass**.',
-    '**Extra pass Standard** (**15 min** vuxen, **10 min** barn) startas i Passbanken. När det är klart väljer du om det ska sparas.',
-    'Egna aktiviteter läggs till efter genomförandet: **Powerwalk 60 min**, **Cykling 60 min** eller **Löpning 24 min**.',
-    'Är Passbanken full loggas aktiviteten ändå och räknas i statistik och utmärkelser.',
+  { icon: 'extra', title: 'Extra träning', body: [
+    'Extra träning räknas i **statistik och utmärkelser**, men ger inga poäng och ersätter inte ett missat pass.',
+    '**Extra pass** (**15 min** vuxen, **10 min** barn) startas under Schema, **Extra träning**.',
+    'Annat loggas när det är gjort: **Powerwalk 60 min**, **Cykling 60 min** eller **Löpning 24 min**.',
     'Du kan skapa och ta bort egna alternativ med valfritt antal minuter.',
-    'Ett reservpass ger inga poäng när det sparas. Det ger **100 p** när det används.',
-    'Använd det under Schema för i dag eller en tidigare dag. Det **äldsta** passet används först.',
-    'Reservpass kan inte ersätta ett fystest. Ett felaktigt pass tar du bort med **Radera**.',
+    'Något som blev fel tar du bort i listan **Loggat**.',
   ] },
   { icon: 'sjuk', title: 'Sjukdagar', body: [
     'Tryck på **Sjukdag** under Schema för i dag eller en tidigare dag utan genomfört pass.',
@@ -96,7 +93,7 @@ export const FAQ: FaqItem[] = [
   ] },
   { icon: 'sasong', title: 'Säsong 2 & datanollställning', body: [
     '**Säsong 2** blir synlig under Utveckling från **dag 21** och fortsätter av sig själv efter dag 30.',
-    'Poäng, steg, streak, reservpass, utmärkelser och egna alternativ ligger kvar. Topplistan fortsätter som vanligt, vecka för vecka.',
+    'Poäng, steg, streak, extra träning, utmärkelser och egna alternativ ligger kvar. Topplistan fortsätter som vanligt, vecka för vecka.',
     'När dag 30 är genomförd eller har passerat får du ett **diplom** med poäng, utmärkelser och förändring i fystestet. Det finns kvar under Utveckling.',
     'Den som ansvarar för gruppen kan välja **ny start för alla**. Då nollställs allt som är loggat och alla får samma dag 1. Konto, namn och inställningar ligger kvar.',
     'Vill du själv starta om väljer du **Börja om** under Profil och vilket datum som är dag 1. Konto, namn och inställningar ligger kvar, och de andra påverkas inte. **Radera kontot** finns under Profil, Konto. Inget av dem kan ångras.',
@@ -106,16 +103,17 @@ export const FAQ: FaqItem[] = [
     'Allt sparas direkt i telefonen, även **utan nät**, och skickas till kontot så snart det finns uppkoppling.',
     '**Ny telefon eller rensad webbläsare:** öppna länken och logga in. Då hämtas allt.',
     'Du kan vara inloggad på **flera enheter** samtidigt. Ändringarna slås ihop.',
-    '**Glömt lösenordet?** Välj ett nytt med din **återställningskod**. Den visas när kontot skapas och finns under Profil, Konto. Är du inloggad på en annan enhet kan du byta lösenord där.',
-    'Uppgifterna **krypteras** i telefonen innan de skickas. Ingen annan kan läsa vikt, midjemått, längd, ålder eller fystest.',
+    '**Glömt lösenordet?** Välj ett nytt med din **återställningskod**. Den visas när kontot skapas, går att spara som bild och finns under Profil, Konto. Är du inloggad på en annan enhet kan du byta lösenord där.',
+    'Uppgifterna **krypteras** i telefonen innan de skickas. Ingen annan kan läsa vikt, midjemått, längd, ålder eller fystest. Den som ansvarar för gruppen kan radera ett konto, men inte läsa det.',
     'Topplistan får bara namn, poäng, pass, streak, steg, antal utmärkelser och bidrag till veckomålet.',
     'Nya versioner av appen hämtas av sig själva. Dina uppgifter påverkas inte och länken är alltid densamma.',
   ] },
   { icon: 'hemskarm', title: 'Lägg till på hemskärmen', body: [
-    'Appen fungerar i webbläsaren, men **hemskärmen** är bäst: den öppnas i helskärm, fungerar utan nät och kan skicka notiser. På iPhone krävs det för notiser.',
+    'FORM 30 är en **webbapp**. Den installeras från webbläsaren, inte från App Store eller Google Play. På **hemskärmen** öppnas den i helskärm som en vanlig app, fungerar utan nät och kan skicka notiser. På iPhone krävs det för notiser.',
+    '**Öppnades länken i Messenger eller Facebook?** Tryck på **Öppna i Chrome** eller **Öppna i Safari** innan du gör något annat. Där inne går appen inte att installera.',
     '**iPhone och iPad:** öppna länken i Safari. Tryck på **Dela**, fyrkanten med en pil uppåt. Välj **Lägg till på hemskärmen**.',
-    '**Android:** öppna länken i Chrome. Tryck på menyn med tre prickar. Välj **Lägg till på startskärmen** eller **Installera app**.',
-    'Öppna sedan FORM 30 från hemskärmen och logga in med samma konto.',
+    '**Android:** öppna länken i Chrome och tryck på **Installera FORM 30**. Syns inte knappen trycker du på menyn med tre prickar och väljer **Lägg till på startskärmen** och **Installera**.',
+    'Öppna sedan FORM 30 från hemskärmen. Har du redan ett konto loggar du in med samma användarnamn och lösenord, så följer allt med.',
     'Ett **bokmärke** fungerar också, men då öppnas appen som en vanlig webbsida.',
   ] },
 ];

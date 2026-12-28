@@ -1,17 +1,20 @@
 /* Undersidorna i Profil: notiser, ljud och pass, konto och installation. */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ChevronRight, Copy, Download, Upload, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Copy, Download, EllipsisVertical, ImageDown, LoaderCircle, Share, SquarePlus, Trash2, Upload, type LucideIcon } from 'lucide-react';
 import { actions, useAppData } from '../state/store';
 import { checkSignup } from '../logic/account';
 import { formatCode, parse, serialize } from '../logic/backup';
 import { formatDate, todayKey } from '../logic/date';
 import { isLeader, restartAll } from '../sync/round';
 import { deleteAccount, importCopy, logout, setPassword, useAccountStatus } from '../sync/account';
+import { listMembers, removeMember, type Member } from '../sync/members';
 import { signal, speak, unlockAudio } from '../utils/audio';
 import { saveFile } from '../utils/download';
 import { clearDrafts } from '../utils/drafts';
-import { canVibrate, install, isApple, isInstalled, isPhone, useInstallPrompt } from '../utils/platform';
+import { drawCode } from '../utils/codeImage';
+import { canVibrate, homeScreen, insideApp, install, isAndroid, isApple, isChrome, isInstalled, isPhone, useInstall } from '../utils/platform';
 import { disablePush, enablePush, pushSupport, savePush, type PushSupport } from '../utils/push';
+import { OutsideButton, OutsideHelp } from './OpenOutside';
 import { askConfirm, showMessage } from './overlays';
 import { Sheet } from './Sheet';
 
@@ -136,8 +139,20 @@ export function SoundSettings({ onClose }: { onClose(): void }) {
 const time = (iso: string) => new Date(iso).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const input = 'h-12 w-full rounded-2xl bg-field px-4';
 
-/** Koden med kopieringsknapp. Visas när kontot skapas och under Konto. */
-export function RecoveryCode({ code }: { code: string }) {
+/** Koden, med knappar för att spara den. Visas när kontot skapas och under Konto. */
+export function RecoveryCode({ user, code, hint = '' }: { user: string; code: string; hint?: string }) {
+  /** Ritas i förväg, eftersom iPhone bara delar en bild i samma stund som man trycker. */
+  const picture = useRef<Blob | null>(null);
+  useEffect(() => {
+    try {
+      drawCode(user, formatCode(code)).toBlob((blob) => { picture.current = blob; }, 'image/png');
+    } catch { /* Koden visas ändå, och knappen föreslår en skärmbild. */ }
+  }, [user, code]);
+  const save = async () => {
+    const ok = !!picture.current && await saveFile('form30-aterstallningskod.png', picture.current, { share: isApple });
+    if (!ok) showMessage('Bilden kunde inte sparas. Ta en skärmbild i stället.');
+    else if (!isApple) showMessage('Bilden är sparad bland hämtade filer och syns i telefonens galleri.');
+  };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(formatCode(code));
@@ -149,7 +164,14 @@ export function RecoveryCode({ code }: { code: string }) {
   return (
     <>
       <p className="rounded-2xl bg-field px-2 py-3 text-center font-mono text-[15px] font-bold tracking-wide break-all select-all">{formatCode(code)}</p>
-      <button type="button" onClick={copy} className={`${wide} mt-2 bg-ink text-bg`}><Copy size={16} strokeWidth={1.75} /> Kopiera koden</button>
+      <div className={`mt-2 grid gap-2 ${insideApp ? '' : 'grid-cols-2'}`}>
+        {/* Inne i en annan app går det inte att spara filer. */}
+        {!insideApp && <button type="button" onClick={save} className={`${wide} bg-ink text-bg`}><ImageDown size={16} strokeWidth={1.75} /> Spara som bild</button>}
+        <button type="button" onClick={copy} className={`${wide} bg-field`}><Copy size={16} strokeWidth={1.75} /> Kopiera koden</button>
+      </div>
+      <p className="mt-2 text-[13px] text-muted">
+        {isApple && !insideApp ? 'Välj Spara bild i rutan som öppnas, så hamnar den i Bilder. ' : ''}En skärmbild fungerar lika bra. {hint}
+      </p>
     </>
   );
 }
@@ -172,7 +194,7 @@ export function StartOver({ onClose }: { onClose(): void }) {
   return (
     <Sheet title="Börja om" onClose={onClose}>
       <section className="card p-4">
-        <p className="text-sm">Nollställer allt du har loggat: pass, steg, poäng, fystest, reservpass, utmärkelser och vikt. Du börjar om på 0 p i topplistan.</p>
+        <p className="text-sm">Nollställer allt du har loggat: pass, steg, poäng, fystest, extra träning, utmärkelser och vikt. Du börjar om på 0 p i topplistan.</p>
         <p className="mt-2 text-sm text-muted">Ditt konto, namn och dina inställningar ligger kvar. De andra deltagarna påverkas inte.</p>
         <label htmlFor="start-over" className="mt-4 block text-sm font-semibold">Dag 1</label>
         <input id="start-over" type="date" min={todayKey()} value={start} onChange={(e) => setStart(e.target.value)} className={`${input} mt-1 min-w-0 font-semibold`} />
@@ -208,6 +230,50 @@ function RestartAll() {
   );
 }
 
+/** Visas bara för den som ansvarar för gruppen. */
+function RemoveMembers() {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [working, setWorking] = useState(false);
+  const load = () => listMembers().then((list) => setMembers(list.filter((m) => !m.leader)), () => {});
+  useEffect(() => void load(), []);
+
+  const remove = async ({ username, name }: Member) => {
+    const ok = await askConfirm({
+      title: `Radera ${name}?`,
+      body: 'Kontot, det som är sparat där, personens feedback och raden i topplistan raderas. Det går inte att ångra.',
+      action: 'Radera',
+    });
+    if (!ok) return;
+    setWorking(true);
+    showMessage((await removeMember(username)) ? `${name} är raderad.` : 'Det gick inte att radera. Kontrollera uppkopplingen och försök igen.');
+    await load();
+    setWorking(false);
+  };
+  return (
+    <section className="card mt-3 p-4">
+      <h3 className="font-bold">Radera en deltagare</h3>
+      <p className="mt-1 text-sm text-muted">Tar bort kontot och raden i topplistan. Bara du ser det här valet.</p>
+      <ul className="mt-2 divide-y divide-line">
+        {members.map((m) => (
+          <li key={m.username} className="flex items-center gap-3 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{m.name}</span>
+              <span className="block text-xs text-muted">
+                {m.name.toLowerCase() === m.username ? '' : `Loggar in som ${m.username}. `}Senast sparat {time(m.saved_at)}
+              </span>
+            </span>
+            <button aria-label={`Radera ${m.name}`} disabled={working} onClick={() => void remove(m)}
+              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-red-600/10 text-red-600 disabled:opacity-40 dark:text-red-400">
+              <Trash2 size={18} strokeWidth={1.75} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {members.length === 0 && <p className="text-sm text-muted">Det finns inga andra konton.</p>}
+    </section>
+  );
+}
+
 export function AccountSettings({ onClose }: { onClose(): void }) {
   const data = useAppData();
   const status = useAccountStatus();
@@ -215,6 +281,7 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
   const [showCode, setShowCode] = useState(false);
   const [working, setWorking] = useState(false);
   const [leader, setLeader] = useState(false);
+  const [startOver, setStartOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const { account } = data;
   useEffect(() => void isLeader().then(setLeader), []);
@@ -243,7 +310,8 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
   };
 
   const erase = async () => {
-    const ok = await askConfirm({ title: 'Radera kontot?', body: 'Alla uppgifter raderas överallt, även din rad i topplistan. Det går inte att ångra.', action: 'Radera' });
+    const alone = leader ? 'Du ansvarar för gruppen. Raderas ditt konto kan ingen längre nollställa för alla, radera deltagare eller läsa feedback. ' : '';
+    const ok = await askConfirm({ title: 'Radera ditt konto?', body: `${alone}Alla uppgifter raderas överallt, även din rad i topplistan. Det går inte att ångra.`, action: 'Radera' });
     if (!ok) return;
     setWorking(true);
     if (data.push.on) await disablePush();
@@ -283,7 +351,7 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
           <section className="card mt-3 p-4">
             <h3 className="font-bold">Återställningskod</h3>
             <p className="mt-1 mb-3 text-sm text-muted">Behövs om du glömmer lösenordet. Ingen annan kan ta fram den åt dig.</p>
-            {showCode ? <RecoveryCode code={account.code} /> : <button onClick={() => setShowCode(true)} className={`${wide} bg-field`}>Visa koden</button>}
+            {showCode ? <RecoveryCode user={account.user} code={account.code} /> : <button onClick={() => setShowCode(true)} className={`${wide} bg-field`}>Visa koden</button>}
           </section>
 
           <form onSubmit={changePassword} className="card mt-3 p-4">
@@ -311,7 +379,18 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
         <input ref={file} type="file" accept=".json,application/json" aria-label="Läs in fil" onChange={(e) => void importFile(e.target.files?.[0])} className="hidden" />
       </section>
 
-      {account && leader && <RestartAll />}
+      {account && leader && (
+        <>
+          <section className="card mt-3 p-4">
+            <h3 className="font-bold">Nollställ bara mig</h3>
+            <p className="mt-1 text-sm text-muted">Raderar det du själv har loggat. Kontot ligger kvar och de andra påverkas inte.</p>
+            <button onClick={() => setStartOver(true)} className={`${wide} mt-3 bg-red-600/10 text-red-600 dark:text-red-400`}>Nollställ bara mig</button>
+          </section>
+          <RestartAll />
+          <RemoveMembers />
+        </>
+      )}
+      {startOver && <StartOver onClose={() => setStartOver(false)} />}
 
       {account && (
         <>
@@ -323,24 +402,83 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
   );
 }
 
-const GUIDES: [string, string[]][] = [
-  ['iPhone och iPad', ['Öppna länken i Safari.', 'Tryck på Dela, fyrkanten med en pil uppåt. Den kan ligga bakom knappen med tre prickar.', 'Välj Lägg till på hemskärmen och tryck på Lägg till.', 'Öppna FORM 30 från hemskärmen.']],
-  ['Android', ['Öppna länken i Chrome.', 'Tryck på menyn med tre prickar.', 'Välj Lägg till på startskärmen eller Installera app.', 'Öppna FORM 30 från startskärmen.']],
+/** Text, hjälp om det inte syns och ikonen som den ser ut på telefonen. */
+type InstallStep = [text: string, help?: string, icon?: LucideIcon];
+const GUIDES: { title: string; browser: string; steps: InstallStep[] }[] = [
+  { title: 'iPhone och iPad', browser: 'Safari', steps: [
+    ['Tryck på Dela.', 'Syns den inte? Öppna menyn vid adressfältet, ofta tre prickar.', Share],
+    ['Välj Lägg till på hemskärmen.', 'Bläddra nedåt i listan. Syns det inte trycker du på Visa mer.', SquarePlus],
+    ['Tryck på Lägg till.', 'Finns valet Öppna som webbapp ska det vara på.'],
+    ['Öppna FORM 30 från hemskärmen.'],
+  ] },
+  { title: 'Android', browser: 'Chrome', steps: [
+    ['Tryck på de tre prickarna uppe till höger.', undefined, EllipsisVertical],
+    ['Välj Lägg till på startskärmen och sedan Installera.'],
+    ['Öppna FORM 30 från startskärmen.'],
+  ] },
 ];
 
-/** På en telefon visas bara den egna sortens steg. */
-export function InstallSteps() {
-  const prompt = useInstallPrompt();
+/** Chrome och Samsungs webbläsare kan installera med en knapp. Den blir tillgänglig någon sekund efter att sidan har öppnats. */
+const PATIENCE = 4000;
+export function useInstaller() {
+  const { prompt, installed } = useInstall();
+  const [waiting, setWaiting] = useState(() => isAndroid && !insideApp && !isInstalled() && performance.now() < PATIENCE);
+  useEffect(() => {
+    const id = setTimeout(() => setWaiting(false), Math.max(0, PATIENCE - performance.now()));
+    return () => clearTimeout(id);
+  }, []);
+  return { prompt, installed, waiting: waiting && !prompt && !installed };
+}
+
+function AppCard({ children }: { children: ReactNode }) {
+  return (
+    <section className="card mb-3 flex items-center gap-4 p-4">
+      <img src="./icon-192.png" alt="" className="size-14 shrink-0 rounded-2xl border border-line" />
+      <p className="text-sm">{children}</p>
+    </section>
+  );
+}
+
+export function InstallButton({ prompt, waiting }: Pick<ReturnType<typeof useInstaller>, 'prompt' | 'waiting'>) {
+  return (
+    <button onClick={() => prompt && void install(prompt)} disabled={waiting} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent font-bold text-white disabled:opacity-60">
+      {waiting ? <LoaderCircle size={19} strokeWidth={2} className="animate-spin" /> : <Download size={19} strokeWidth={1.75} />} Installera FORM 30
+    </button>
+  );
+}
+
+/** På en telefon visas bara det som gäller i den webbläsare man är i. button: guiden har knappen längst ner i stället. */
+export function InstallSteps({ button = true }: { button?: boolean }) {
+  const { prompt, installed, waiting } = useInstaller();
+  if (insideApp) return <><OutsideButton /><OutsideHelp /></>;
+  if (installed) {
+    return (
+      <AppCard>
+        {installed === 'nu' ? 'Installationen kan ta upp till en minut.' : 'Appen finns redan på telefonen.'} Ikonen ligger på startskärmen eller bland dina andra appar.
+      </AppCard>
+    );
+  }
+  if (isPhone && (prompt || waiting)) {
+    return (
+      <>
+        <AppCard>Tryck på <strong>Installera FORM 30</strong> och bekräfta med <strong>Installera</strong>. Ikonen hamnar på startskärmen.</AppCard>
+        {button && <InstallButton prompt={prompt} waiting={waiting} />}
+      </>
+    );
+  }
   return (
     <>
-      {prompt && <button onClick={() => void install(prompt)} className={`${wide} mb-3 bg-accent text-white`}>Installera FORM 30</button>}
-      {(isPhone ? [GUIDES[isApple ? 0 : 1]] : GUIDES).map(([title, steps]) => (
+      {prompt && <div className="mb-3"><InstallButton prompt={prompt} waiting={false} /></div>}
+      {isAndroid && !isChrome && <><p className="mb-2 px-1 text-sm">Enklast går det i Chrome.</p><div className="mb-3"><OutsideButton /></div></>}
+      {(isPhone ? [GUIDES[isApple ? 0 : 1]] : GUIDES).map(({ title, browser, steps }) => (
         <section key={title} className="card mb-3 p-4">
           <h3 className="font-bold">{title}</h3>
-          <ol className="mt-2 space-y-2 text-sm">
-            {steps.map((step, i) => (
+          <ol className="mt-3 space-y-3 text-sm">
+            {[...(isPhone ? [] : [[`Öppna länken i ${browser} på telefonen.`] as InstallStep]), ...steps].map(([step, help, Icon], i) => (
               <li key={step} className="flex gap-3">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-field text-xs font-bold">{i + 1}</span>{step}
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-field text-xs font-bold">{i + 1}</span>
+                <span className="min-w-0 flex-1 pt-0.5">{step}{help && <span className="block text-xs text-muted">{help}</span>}</span>
+                {Icon && <Icon aria-hidden size={22} strokeWidth={1.6} className="shrink-0 text-accent" />}
               </li>
             ))}
           </ol>
@@ -352,8 +490,8 @@ export function InstallSteps() {
 
 export function InstallGuide({ onClose }: { onClose(): void }) {
   return (
-    <Sheet title="Lägg till på hemskärmen" onClose={onClose}>
-      <p className="mb-3 text-sm text-muted">Då öppnas FORM 30 som en vanlig app: i helskärm, utan nät och med notiser. Logga in med samma konto där.</p>
+    <Sheet title={`Lägg till på ${homeScreen}`} onClose={onClose}>
+      <p className="mb-3 text-sm text-muted">Då öppnas FORM 30 som en vanlig app: i helskärm, utan nät och med notiser. Behöver du logga in där använder du samma konto, så följer allt med.</p>
       <InstallSteps />
       {isInstalled() && <p className="text-center text-sm text-muted">Appen är redan tillagd.</p>}
     </Sheet>

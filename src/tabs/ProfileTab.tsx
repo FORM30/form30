@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Archive, Bell, BookOpen, Check, ChevronDown, ClipboardList, CircleUserRound, CloudUpload, Footprints, HeartPulse, Library, MessageSquare, Moon, RefreshCw, RotateCcw, Smartphone, Sun, SunMoon, Thermometer, Trophy, UserRound, Users, Volume2 } from 'lucide-react';
+import { Bell, BookOpen, Check, ChevronDown, ClipboardList, CircleUserRound, CloudUpload, Dumbbell, Footprints, HeartPulse, Library, MessageSquare, Moon, RefreshCw, RotateCcw, Smartphone, Sun, SunMoon, Thermometer, Trophy, UserRound, Users, Volume2 } from 'lucide-react';
 import type { AppData } from '../types';
 import { actions } from '../state/store';
 import { FAQ, type FaqItem } from '../data/faq';
@@ -8,10 +8,11 @@ import { bmi, inRange, LIMITS, LOWEST_GOAL_BMI, parseNumber } from '../logic/bod
 import { AccountSettings, InstallGuide, LinkRow, NotificationSettings, SoundSettings, StartOver } from '../components/Settings';
 import { FeedbackSheet } from '../components/FeedbackSheet';
 import { Welcome } from '../components/Welcome';
-import { isInstalled, PREVIEW } from '../utils/platform';
+import { homeScreen, isInstalled, PREVIEW } from '../utils/platform';
+import { together } from '../utils/text';
 import { showMessage, showSaved } from '../components/overlays';
 
-const ICONS = { poang: Trophy, steg: Footprints, test: ClipboardList, bank: Archive, sjuk: Thermometer, grupp: Users, sasong: RefreshCw, lage: UserRound, kopia: CloudUpload, hemskarm: Smartphone, trygg: HeartPulse, ljud: Volume2 };
+const ICONS = { poang: Trophy, steg: Footprints, test: ClipboardList, extra: Dumbbell, sjuk: Thermometer, grupp: Users, sasong: RefreshCw, lage: UserRound, kopia: CloudUpload, hemskarm: Smartphone, trygg: HeartPulse, ljud: Volume2 };
 
 /** Ett val mellan två lägen. Öppnas från en rad och stängs när man har valt. */
 function Choice<T extends string>({ title, value, options, onChange, onClose }: {
@@ -44,7 +45,7 @@ function Choice<T extends string>({ title, value, options, onChange, onClose }: 
 }
 
 /** Visar text inom **dubbla stjärnor** i fetstil. */
-const rich = (text: string) => text.split('**').map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
+const rich = (text: string) => together(text).split('**').map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
 
 function Accordion({ items }: { items: FaqItem[] }) {
   const [open, setOpen] = useState<number | null>(null);
@@ -165,9 +166,9 @@ export function ProfileTab({ data, onOpenLibrary, unread, onUnread, inbox, onInb
         <LinkRow icon={Volume2} label="Ljud och pass" onClick={() => setSheet('ljud')} />
         <LinkRow icon={UserRound} label="Träningsläge" value={data.mode === 'vuxen' ? 'Vuxen (15 min)' : 'Barn (10 min)'} onClick={() => setSheet('lage')} />
         <LinkRow icon={SunMoon} label="Utseende" value={data.theme === 'morkt' ? 'Mörkt' : 'Ljust'} onClick={() => setSheet('utseende')} />
-        {!PREVIEW && !isInstalled() && <LinkRow icon={Smartphone} label="Lägg till på hemskärmen" onClick={() => setSheet('installera')} />}
+        {!PREVIEW && !isInstalled() && <LinkRow icon={Smartphone} label={`Lägg till på ${homeScreen}`} onClick={() => setSheet('installera')} />}
         <LinkRow icon={BookOpen} label="Välkomstguide" onClick={() => setSheet('guide')} />
-        <LinkRow icon={RotateCcw} label="Börja om" onClick={() => setSheet('omstart')} />
+        <LinkRow icon={RotateCcw} label="Börja om" value="Nollställer bara dig" onClick={() => setSheet('omstart')} />
         <LinkRow icon={Library} label={`Övningsbibliotek (${EXERCISES.length})`} onClick={onOpenLibrary} />
       </section>
 

@@ -34,11 +34,13 @@ const firstStage = (index: number): Stage => (MOMENTS[index].kind === 'antal' ? 
 const primary = 'flex h-14 items-center justify-center gap-2 rounded-3xl bg-accent font-bold text-white disabled:opacity-40';
 
 /** start: börja direkt efter översikten, med eller utan uppvärmning. Utan start visas de sparade resultaten. */
-export function FitnessTest({ day, start: begin, onClose }: { day: TestDay; start?: 'uppvarmning' | 'direkt'; onClose(): void }) {
+export function FitnessTest({ day, season, late, start: begin, onClose }: {
+  day: TestDay; season: number; /** Antal dagar för sent. */ late: number; start?: 'uppvarmning' | 'direkt'; onClose(): void;
+}) {
   const data = useAppData();
   const { voice, beeps, vibration } = data;
-  const saved = data.fitness[day];
-  const key = draftKey(data.season, day);
+  const saved = (season === data.season ? data.fitness : data.history.find((h) => h.season === season)?.fitness)?.[day];
+  const key = draftKey(season, day);
   const [values, setValues] = useState<string[]>(() => readDraft(key) ?? saved?.values.map(String) ?? MOMENTS.map(() => ''));
   const firstEmpty = values.findIndex((v) => v === '');
   const [index, setIndex] = useState(Math.max(0, firstEmpty));
@@ -158,7 +160,7 @@ export function FitnessTest({ day, start: begin, onClose }: { day: TestDay; star
   };
 
   const save = () => {
-    actions.saveFitness(day, values.map(Number));
+    actions.saveFitness(day, values.map(Number), late, season);
     clearDraft();
     showSaved();
     onClose();

@@ -1,4 +1,5 @@
 import { GROUP_CODE, SUPABASE_KEY, SUPABASE_URL } from '../config/database';
+import { storageKey } from '../logic/backup';
 import { getData } from '../state/store';
 import type { Cheer, Participant, SyncAdapter } from './types';
 
@@ -34,9 +35,12 @@ export function supabaseAdapter(): SyncAdapter | null {
       return getData().deviceId;
     },
     async publish(p: Participant) {
+      const { account, secret } = getData();
       await rpc('form30_save', {
-        p_id: p.id, p_secret: getData().secret,
+        p_id: p.id, p_secret: secret,
         p_row: {
+          // Kopplar raden till kontot, så att båda kan raderas tillsammans.
+          ...(account && { key: await storageKey(account.code) }),
           round: p.round, name: p.name, points: p.points, passes: p.passes, streak: p.streak, streak_date: p.streakDate,
           week_steps: p.weekSteps, average: p.average, week_extras: p.weekExtras,
           stats: { since: p.since, steps: p.averageSteps, medals: p.medals, weeks: p.weeks, month: p.month },

@@ -1,15 +1,14 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import type { AppData } from '../types';
 import type { Nav } from '../nav';
 import { actions, restoreCount } from '../state/store';
-import { ADVANCE_DAYS, MAX_DAY_POINTS, MAX_STEP_POINTS, PASS_POINTS, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
+import { ADVANCE_DAYS, LATE_POINTS, MAX_DAY_POINTS, MAX_STEP_POINTS, PASS_POINTS, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
 import { getWorkout, isFitnessDay, PROGRAM_DAYS } from '../logic/program';
 import { addDays, formatDate, todayKey } from '../logic/date';
-import { timeline } from '../logic/stats';
-import { Facts, type Fact } from '../components/Facts';
+import { missedDays, timeline } from '../logic/stats';
+import { Frame } from '../components/Frame';
 import { InfoButton } from '../components/InfoButton';
-import { TEST_FACTS, workoutFacts } from '../components/PassSheet';
+import { testFacts, workoutFacts } from '../components/PassSheet';
 import { showSaved } from '../components/overlays';
 
 interface Props {
@@ -59,31 +58,6 @@ function PointsCard({ pass, steps }: { pass: number; steps: number }) {
   );
 }
 
-function Frame({ eyebrow, done, topic, title, text, facts, children }: {
-  eyebrow: string; done?: boolean; topic?: 'pass' | 'test'; title: string; text?: string; facts?: Fact[]; children: ReactNode;
-}) {
-  return (
-    <section className="card p-5 short:p-4 tiny:p-3.5">
-      <div className="flex h-6 items-center justify-between">
-        <p className="text-sm font-bold text-accent-text">{eyebrow}</p>
-        <div className="flex items-center gap-2">
-          {done && (
-            <p className="flex items-center gap-1 rounded-full bg-green-600/12 px-2.5 py-1 text-xs font-semibold text-green-700 dark:text-green-400">
-              <Check size={14} strokeWidth={2.25} /> Genomfört
-            </p>
-          )}
-          {topic && <InfoButton topic={topic} />}
-        </div>
-      </div>
-      <h1 className="mt-2 text-[26px] leading-tight font-extrabold tracking-tight short:mt-1 short:text-[22px]">{title}</h1>
-      {/* På de lägsta skärmarna får raden inte plats tillsammans med faktarutan. */}
-      {text && <p className={`mt-1 text-[13px] text-muted ${facts ? 'tiny:hidden' : ''}`}>{text}</p>}
-      {facts && <Facts items={facts} />}
-      <div className="mt-4 space-y-2 short:mt-3">{children}</div>
-    </section>
-  );
-}
-
 /** Kvällen före start: leder till dag 1, inte till startdatumet. */
 function BeforeStart({ data, season, nav }: Props) {
   const left = 1 - season.today;
@@ -96,7 +70,7 @@ function BeforeStart({ data, season, nav }: Props) {
         : `Dag 1 är ${test ? 'ett fystest på cirka 20 minuter' : `passet ${getWorkout(data.mode, 1, data.season).name}`}. Du kan göra det ${early}.`}>
       {first.done === 'test'
         ? <button className={secondary} onClick={() => nav.openTest(1)}>Visa resultat</button>
-        : <button className={first.done ? secondary : primary} onClick={() => nav.openPass(1)}>Se dag 1</button>}
+        : <button className={first.done ? secondary : primary} onClick={() => nav.openPass(first.date)}>Se dag 1</button>}
     </Frame>
   );
 }
@@ -106,14 +80,27 @@ function TodayCard({ data, season, nav }: Props) {
 
   const day = season.days[season.today - 1];
   const eyebrow = `Dag ${day.day} av ${PROGRAM_DAYS}`;
+  const [missed] = missedDays(data, day.date);
+  /** Det äldsta passet som kan tas igen. Bredvid dagens pass, så att allt får plats utan rullning. */
+  const catchUp = missed && (
+    <button className={`${day.done ? primary : `${secondary} h-13 short:h-12`} flex-col gap-0! leading-tight`} onClick={() => nav.openPass(missed.date)}>
+      <span>Ta igen {formatDate(missed.date)}</span>
+      <span className="text-xs font-medium opacity-80">{LATE_POINTS} p</span>
+    </button>
+  );
+  const row = missed ? 'grid grid-cols-[1.25fr_1fr] gap-2' : '';
+  const open = `${primary} ${missed ? 'text-sm max-[359px]:text-[13px]' : ''}`;
 
   if (isFitnessDay(data.mode, day.day, data.season)) {
     const testDay = day.day;
     return (
-      <Frame eyebrow={eyebrow} done={!!day.done} topic="test" title="Fystest" text="Så många du orkar. Bara du ser resultatet." facts={TEST_FACTS}>
-        {day.done === 'test'
-          ? <button className={secondary} onClick={() => nav.openTest(testDay)}>Visa resultat</button>
-          : <button className={primary} onClick={() => nav.openPass(testDay)}>Öppna dagens fystest</button>}
+      <Frame eyebrow={eyebrow} done={!!day.done} topic="test" title="Fystest" text="Så många du orkar. Bara du ser resultatet." facts={testFacts()}>
+        <div className={row}>
+          {day.done === 'test'
+            ? <button className={`${secondary} ${missed ? 'h-13 short:h-12' : ''}`} onClick={() => nav.openTest(testDay)}>Visa resultat</button>
+            : <button className={open} onClick={() => nav.openPass(day.date)}>Öppna dagens fystest</button>}
+          {catchUp}
+        </div>
       </Frame>
     );
   }
@@ -121,9 +108,12 @@ function TodayCard({ data, season, nav }: Props) {
   const workout = getWorkout(data.mode, day.day, data.season);
   return (
     <Frame eyebrow={eyebrow} done={!!day.done} topic="pass" title={workout.name} facts={workoutFacts(workout)}>
-      {day.done
-        ? <button className={secondary} onClick={nav.openExtra}>Öppna extra pass</button>
-        : <button className={primary} onClick={() => nav.openPass(day.day)}>Öppna dagens pass</button>}
+      <div className={row}>
+        {day.done
+          ? <button className={`${secondary} ${missed ? 'h-13 short:h-12' : ''}`} onClick={nav.openExtra}>Öppna extra pass</button>
+          : <button className={open} onClick={() => nav.openPass(day.date)}>Öppna dagens pass</button>}
+        {catchUp}
+      </div>
     </Frame>
   );
 }

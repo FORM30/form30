@@ -1,6 +1,7 @@
 /* Spara-bekräftelse, bekräftelsedialog och korta meddelanden. */
 import { useSyncExternalStore } from 'react';
 import { Check, LoaderCircle } from 'lucide-react';
+import { together } from '../utils/text';
 
 interface ConfirmRequest {
   title: string;
@@ -84,7 +85,7 @@ export function Overlays() {
         <div className="fixed inset-0 z-[70] grid place-items-center bg-black/55 p-6" onClick={() => set({ info: null })}>
           <div role="dialog" aria-modal="true" aria-label={info.title} className="card w-full max-w-sm p-5">
             <h2 className="text-lg font-bold">{info.title}</h2>
-            <div className="mt-2 space-y-1.5 text-sm">{info.lines.map((line) => <p key={line}>{line}</p>)}</div>
+            <div className="mt-2 space-y-1.5 text-sm">{info.lines.map((line) => <p key={line}>{together(line)}</p>)}</div>
             <button data-back className="mt-5 h-12 w-full rounded-2xl bg-field font-semibold">Stäng</button>
           </div>
         </div>

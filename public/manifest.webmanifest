@@ -9,6 +9,7 @@
   "orientation": "portrait",
   "background_color": "#f5f4f1",
   "theme_color": "#f5f4f1",
+  "related_applications": [{ "platform": "webapp", "url": "https://form30.github.io/form30/manifest.webmanifest" }],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },

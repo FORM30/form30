@@ -66,7 +66,7 @@ export function renderReport(data: AppData, season: SeasonState): Promise<Blob> 
     const d = season.days.find((item) => item.date === date);
     let color = '#52525B';
     if (d) {
-      const fill = d.done === 'reserve' ? '#38BDF8' : d.done === 'test' ? '#F9572A' : d.done ? '#22C55E' : d.sick ? '#FBBF24' : '';
+      const fill = d.done === 'test' ? '#F9572A' : d.done ? '#22C55E' : d.sick ? '#FBBF24' : '';
       color = d.done === 'test' ? '#FFFFFF' : fill ? '#18181B' : tests.includes(d.day) ? '#F9572A' : '#A1A1AA';
       if (fill) box(x, y, width, height, 16, fill);
       else if (tests.includes(d.day)) {
@@ -84,7 +84,7 @@ export function renderReport(data: AppData, season: SeasonState): Promise<Blob> 
 
   const legend: [string, string, boolean?][] = [
     ['#22C55E', 'Genomfört'], ...(tests.length ? [['#F9572A', `Fystest (dag ${tests.join(', ')})`, true] as [string, string, boolean]] : []),
-    ['#38BDF8', 'Passbank'], ['#FBBF24', 'Sjukdag'],
+    ['#FBBF24', 'Sjukdag'],
   ];
   g.font = font(22);
   const widths = legend.map(([, label]) => 30 + g.measureText(label).width);

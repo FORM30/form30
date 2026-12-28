@@ -2,9 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Pause, Play, SkipForward, X } from 'lucide-react';
 import type { Mode } from '../types';
+import { EXTRA_NAME, standardMinutes } from '../data/activities';
 import { BY_ID, chosen, WARMUP } from '../data/exercises';
 import { buildPhases, clock, inWorkout, totalSeconds, type Workout } from '../logic/program';
-import { PASSBANK_MAX } from '../logic/scoring';
+import { pointsForPass } from '../logic/scoring';
 import { actions, useAppData } from '../state/store';
 import { signal, speak, stopSpeech, unlockAudio } from '../utils/audio';
 import { clearFinished, saveFinished } from '../utils/drafts';
@@ -18,18 +19,20 @@ import { usePhaseTimer } from './usePhaseTimer';
 
 export interface Session {
   id: number;
-  /** Var passet kan sparas: på sin egen dag eller i Passbanken. */
-  target: 'day' | 'bank';
+  /** Var passet sparas: på sin egen dag eller som extra träning. */
+  target: 'day' | 'extra';
   workout: Workout;
   mode: Mode;
   date: string;
   day: number;
+  /** Antal dagar för sent när passet startades. */
+  late?: number;
   /** Passet är redan genomfört. Bara frågan om det ska sparas återstår. */
   finished?: boolean;
 }
 
 export function WorkoutPlayer({ session, onClose: close }: { session: Session; onClose(): void }) {
-  const { voice, beeps, vibration, warmup, passbank, easier } = useAppData();
+  const { voice, beeps, vibration, warmup, easier } = useAppData();
   const { workout, target } = session;
   const onClose = () => {
     clearFinished();
@@ -42,7 +45,6 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
   const [cooling, setCooling] = useState(false);
   const exercise = BY_ID[phase.kind === 'warmup' || workout.calm ? phase.exercise : chosen(phase.exercise, easier)];
   const isEasier = easier.includes(phase.exercise);
-  const bankFull = passbank.length >= PASSBANK_MAX;
 
   const total = totalSeconds(workout);
   const done = phases.slice(0, state.index).reduce((sum, p) => (inWorkout(p) ? sum + p.seconds : sum), 0)
@@ -82,8 +84,8 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
   }, [seconds, state.index, running]);
 
   const save = (coolDown: boolean) => {
-    if (target === 'day') actions.completePass(session.date, session.mode);
-    else actions.addReserve(session.mode);
+    if (target === 'day') actions.completePass(session.date, session.mode, session.late);
+    else actions.addActivity({ name: EXTRA_NAME, minutes: standardMinutes(session.mode) });
     clearFinished();
     showSaved();
     if (coolDown) setCooling(true);
@@ -95,7 +97,7 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
     if (!state.finished || recorded.current) return;
     recorded.current = true;
     pip('rest');
-    if (target === 'day' || !bankFull) saveFinished({ ...session, finished: true });
+    saveFinished({ ...session, finished: true });
   }, [state.finished]);
 
   useEffect(() => stopSpeech, []);
@@ -111,7 +113,6 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
   if (cooling) return <Cooldown onClose={onClose} />;
 
   if (state.finished) {
-    const savable = target === 'day' || !bankFull;
     return (
       <div role="dialog" aria-modal="true" aria-label="Pass genomfört" data-stay="Välj först om passet ska sparas." className={`${shell} items-center justify-center text-center`}>
         <span className="grid size-20 place-items-center rounded-full bg-green-600 text-white">
@@ -119,21 +120,13 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
         </span>
         <h2 className="mt-5 text-2xl font-bold">Pass genomfört</h2>
         <p className="mt-1 text-muted">
-          {target === 'day' ? `${workout.name} · Dag ${session.day} · +100 p`
-            : bankFull ? 'Passbanken är full, så passet kan inte sparas.'
-            : `Sparas som reservpass i Passbanken (${passbank.length} / ${PASSBANK_MAX}).`}
+          {target === 'day' ? `${workout.name} · Dag ${session.day} · +${pointsForPass(session.late)} p` : 'Sparas som extra träning. Ger inga poäng.'}
         </p>
-        {savable && (
-          <button onClick={() => save(false)} className="mt-8 h-13 w-full rounded-2xl bg-accent font-semibold text-white">Spara pass</button>
-        )}
+        <button onClick={() => save(false)} className="mt-8 h-13 w-full rounded-2xl bg-accent font-semibold text-white">Spara pass</button>
         {!workout.calm && (
-          <button onClick={() => (savable ? save(true) : setCooling(true))} className={`card h-13 w-full font-semibold ${savable ? 'mt-2' : 'mt-8'}`}>
-            {savable ? 'Spara och varva ned, 2 min' : 'Varva ned, 2 min'}
-          </button>
+          <button onClick={() => save(true)} className="card mt-2 h-13 w-full font-semibold">Spara och varva ned, 2 min</button>
         )}
-        <button data-back={savable ? undefined : ''} onClick={onClose} className={savable ? 'mt-2 h-11 w-full text-sm font-semibold text-muted' : 'card mt-2 h-13 w-full font-semibold'}>
-          {target === 'bank' && bankFull ? 'Stäng' : 'Spara inte'}
-        </button>
+        <button onClick={onClose} className="mt-2 h-11 w-full text-sm font-semibold text-muted">Spara inte</button>
       </div>
     );
   }

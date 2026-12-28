@@ -75,10 +75,12 @@ export async function syncNow(): Promise<void> {
   running = true;
   set({ status: 'synkar', selfId: adapter.selfId });
   try {
+    const { account } = getData();
     const row = buildRow(getData(), adapter.selfId);
-    const signature = JSON.stringify(row);
+    // Med ett nytt konto skickas raden igen, även om den är likadan.
+    const signature = JSON.stringify([account?.code, row]);
     let published = true;
-    if (row.name && getData().account && signature !== sent) {
+    if (row.name && account && signature !== sent) {
       // Listan ska hämtas även om den egna raden inte kunde sparas.
       published = await adapter.publish(row).then(() => true, () => false);
       if (published) sent = signature;

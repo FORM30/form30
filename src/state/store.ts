@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { Account, AppData, BodyEntry, Mode, PushSettings, TestDay, Theme } from '../types';
 import { addDays, diffDays, todayKey } from '../logic/date';
 import { PROGRAM_DAYS } from '../logic/program';
-import { computeSeason, PASSBANK_MAX } from '../logic/scoring';
+import { computeSeason } from '../logic/scoring';
 import { merge } from '../logic/merge';
 
 export const STORAGE_KEY = 'form30:v1';
@@ -57,9 +57,14 @@ export function defaultData(identity?: Pick<AppData, 'deviceId' | 'secret'>): Ap
   };
 }
 
-function persist(data: AppData) {
+/** Innehållet i lagringen så som det senast lästes eller skrevs härifrån. */
+let stored: string | null = null;
+
+function persist(next: AppData) {
+  const text = JSON.stringify(next);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(STORAGE_KEY, text);
+    stored = text;
   } catch {
     /* Privat läge eller fullt lagringsutrymme: appen fungerar vidare i minnet. */
   }
@@ -68,7 +73,11 @@ function persist(data: AppData) {
 function load(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...defaultData(), ...(JSON.parse(raw) as Partial<AppData>) };
+    if (raw) {
+      const found = { ...defaultData(), ...(JSON.parse(raw) as Partial<AppData>) };
+      stored = raw;
+      return found;
+    }
   } catch {
     /* Trasig eller spärrad lagring: börja om med tomma data. */
   }
@@ -78,6 +87,9 @@ function load(): AppData {
 }
 
 let data = load();
+/** Ökar när uppgifter har kommit utifrån, så att formulär visar de nya värdena. */
+let restored = 0;
+export const restoreCount = () => restored;
 const listeners = new Set<() => void>();
 
 export const getData = () => data;
@@ -87,12 +99,38 @@ export function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
+const notify = () => listeners.forEach((l) => l());
+
+/**
+ * På Android delar appen på startskärmen lagring med webbläsaren den installerades från. Har det andra
+ * fönstret sparat sedan sist hämtas det först, så att ett gammalt fönster aldrig skriver över något.
+ */
+function adopt(): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw || raw === stored) return false;
+    data = { ...defaultData(), ...(JSON.parse(raw) as Partial<AppData>) };
+    stored = raw;
+    restored++;
+    return true;
+  } catch {
+    return false;
+  }
+}
+if (typeof window !== 'undefined') {
+  const follow = () => { if (adopt()) notify(); };
+  window.addEventListener('storage', follow);
+  document.addEventListener('visibilitychange', follow);
+}
+
 function update(change: (d: AppData) => AppData) {
+  const adopted = adopt();
   const next = change(data);
-  if (next === data) return;
-  data = next;
-  persist(data);
-  listeners.forEach((l) => l());
+  if (next !== data) {
+    data = next;
+    persist(data);
+  } else if (!adopted) return;
+  notify();
 }
 
 export const useAppData = () => useSyncExternalStore(subscribe, getData);
@@ -100,7 +138,7 @@ export const useAppData = () => useSyncExternalStore(subscribe, getData);
 const patchDay = (d: AppData, date: string, patch: AppData['days'][string]): AppData =>
   ({ ...d, days: { ...d.days, [date]: { ...d.days[date], ...patch } } });
 
-/** Fylls steg i efter säsongsbytet räknas den avslutade säsongens poäng om. */
+/** Fylls steg i eller tas ett pass igen efter säsongsbytet räknas den avslutade säsongens poäng om. */
 const recount = (d: AppData, date: string): AppData => (date >= d.startDate ? d : {
   ...d, history: d.history.map((h) => {
     const next = addDays(h.startDate, PROGRAM_DAYS);
@@ -120,10 +158,6 @@ function emptied(d: AppData): AppData {
     height, age, goalWeight, options, easier, seenWelcome, seenHealth, seenReminder, round, restart,
   };
 }
-
-/** Ökar när uppgifter har kommit utifrån, så att formulär visar de nya värdena. */
-let restored = 0;
-export const restoreCount = () => restored;
 
 export const actions = {
   setName: (name: string) => update((d) => ({ ...d, name: name.trim().slice(0, 40) })),
@@ -175,7 +209,7 @@ export const actions = {
       if (newer < 0) return { ...d, account: account && { ...account, rev } };
       const next = newer > 0 ? { ...defaultData(), ...theirs } : merge(base, { ...mine, push: { ...push, on: false } }, theirs) as AppData;
       return {
-        ...d, ...next, push: { ...push, ...next.push, on: push.on }, passbank: next.passbank.slice(0, PASSBANK_MAX),
+        ...d, ...next, push: { ...push, ...next.push, on: push.on },
         account: account && { ...account, rev },
       };
     });
@@ -190,11 +224,14 @@ export const actions = {
 
   saveSteps: (date: string, steps: number) => update((d) => recount(patchDay(d, date, { steps }), date)),
 
-  completePass: (date: string, mode: Mode) =>
-    update((d) => patchDay(d, date, { sick: false, pass: { kind: 'pass', mode, at: new Date().toISOString() } })),
+  /** late: antal dagar för sent när passet startades. */
+  completePass: (date: string, mode: Mode, late = 0) =>
+    update((d) => recount(patchDay(d, date, {
+      sick: false, pass: { kind: 'pass', mode, at: new Date().toISOString(), ...(late > 0 && { late }) },
+    }), date)),
 
   removePass: (date: string) =>
-    update((d) => (d.days[date]?.pass?.kind === 'pass' ? patchDay(d, date, { pass: undefined }) : d)),
+    update((d) => (d.days[date]?.pass ? recount(patchDay(d, date, { pass: undefined }), date) : d)),
 
   removeFitness: (day: TestDay) =>
     update((d) => ({ ...d, fitness: Object.fromEntries(Object.entries(d.fitness).filter(([key]) => Number(key) !== day)) })),
@@ -204,18 +241,8 @@ export const actions = {
 
   removeExtra: (id: string) => update((d) => ({ ...d, extras: d.extras.filter((e) => e.id !== id) })),
 
-  addReserve: (mode: Mode, activity?: { name: string; minutes: number }) =>
-    update((d) => {
-      const full = d.passbank.length >= PASSBANK_MAX;
-      if (full && !activity) return d;
-      const pass = { id: randomId(), createdAt: new Date().toISOString(), mode };
-      const named = activity && { name: activity.name, minutes: activity.minutes };
-      return {
-        ...d,
-        passbank: full ? d.passbank : [...d.passbank, { ...pass, ...named }],
-        activities: named ? [...d.activities, { id: pass.id, date: todayKey(), ...named }] : d.activities,
-      };
-    }),
+  addActivity: ({ name, minutes }: { name: string; minutes: number }) =>
+    update((d) => ({ ...d, activities: [...d.activities, { id: randomId(), date: todayKey(), name, minutes }] })),
 
   setBodyFacts: (facts: Pick<AppData, 'height' | 'age' | 'goalWeight'>) => update((d) => ({ ...d, ...facts })),
   /** Fyller på dagens post, så att vikt och midja kan sparas var för sig. */
@@ -232,37 +259,30 @@ export const actions = {
 
   removeOption: (id: string) => update((d) => ({ ...d, options: d.options.filter((o) => o.id !== id) })),
 
-  /** Tar bort passet ur Passbanken och aktiviteten ur loggen. */
-  removeReserve: (id: string) =>
+  removeActivity: (id: string) =>
     update((d) => ({ ...d, passbank: d.passbank.filter((p) => p.id !== id), activities: d.activities.filter((a) => a.id !== id) })),
 
   addGoalWeek: (week: string) => update((d) => (d.goalWeeks.includes(week) ? d : { ...d, goalWeeks: [...d.goalWeeks, week] })),
 
   markMedals: (ids: string[]) => update((d) => ({ ...d, seenMedals: [...new Set([...d.seenMedals, ...ids])] })),
 
-  useReserve: (date: string) =>
-    update((d) => {
-      const [reserve, ...rest] = d.passbank;
-      if (!reserve || d.days[date]?.pass) return d;
-      const pass = { kind: 'reserve' as const, mode: reserve.mode, at: new Date().toISOString(), reserve };
-      return { ...patchDay(d, date, { sick: false, pass }), passbank: rest };
-    }),
-
-  undoReserve: (date: string) =>
-    update((d) => {
-      const reserve = d.days[date]?.pass?.reserve;
-      if (!reserve || d.passbank.length >= PASSBANK_MAX) return d;
-      return { ...patchDay(d, date, { pass: undefined }), passbank: [...d.passbank, reserve] };
-    }),
-
   toggleSick: (date: string) => update((d) => patchDay(d, date, { sick: !d.days[date]?.sick })),
 
-  saveFitness: (day: TestDay, values: number[]) =>
-    update((d) => ({ ...d, fitness: { ...d.fitness, [day]: { values, savedAt: new Date().toISOString() } } })),
+  /** Sparas ett test igen gäller det första tillfället. season behövs när dag 30 tas igen efter säsongsbytet. */
+  saveFitness: (day: TestDay, values: number[], late = 0, season = getData().season) =>
+    update((d) => {
+      const save = (all: AppData['fitness'] = {}): AppData['fitness'] => {
+        const days = all[day] ? all[day].late ?? 0 : late;
+        return { ...all, [day]: { values, savedAt: new Date().toISOString(), ...(days > 0 && { late: days }) } };
+      };
+      if (season === d.season) return { ...d, fitness: save(d.fitness) };
+      const history = d.history.map((h) => (h.season === season ? { ...h, fitness: save(h.fitness) } : h));
+      return recount({ ...d, history }, d.history.find((h) => h.season === season)?.startDate ?? d.startDate);
+    }),
 
   /**
    * När 30 dagar har passerat fortsätter nästa omgång av sig själv med samma upplägg.
-   * Dagar, steg, poäng och reservpass ligger kvar.
+   * Dagar, steg och poäng ligger kvar.
    */
   continueSeason: (today: string) =>
     update((d) => {

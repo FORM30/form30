@@ -7,10 +7,11 @@ import { formatDate, todayKey } from '../logic/date';
 import { actions, useAppData } from '../state/store';
 import { createAccount, login, recover, type LoginResult, type SignupResult } from '../sync/account';
 import { connected } from '../sync/supabase';
-import { isInstalled, isPhone, PREVIEW } from '../utils/platform';
+import { homeScreen, isApple, isInstalled, isPhone, PREVIEW, wantsInstall } from '../utils/platform';
 import { ExerciseMedia } from './ExerciseMedia';
 import { InfoButton } from './InfoButton';
-import { InstallSteps, RecoveryCode } from './Settings';
+import { askConfirm } from './overlays';
+import { InstallButton, InstallSteps, RecoveryCode, useInstaller } from './Settings';
 
 type Step = 'start' | 'hemskarm' | 'konto' | 'loggain' | 'glomt' | 'kod' | 'upplagg' | 'flikar';
 
@@ -19,7 +20,7 @@ const quiet = 'mt-1 h-11 w-full text-sm font-semibold text-muted';
 const field = 'mt-1 h-13 w-full rounded-2xl border border-line bg-card px-4';
 
 const ERRORS: Record<Exclude<SignupResult | LoginResult, 'klar'>, string> = {
-  upptaget: 'Användarnamnet är upptaget. Välj ett annat.',
+  upptaget: 'Användarnamnet är upptaget. Välj ett annat, eller logga in om det är ditt.',
   fullt: 'Gruppen är full. Kontakta den som bjöd in dig.',
   saknas: 'Det finns inget konto med de uppgifterna.',
   losenord: 'Lösenordet stämmer inte.',
@@ -35,7 +36,7 @@ const PROMISES: [LucideIcon, string, string][] = [
 
 const TABS: [LucideIcon, string, string][] = [
   [Dumbbell, 'Träna', 'Dagens pass, dagens steg och dagens poäng.'],
-  [CalendarDays, 'Schema', 'Alla 30 dagar. Här fyller du i glömda steg, markerar sjukdag och öppnar Passbanken.'],
+  [CalendarDays, 'Schema', 'Alla 30 dagar. Här tar du igen missade pass, fyller i glömda steg och markerar sjukdag.'],
   [Users, 'Deltagare', 'Topplista vecka för vecka, hejarop och gemensamt veckomål.'],
   [ChartColumn, 'Utveckling', 'Statistik, utmärkelser, fystest och vikt. Privat för dig.'],
   [User, 'Profil', 'Konto, notiser, ljud och alla regler.'],
@@ -64,14 +65,17 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [working, setWorking] = useState(false);
-  /** Visas direkt under fälten. */
   const [error, setError] = useState('');
+  /** Alla fel om namnet börjar så och visas under det fältet. Övriga visas under lösenordet. */
+  const nameError = error.startsWith('Användarnamnet');
+  const installer = useInstaller();
+  const phone = isPhone && !PREVIEW && !replay;
 
-  const install: Step[] = PREVIEW || replay || (isPhone && !isInstalled()) ? ['hemskarm'] : [];
+  const install: Step[] = PREVIEW || (!isInstalled() && (replay || isPhone)) ? ['hemskarm'] : [];
   const path: Step[] = replay ? ['start', ...install, 'flikar']
     : ['start', ...install, 'konto', ...(PREVIEW ? [] : ['kod'] as Step[]), 'upplagg', 'flikar'];
   // Efter att kontot har skapats går det inte att backa till formuläret, inte heller om sidan laddas om.
-  const [step, show] = useState<Step>(!replay && data.account ? 'kod' : 'start');
+  const [step, show] = useState<Step>(!replay && data.account ? 'kod' : wantsInstall && install.length ? 'hemskarm' : 'start');
   const setStep = (to: Step) => {
     setError('');
     show(to);
@@ -104,6 +108,15 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
       done();
     } else setError(ERRORS[result]);
   };
+  /** På iPhone sparar appen på hemskärmen för sig, skild från webbläsaren. På Android är de samma. */
+  const stayInBrowser = async () => {
+    const ok = !isApple || await askConfirm({
+      title: 'Fortsätta i webbläsaren?',
+      body: 'Notiser fungerar bara i appen på hemskärmen. Lägger du till den senare behöver du logga in där.',
+      action: 'Fortsätt här',
+    });
+    if (ok) next();
+  };
   // Den som loggar in har redan valt läge och startdag.
   const loggedIn = () => {
     actions.markWelcomeSeen();
@@ -133,18 +146,22 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
     void attempt(() => recover(valid, password), loggedIn);
   };
 
+  const problem = (text: string) => <p role="alert" className={`text-sm font-semibold text-red-600 dark:text-red-400 ${text ? '' : 'hidden'}`}>{text}</p>;
+  const problemText = problem(nameError ? '' : error);
   const nameField = (
-    <label className="block text-sm font-semibold">Användarnamn
-      <input name="username" autoComplete="username" autoCapitalize="words" autoCorrect="off" spellCheck={false} maxLength={30} value={name}
-        onChange={(e) => setName(e.target.value)} className={field} />
-    </label>
+    <div className="space-y-2">
+      <label className="block text-sm font-semibold">Användarnamn
+        <input name="username" autoComplete="username" autoCapitalize="words" autoCorrect="off" spellCheck={false} maxLength={30} value={name} aria-invalid={nameError}
+          onChange={(e) => { setName(e.target.value); setError(''); }} className={`${field} ${nameError ? 'border-red-600 dark:border-red-400' : ''}`} />
+      </label>
+      {problem(nameError ? error : '')}
+    </div>
   );
   const passwordField = (label: string, kind: 'new-password' | 'current-password') => (
     <label className="block text-sm font-semibold">{label}
-      <input name="password" type="password" autoComplete={kind} value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
+      <input name="password" type="password" autoComplete={kind} value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} className={field} />
     </label>
   );
-  const problemText = <p role="alert" className={`text-sm font-semibold text-red-600 dark:text-red-400 ${error ? '' : 'hidden'}`}>{error}</p>;
   const submit = (label: string, ready: boolean) => (
     <button type="submit" form="form" disabled={working || !ready} className={primary}>
       {working && <LoaderCircle size={19} strokeWidth={2} className="animate-spin" />}{label}
@@ -168,14 +185,21 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
       ),
     },
     hemskarm: {
-      title: 'Lägg FORM 30 på hemskärmen', text: 'Då öppnas den som en vanlig app, i helskärm och med notiser. Fortsätt sedan därifrån.',
+      title: installer.installed ? `Öppna FORM 30 från ${homeScreen}` : `Lägg FORM 30 på ${homeScreen}`,
+      text: `${installer.installed ? '' : 'Då öppnas den som en vanlig app, i helskärm och med notiser. '}${!phone ? '' : wantsLogin ? 'Du loggar in i appen.' : 'Kontot skapar du i appen.'}`,
       body: (
         <>
-          <InstallSteps />
+          <InstallSteps button={!phone} />
+          {phone && isApple && <p className="px-1 text-[13px] text-muted">Har du redan appen? Öppna FORM 30 från hemskärmen.</p>}
           {PREVIEW && <p className="text-[13px] text-muted">Testversion: gör detta först när appen har en egen adress.</p>}
         </>
       ),
-      footer: <button onClick={next} className={isPhone && !PREVIEW && !replay ? `${quiet} mt-0` : primary}>{isPhone && !PREVIEW && !replay ? 'Fortsätt här i webbläsaren' : 'Nästa'}</button>,
+      footer: phone ? (
+        <>
+          {(installer.prompt || installer.waiting) && <InstallButton {...installer} />}
+          <button onClick={() => void stayInBrowser()} className={quiet}>Fortsätt här i webbläsaren</button>
+        </>
+      ) : <button onClick={next} className={primary}>Nästa</button>,
     },
     konto: {
       title: 'Skapa ditt konto', text: 'Med ett konto försvinner inget om du byter telefon eller rensar webbläsaren.',
@@ -229,8 +253,7 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
       title: 'Spara din återställningskod', text: 'Den behövs bara om du glömmer lösenordet. Utan den kan ingen hjälpa dig in.',
       body: data.account && (
         <>
-          <RecoveryCode code={data.account.code} />
-          <p className="mt-3 text-[13px] text-muted">Lägg den till exempel i Anteckningar. Koden finns även under Profil, Konto.</p>
+          <RecoveryCode user={data.account.user} code={data.account.code} hint="Koden finns även under Profil, Konto." />
         </>
       ),
       footer: <button onClick={next} className={primary}>Jag har sparat koden</button>,

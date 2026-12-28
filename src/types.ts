@@ -6,6 +6,7 @@ export type Category = 'Puls' | 'Ben' | 'Överkropp' | 'Bål';
 export type Load = 'kondition' | 'ben' | 'overkropp' | 'bal' | 'helkropp' | 'rygg';
 export type TabId = 'trana' | 'schema' | 'deltagare' | 'utveckling' | 'profil';
 
+/** Från tiden med Passbank. */
 export interface ReservePass {
   id: string;
   createdAt: string;
@@ -24,12 +25,15 @@ export interface ActivityOption {
 export interface DayLog {
   steps?: number;
   sick?: boolean;
-  pass?: { kind: 'pass' | 'reserve'; mode: Mode; at: string; reserve?: ReservePass };
+  /** late: antal dagar för sent. reserve finns bara i uppgifter från tiden med Passbank. */
+  pass?: { kind: 'pass' | 'reserve'; mode: Mode; at: string; late?: number; reserve?: ReservePass };
 }
 
 export interface FitnessResult {
   values: number[];
   savedAt: string;
+  /** Antal dagar för sent. */
+  late?: number;
 }
 
 export interface SeasonSummary {
@@ -78,12 +82,13 @@ export interface AppData {
   /** Nyckel: datum YYYY-MM-DD. */
   days: Record<string, DayLog>;
   fitness: Partial<Record<TestDay, FitnessResult>>;
+  /** Används inte längre. Innehållet visas som extra träning, och fältet behövs för telefoner med en äldre version. */
   passbank: ReservePass[];
-  /** Egna alternativ i Passbanken. */
+  /** Egna alternativ för extra träning. */
   options: ActivityOption[];
   history: SeasonSummary[];
   extras: ExtraEntry[];
-  /** Genomförda aktiviteter, även sådana som inte fick plats i Passbanken. */
+  /** Extra träning. Räknas i statistik och utmärkelser men ger inga poäng. */
   activities: LoggedActivity[];
   /** ISO-veckor då gruppens veckomål nåddes och man själv bidrog. */
   goalWeeks: string[];

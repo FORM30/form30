@@ -1,9 +1,9 @@
 /* Statistik över alla omgångar. Används av Utveckling, topplistan och utmärkelserna. */
-import type { AppData, FitnessResult } from '../types';
-import { standardMinutes } from '../data/activities';
-import { addDays, isoWeek, weekdayIndex } from './date';
+import type { AppData, FitnessResult, LoggedActivity } from '../types';
+import { EXTRA_NAME, standardMinutes } from '../data/activities';
+import { addDays, diffDays, isoWeek, todayKey, weekdayIndex } from './date';
 import { PROGRAM_DAYS, TEST_DAYS } from './program';
-import { computeSeason, type DayState } from './scoring';
+import { computeSeason, LATE_DAYS, type DayState } from './scoring';
 
 /** Alla dagar från första omgången till och med den nuvarande. */
 export function timeline(data: AppData, today: string): DayState[] {
@@ -11,6 +11,16 @@ export function timeline(data: AppData, today: string): DayState[] {
     computeSeason({ ...data, startDate: h.startDate, fitness: h.fitness ?? {} }, addDays(h.startDate, PROGRAM_DAYS)).days);
   return [...earlier, ...computeSeason(data, today).days];
 }
+
+/** Omgången som ett datum hör till, och dagens nummer i den. */
+export function locate(data: AppData, date: string): { season: number; startDate: string; day: number } {
+  const source = data.history.find((h) => date >= h.startDate && date < addDays(h.startDate, PROGRAM_DAYS)) ?? data;
+  return { season: source.season, startDate: source.startDate, day: diffDays(source.startDate, date) + 1 };
+}
+
+/** Missade dagar som fortfarande kan tas igen, den äldsta först. Sjukdagar räknas inte som missade. */
+export const missedDays = (data: AppData, today: string): DayState[] =>
+  timeline(data, today).filter((d) => d.date < today && d.date >= addDays(today, -LATE_DAYS) && !d.done && !d.sick);
 
 export interface WeekSummary {
   points: number;
@@ -46,13 +56,13 @@ export function monthSummary(days: DayState[], today: string): { points: number;
   };
 }
 
-interface Logged { id: string; name?: string; minutes: number }
-
-/** Aktiviteter och extra pass: loggade, sparade i Passbanken och använda. Var och en räknas en gång. */
-function extraSessions(data: AppData): Logged[] {
+/** Extra träning, även det som sparades i eller användes från den tidigare Passbanken. Var och en räknas en gång. */
+export function extraSessions(data: AppData): LoggedActivity[] {
   const reserves = [...data.passbank, ...Object.values(data.days).flatMap((d) => (d.pass?.reserve ? [d.pass.reserve] : []))];
-  const all: Logged[] = [...data.activities, ...reserves.map((r) => ({ id: r.id, name: r.name, minutes: r.minutes ?? standardMinutes(r.mode) }))];
-  return [...new Map(all.map((s) => [s.id, s])).values()];
+  const all = [...data.activities, ...reserves.map((r) => ({
+    id: r.id, date: todayKey(new Date(r.createdAt)), name: r.name ?? EXTRA_NAME, minutes: r.minutes ?? standardMinutes(r.mode),
+  }))];
+  return [...new Map(all.map((s) => [s.id, s])).values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export interface Stats {
@@ -94,7 +104,8 @@ export function computeStats(data: AppData, today: string): Stats {
       bestStreak = Math.max(bestStreak, streak);
     } else if (!d.sick && d.date < today) {
       streak = 0;
-      missed = true;
+      // En dag som fortfarande kan tas igen är inte missad än. Annars försvinner utmärkelsen när den tas igen.
+      missed ||= diffDays(d.date, today) > LATE_DAYS;
     }
   }
 

@@ -1,13 +1,13 @@
 /* Feedback med text och skärmbilder. Den som ansvarar för gruppen ser allas under formuläret. */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, ImagePlus, LoaderCircle, Send, Undo2, Wrench, X } from 'lucide-react';
+import { Clock, ImagePlus, LoaderCircle, Send, Undo2, Wrench, X } from 'lucide-react';
 import { useAppData } from '../state/store';
-import { CLAUDE_LINK, CLAUDE_TEXT, feedbackImages, isUnread, listFeedback, markFeedback, sendFeedback, type FeedbackItem, type FeedbackKind, type FeedbackStatus } from '../sync/feedback';
+import { claudeChat, feedbackImages, isUnread, listFeedback, markFeedback, newChat, sendFeedback, type FeedbackItem, type FeedbackKind, type FeedbackStatus } from '../sync/feedback';
 import { isLeader } from '../sync/round';
 import { clearFeedbackDraft, readFeedbackDraft, saveFeedbackDraft } from '../utils/drafts';
 import { DEVICES, readDevice, thisDevice, type Device } from '../utils/device';
 import { shrink } from '../utils/image';
-import { isApple, isInstalled, isPhone } from '../utils/platform';
+import { insideApp, isApple, isInstalled, isPhone } from '../utils/platform';
 import { showMessage } from './overlays';
 import { Sheet } from './Sheet';
 
@@ -17,7 +17,7 @@ const wide = 'flex h-12 w-full items-center justify-center gap-2 rounded-2xl tex
 
 /** Det som följer med automatiskt. Databasen tar emot högst 300 tecken. */
 const details = (device: string[], theme: string) =>
-  [...device, isInstalled() ? 'hemskärm' : 'webbläsare', `${innerWidth} × ${innerHeight}`, theme === 'morkt' ? 'mörkt' : 'ljust', `version ${__BUILD__}`].join(' · ');
+  [...device, isInstalled() ? 'hemskärm' : insideApp ? `inne i ${insideApp}` : 'webbläsare', `${innerWidth} × ${innerHeight}`, theme === 'morkt' ? 'mörkt' : 'ljust', `version ${__BUILD__}`].join(' · ');
 
 function Segments<T extends string>({ label, options, value, onChange }: { label: string; options: readonly (readonly [T, string])[]; value: T; onChange(v: T): void }) {
   return (
@@ -135,6 +135,7 @@ function Inbox({ jump, onChange }: { jump: boolean; onChange(open: number): void
   const [items, setItems] = useState<FeedbackItem[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const [chat, setChat] = useState(newChat);
   /** Alltid det senaste, även när två ändringar kommer direkt efter varandra. */
   const latest = useRef<FeedbackItem[]>([]);
   const queue = useRef(Promise.resolve());
@@ -144,6 +145,7 @@ function Inbox({ jump, onChange }: { jump: boolean; onChange(open: number): void
     onChange(list.filter(isUnread).length);
   };
   useEffect(() => void listFeedback().then(show, () => setFailed(true)), []);
+  useEffect(() => void claudeChat().then(setChat, () => {}), []);
   useEffect(() => {
     if (jump && items) section.current?.scrollIntoView();
   }, [items === null]);
@@ -162,8 +164,8 @@ function Inbox({ jump, onChange }: { jump: boolean; onChange(open: number): void
   const copy = () => {
     // Sparar en kommentar som precis har skrivits.
     (document.activeElement as HTMLElement | null)?.blur();
-    void navigator.clipboard?.writeText(CLAUDE_TEXT).catch(() => {});
-    showMessage('Texten är kopierad. Klistra in den om rutan hos Claude är tom.');
+    void navigator.clipboard?.writeText(chat.text).catch(() => {});
+    showMessage(chat === newChat ? 'Texten är kopierad. Klistra in den om rutan hos Claude är tom.' : `Klistra in texten i chatten: ${chat.text}`);
   };
 
   const open = items?.filter((i) => !i.done) ?? [];
@@ -183,8 +185,8 @@ function Inbox({ jump, onChange }: { jump: boolean; onChange(open: number): void
             {todo > 0 && (
               <div className="card mb-2 p-4">
                 <p className="text-sm font-bold">{todo} att åtgärda</p>
-                <p className="mt-0.5 text-xs text-muted">Claude läser text, bilder och din kommentar själv.</p>
-                <a href={CLAUDE_LINK} target="_blank" rel="noopener noreferrer" onClick={copy} className={`${wide} mt-3 bg-accent text-white`}>
+                <p className="mt-0.5 text-xs text-muted">Kommentaren sparas av sig själv. Du får en notis när det är klart.</p>
+                <a href={chat.link} target="_blank" rel="noopener noreferrer" onClick={copy} className={`${wide} mt-3 bg-accent text-white`}>
                   <Send size={16} strokeWidth={1.75} /> Skicka till Claude
                 </a>
               </div>
@@ -225,16 +227,22 @@ function Item({ item, onMark }: { item: FeedbackItem; onMark(change: { status?: 
       <p className="mt-2 text-sm break-words whitespace-pre-wrap">{item.body}</p>
       {images?.map((image, i) => <img key={i} src={image} alt={`Skärmbild ${i + 1}`} className="mt-3 w-full rounded-2xl border border-line" />)}
       <p className="mt-2 text-[11px] text-muted">{item.info}</p>
-      {item.done && item.reply && <p className="mt-3 rounded-2xl bg-green-600/10 px-4 py-3 text-sm break-words">{item.reply}</p>}
-      {item.todo && <Note key={item.id} saved={item.note} onSave={(note) => onMark({ note })} />}
+      {item.done && <p className="mt-3 rounded-2xl bg-green-600/10 px-4 py-3 text-sm break-words">{item.reply ? <><b>Åtgärdat.</b> {item.reply}</> : 'Klart utan åtgärd.'}</p>}
+      {item.todo && (
+        <p className="mt-3 flex items-center gap-2 rounded-2xl bg-accent/8 px-4 py-3 text-sm font-semibold">
+          {item.working ? <LoaderCircle size={16} strokeWidth={2} className="shrink-0 animate-spin text-accent" /> : <Clock size={16} strokeWidth={1.75} className="shrink-0 text-accent" />}
+          {item.working ? 'Claude arbetar med det här' : 'Väntar på Claude'}
+        </p>
+      )}
+      {item.todo && !item.working && <Note key={item.id} saved={item.note} onSave={(note) => onMark({ note })} />}
       {item.images > 0 && !images && (
         <button onClick={open} disabled={working} className={`${wide} mt-3 bg-field`}>{working ? 'Hämtar' : item.images === 1 ? 'Visa bilden' : `Visa ${item.images} bilder`}</button>
       )}
       <div className="mt-2 flex gap-2">
         {item.done || item.todo
-          ? <button onClick={() => onMark({ status: 'ny' })} className={`${wide} bg-field`}><Undo2 size={16} strokeWidth={1.75} /> {item.done ? 'Öppna igen' : 'Ångra'}</button>
+          ? <button onClick={() => onMark({ status: 'ny' })} className={`${wide} bg-field`}><Undo2 size={16} strokeWidth={1.75} /> {item.done ? 'Öppna igen' : 'Åtgärda inte'}</button>
           : <button onClick={() => onMark({ status: 'atgarda' })} className={`${wide} bg-ink text-bg`}><Wrench size={16} strokeWidth={1.75} /> Åtgärda</button>}
-        {!item.done && <button onClick={() => onMark({ status: 'klar' })} className={`${wide} bg-field`}><Check size={16} strokeWidth={1.75} /> Klar</button>}
+        {!item.done && !item.todo && <button onClick={() => onMark({ status: 'klar' })} className={`${wide} bg-field`}>Ingen åtgärd</button>}
       </div>
     </li>
   );

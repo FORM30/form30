@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import { Archive, Thermometer, Trash2 } from 'lucide-react';
-import type { AppData } from '../types';
+import { Dumbbell, Thermometer, Trash2 } from 'lucide-react';
+import type { AppData, TestDay } from '../types';
 import type { Nav } from '../nav';
 import { actions, earliestStart } from '../state/store';
-import { canRecord, PASSBANK_MAX, type DayState, type SeasonState } from '../logic/scoring';
-import { getWorkout, isFitnessDay, PROGRAM_DAYS, structureLabel, testDays } from '../logic/program';
-import { calendarDates, formatDate, formatMonth, periodTitle } from '../logic/date';
-import { passLabel } from '../data/activities';
+import { canRecord, LATE_DAYS, LATE_POINTS, MAX_STEP_POINTS, pointsForPass, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
+import { getWorkout, isFitnessDay, isTestDay, PROGRAM_DAYS, testDays } from '../logic/program';
+import { addDays, calendarDates, formatDate, formatMonth, periodTitle } from '../logic/date';
+import { Frame } from '../components/Frame';
 import { InfoButton } from '../components/InfoButton';
 import { askConfirm, showSaved } from '../components/overlays';
+import { testFacts, workoutFacts } from '../components/PassSheet';
 
 interface Props {
   data: AppData;
@@ -18,12 +19,14 @@ interface Props {
 
 const button = 'flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold disabled:opacity-40';
 
-function cellStyle(d: DayState, test: boolean): string {
-  if (d.done === 'reserve') return 'bg-sky-400 text-zinc-900';
+const OPEN = 'border-2 border-dashed border-green-500';
+
+function cellStyle(d: DayState, test: boolean, today: number): string {
   if (d.done === 'test') return 'bg-accent text-white';
-  if (d.done === 'pass') return 'bg-green-500 text-zinc-900';
+  if (d.done) return 'bg-green-500 text-zinc-900';
   if (d.sick) return 'bg-amber-400 text-zinc-900';
   if (test) return 'border-2 border-accent text-accent';
+  if (d.day < today && canRecord(d.day, today)) return `${OPEN} text-green-400`;
   return 'bg-white/8 text-zinc-400';
 }
 
@@ -32,8 +35,8 @@ const WEEKDAYS = ['Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör', 'Sön'];
 const legend = (tests: number[]): [string, string][] => [
   ['bg-green-500', 'Genomfört'],
   ...(tests.length ? [['border-2 border-accent', `Fystest (dag ${tests.join(', ')})`] as [string, string]] : []),
-  ['bg-sky-400', 'Passbank'],
   ['bg-amber-400', 'Sjukdag'],
+  [OPEN, 'Kan tas igen'],
 ];
 
 export function ScheduleTab({ data, season, nav }: Props) {
@@ -69,7 +72,7 @@ export function ScheduleTab({ data, season, nav }: Props) {
               <li key={date}>
                 <button onClick={() => setPicked(d.day)} aria-pressed={d.day === day.day}
                   aria-label={`${formatDate(date)}, dag ${d.day}`}
-                  className={`relative h-11 w-full rounded-xl text-sm font-bold tabular-nums ${cellStyle(d, tests.includes(d.day))} ${d.day === day.day ? 'outline-2 outline-offset-2 outline-white' : ''}`}>
+                  className={`relative h-11 w-full rounded-xl text-sm font-bold tabular-nums ${cellStyle(d, tests.includes(d.day), season.today)} ${d.day === day.day ? 'outline-2 outline-offset-2 outline-white' : ''}`}>
                   {month}{number}
                   {d.day === season.today && <span className="absolute inset-x-0 bottom-1 mx-auto size-1 rounded-full bg-current" />}
                 </button>
@@ -88,12 +91,11 @@ export function ScheduleTab({ data, season, nav }: Props) {
 
       <section className="card p-4">
         <div className="flex items-center gap-2">
-          <Archive size={18} strokeWidth={1.6} />
-          <h2 className="font-bold">Passbank</h2>
-          <p className="ml-auto text-sm font-semibold tabular-nums">{data.passbank.length} / {PASSBANK_MAX}<span className="max-[359px]:hidden"> reservpass</span></p>
-          <InfoButton topic="bank" />
+          <Dumbbell size={18} strokeWidth={1.6} />
+          <h2 className="flex-1 font-bold">Extra träning</h2>
+          <InfoButton topic="extra" />
         </div>
-        <button onClick={nav.openPassbank} className={`${button} mt-3 bg-field`}>Öppna Passbank &amp; Extrapass</button>
+        <button onClick={nav.openTraining} className={`${button} mt-3 bg-field`}>Kör extra pass eller logga aktivitet</button>
       </section>
     </div>
   );
@@ -142,7 +144,7 @@ function StepsForm({ day, logged }: { day: DayState; logged?: number }) {
     showSaved();
   };
   return (
-    <form onSubmit={save} className="mt-2 flex gap-2">
+    <form onSubmit={save} className="mt-3 flex gap-2 short:mt-2">
       <input aria-label={`Steg ${formatDate(day.date)}`} inputMode="numeric" pattern="[0-9]*" autoComplete="off" enterKeyHint="done"
         placeholder="Ange antal steg" value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 6))}
         className="h-12 min-w-0 flex-1 rounded-2xl bg-field px-4 font-semibold tabular-nums" />
@@ -154,56 +156,42 @@ function StepsForm({ day, logged }: { day: DayState; logged?: number }) {
 function DayCard({ data, season, day, nav }: Props & { day: DayState }) {
   const isToday = day.day === season.today;
   const reached = day.day <= season.today;
-  const early = !reached && !day.done && canRecord(day.day, season.today);
+  const possible = !day.done && canRecord(day.day, season.today);
+  const early = possible && !reached;
+  const late = possible && reached && !isToday;
   const fitness = isFitnessDay(data.mode, day.day, data.season);
-  /** Dagen kan genomföras nu: knappen framhävs. */
-  const open = !day.done && (early || isToday || (fitness && reached));
   const workout = getWorkout(data.mode, day.day, data.season);
-  const logged = data.days[day.date]?.steps;
-  const usedReserve = day.done === 'reserve' ? data.days[day.date]?.pass?.reserve : undefined;
-  const nextReserve = data.passbank[0];
+  /** Ett fystest kan ha gjorts för sent för att räknas. Resultatet finns ändå. */
+  const tested = isTestDay(day.day) && !!data.fitness[day.day];
   const remove = async () => {
-    const test = day.done === 'test';
+    const points = day.passPoints ? ` och ${day.passPoints} p dras av` : '';
     const ok = await askConfirm({
-      title: test ? 'Radera fystestet?' : 'Radera passet?',
-      body: `Dag ${day.day} blir ogjord och 100 p dras av.${test ? ' Testets resultat raderas.' : ''}`,
+      title: tested ? 'Radera fystestet?' : 'Radera passet?',
+      body: `Dag ${day.day} blir ogjord${points}.${tested ? ' Testets resultat raderas.' : ''}`,
       action: 'Radera',
     });
     if (!ok) return;
-    if (test) actions.removeFitness(day.day as 1 | 15 | 30);
+    if (tested) actions.removeFitness(day.day as TestDay);
     else actions.removePass(day.date);
   };
-  const status = day.done === 'test' ? 'Fystest genomfört'
-    : day.done === 'reserve' ? 'Reservpass använt'
-    : day.done === 'pass' ? 'Genomfört'
-    : day.sick ? 'Sjukdag'
-    : isToday ? 'Idag'
-    : reached ? 'Ej genomfört'
-    : 'Kommande';
+  const what = fitness ? 'fystestet' : 'passet';
+  const status = day.sick ? 'Sjukdag' : isToday ? 'Idag' : late ? 'Kan tas igen' : reached ? 'Ej genomfört' : 'Kommande';
+  const text = day.done === 'reserve' ? 'Täckt med ett reservpass.'
+    : day.late ? `Taget igen i efterhand. Gav ${LATE_POINTS} p.`
+    : late ? `Kan tas igen till och med ${formatDate(addDays(day.date, LATE_DAYS))}. Ger ${LATE_POINTS} p.`
+    : undefined;
 
   return (
-    <section className="card p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-bold">Dag {day.day} · {formatDate(day.date)}</h2>
-        <p className="rounded-full bg-field px-2.5 py-1 text-xs font-semibold">{status}</p>
-      </div>
-      <p className="mt-2 text-sm font-semibold">{fitness ? 'Fystest' : workout.name}</p>
-      <p className="text-xs text-muted">{fitness ? '6 övningar · cirka 20 min · 100 p' : structureLabel(workout)}</p>
-      {usedReserve && <p className="mt-2 text-sm">Reservpass: <b>{passLabel(usedReserve)}</b></p>}
-      <p className="mt-2 text-sm tabular-nums">
-        Steg: <b>{day.steps.toLocaleString('sv-SE')}</b>
-        {day.fromBank > 0 && <> + <b>{day.fromBank.toLocaleString('sv-SE')}</b> från Stegbanken</>}
-        <span className="text-muted"> · {day.points} p totalt</span>
-      </p>
-      {reached && <StepsForm key={`${day.date}:${logged}`} day={day} logged={logged} />}
-
-      <div className="mt-3 space-y-2">
-        <button onClick={() => (day.done === 'test' ? nav.openTest(day.day as 1 | 15 | 30) : nav.openPass(day.day))}
-          className={`${button} ${open ? 'bg-accent text-white' : 'bg-field'}`}>
-          {day.done === 'test' ? 'Visa resultat'
-            : early ? (fitness ? 'Tidigarelägg fystestet' : 'Tidigarelägg passet')
-            : isToday && !day.done ? (fitness ? 'Öppna dagens fystest' : 'Öppna dagens pass')
-            : fitness ? 'Öppna fystestet' : 'Öppna passet'}
+    <>
+      <Frame eyebrow={`Dag ${day.day} · ${formatDate(day.date)}`} done={!!day.done} status={status} topic={fitness ? 'test' : 'pass'}
+        title={fitness ? 'Fystest' : workout.name} text={text} facts={fitness ? testFacts(day.done ? day.passPoints : pointsForPass(season.today - day.day)) : workoutFacts(workout)}>
+        <button onClick={() => (tested ? nav.openTest(day.day as TestDay) : nav.openPass(day.date))}
+          className={`${button} ${possible && !tested ? 'bg-accent text-white' : 'bg-field'}`}>
+          {tested ? 'Visa resultat'
+            : early ? `Tidigarelägg ${what}`
+            : late ? `Ta igen ${what} · ${LATE_POINTS} p`
+            : isToday && !day.done ? `Öppna dagens ${fitness ? 'fystest' : 'pass'}`
+            : `Öppna ${what}`}
         </button>
         {reached && !day.done && (
           <div className="relative">
@@ -213,23 +201,36 @@ function DayCard({ data, season, day, nav }: Props & { day: DayState }) {
             <div className="absolute inset-y-0 right-3 flex items-center"><InfoButton topic="sjuk" /></div>
           </div>
         )}
-        {reached && !day.done && !day.sick && !fitness && (
-          <button disabled={data.passbank.length === 0} onClick={() => { actions.useReserve(day.date); showSaved(); }}
-            className={`${button} bg-field`}>
-            {nextReserve ? `Använd ${passLabel(nextReserve)}` : 'Använd reservpass (0)'}
-          </button>
-        )}
-        {(day.done === 'pass' || day.done === 'test') && (
+        {(day.done || tested) && (
           <button onClick={remove} className={`${button} bg-red-600/10 text-red-600 dark:text-red-400`}>
-            <Trash2 size={16} strokeWidth={1.75} /> {day.done === 'test' ? 'Radera fystest' : 'Radera pass'}
+            <Trash2 size={16} strokeWidth={1.75} /> {tested ? 'Radera fystest' : 'Radera pass'}
           </button>
         )}
-        {day.done === 'reserve' && (
-          <button disabled={data.passbank.length >= PASSBANK_MAX} onClick={() => { actions.undoReserve(day.date); showSaved(); }}
-            className={`${button} bg-field`}>
-            Ångra reservpass
-          </button>
-        )}
+      </Frame>
+      {reached && <StepsCard key={`${day.date}:${data.days[day.date]?.steps}`} day={day} logged={data.days[day.date]?.steps} today={isToday} />}
+    </>
+  );
+}
+
+/** Stegen har ett eget kort, som under Träna. Här gäller det den valda dagen. */
+function StepsCard({ day, logged, today }: { day: DayState; logged?: number; today: boolean }) {
+  return (
+    <section className="card p-5 short:p-4 tiny:p-3.5">
+      <div className="flex items-center justify-between">
+        <h2 className="font-bold">Antal steg {today ? 'idag' : formatDate(day.date)}</h2>
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-bold text-accent-text tabular-nums">{day.stepPoints} / {MAX_STEP_POINTS} p</p>
+          <InfoButton topic="steg" />
+        </div>
+      </div>
+      <StepsForm day={day} logged={logged} />
+      <div role="progressbar" aria-label="Steg mot dagens mål" aria-valuemin={0} aria-valuemax={STEP_GOAL} aria-valuenow={day.counted}
+        className="mt-3 h-1.5 overflow-hidden rounded-full bg-field">
+        <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(day.counted / STEP_GOAL) * 100}%` }} />
+      </div>
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
+        <p>{day.fromBank > 0 && `${day.fromBank.toLocaleString('sv-SE')} steg från Stegbanken`}</p>
+        <p className="shrink-0 whitespace-nowrap">Dagen totalt <b className="text-ink">{day.points} p</b></p>
       </div>
     </section>
   );

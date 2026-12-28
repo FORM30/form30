@@ -6,14 +6,18 @@ export const STEP_GOAL = 10_000;
 export const MAX_STEP_POINTS = 50;
 export const PASS_POINTS = 100;
 export const MAX_DAY_POINTS = PASS_POINTS + MAX_STEP_POINTS;
-export const PASSBANK_MAX = 3;
 
 /** Så många dagar i förväg kan ett pass genomföras och räknas på sin egen dag. */
 export const ADVANCE_DAYS = 2;
+/** Så många dagar i efterhand kan ett missat pass tas igen, för färre poäng än i tid. */
+export const LATE_DAYS = 2;
+export const LATE_POINTS = 80;
+/** late: dagar efter passets egen dag. */
+export const pointsForPass = (late = 0): number => (late <= 0 ? PASS_POINTS : late <= LATE_DAYS ? LATE_POINTS : 0);
 export const NEXT_SEASON_DAY = 21;
 
-/** Passet räknas om det görs på sin dag eller högst två dagar i förväg. */
-export const canRecord = (day: number, today: number): boolean => day >= today && day <= today + ADVANCE_DAYS;
+/** Passet räknas om det görs högst två dagar före eller efter sin dag. */
+export const canRecord = (day: number, today: number): boolean => day >= today - LATE_DAYS && day <= today + ADVANCE_DAYS;
 
 export type DoneKind = 'pass' | 'test' | 'reserve';
 
@@ -29,6 +33,8 @@ export interface DayState {
   passPoints: number;
   points: number;
   done: DoneKind | null;
+  /** Genomfört i efterhand. */
+  late: boolean;
   sick: boolean;
 }
 
@@ -67,7 +73,10 @@ export function computeSeason(data: AppData, todayDate: string): SeasonState {
     const day = i + 1;
     const date = addDays(data.startDate, i);
     const log = data.days[date];
-    const tested = isTestDay(day) && !!data.fitness[day];
+    const test = isTestDay(day) ? data.fitness[day] : undefined;
+    // Ett fystest som gjordes för sent sparas för resultatets skull, men dagen räknas inte.
+    const tested = !!test && pointsForPass(test.late) > 0;
+    const late = (tested ? test.late : log?.pass?.late) ?? 0;
     const done: DoneKind | null = tested ? 'test' : log?.pass ? log.pass.kind : null;
     const steps = day <= today ? log?.steps ?? 0 : 0;
     return {
@@ -75,9 +84,10 @@ export function computeSeason(data: AppData, todayDate: string): SeasonState {
       counted: Math.min(steps, STEP_GOAL),
       fromBank: 0,
       stepPoints: 0,
-      passPoints: done ? PASS_POINTS : 0,
+      passPoints: done ? pointsForPass(late) : 0,
       points: 0,
       done,
+      late: !!done && late > 0,
       sick: !done && !!log?.sick,
     };
   });

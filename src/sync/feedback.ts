@@ -15,6 +15,8 @@ export interface FeedbackItem {
   done: boolean;
   /** Ska åtgärdas, med en egen kommentar till den som gör det. */
   todo: boolean;
+  /** Claude har börjat. */
+  working?: boolean;
   note: string;
   /** Vad som gjordes. */
   reply: string;
@@ -49,5 +51,11 @@ export const markFeedback = async (id: number, status: FeedbackStatus, note: str
 export const isUnread = (item: FeedbackItem): boolean => !item.done && !item.todo;
 
 /** Texten till Claude. Vad som ska göras läses i databasen, och hur står i CLAUDE.md. */
-export const CLAUDE_TEXT = 'Kör feedbacken i FORM 30. Följ avsnittet Feedback i CLAUDE.md i repot FORM30/form30.';
-export const CLAUDE_LINK = `https://claude.ai/new?q=${encodeURIComponent(CLAUDE_TEXT)}`;
+const NEW_CHAT = 'Kör feedbacken i FORM 30. Följ avsnittet Feedback i CLAUDE.md i repot FORM30/form30.';
+export interface ClaudeChat { link: string; text: string }
+/** Utan en sparad adress öppnas en ny chatt med färdig text. */
+export const newChat: ClaudeChat = { link: `https://claude.ai/new?q=${encodeURIComponent(NEW_CHAT)}`, text: NEW_CHAT };
+export const claudeChat = async (): Promise<ClaudeChat> => {
+  const link = await rpc<string | null>('form30_claude_link', { p_key: await key() });
+  return link?.startsWith('https://claude.ai/') ? { link, text: 'Kör feedbacken' } : newChat;
+};

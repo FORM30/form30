@@ -34,6 +34,20 @@ Repot är publikt men innehåller inga hemligheter och inga uppgifter om deltaga
 Ett gratisprojekt pausas efter en vecka nästan utan användning. Uppgifterna finns kvar och
 projektet startas igen på supabase.com. Appen fungerar under tiden och synkar efteråt.
 
+## Från länken till appen
+
+FORM 30 är en webbapp som installeras från webbläsaren. Messenger, Facebook och andra appar öppnar
+länkar i en egen webbläsare. Därifrån går det inte att installera, och det som sparas stannar där.
+`hostApp` i `src/utils/platform.ts` känner igen dem och `OpenOutside.tsx` visar vägen ut innan man har
+börjat. Knappen öppnar Chrome (`intent://`) eller Safari (`x-safari-https://`). Meta kan när som helst
+stoppa en sådan länk, så anvisningen "Händer inget?" ska alltid finnas kvar på samma skärm.
+
+Länken ut slutar med `?installera`. Då börjar guiden på installationen. Chrome och Samsungs webbläsare
+har en egen knapp för att installera, övriga får steg att följa. På iPhone sparar appen på hemskärmen
+för sig, skild från Safari. Därför skapas kontot först i appen. På Android delar appen lagring med
+webbläsaren den installerades från. `adopt` i `src/state/store.ts` gör att två öppna fönster aldrig
+skriver över varandra.
+
 ## Pushnotiser
 
 1. Lägg in raderna `VAPID_SUBJECT` (appens https-adress), `CRON_SECRET` (en lång slumpad
@@ -71,6 +85,13 @@ Konto. Topplistan nollställs direkt i databasen (`form30_restart`). Varje telef
 sig själv nästa gång den har nät (`src/sync/round.ts`) och behåller konto och inställningar.
 Byt ansvarig i tabellen `form30_accounts`, kolumnen `leader`.
 
+## Radera en deltagare
+
+Den som ansvarar för gruppen ser alla andra konton under Profil, Konto. `form30_member_remove` tar bort
+kontot, den krypterade kopian, raden i topplistan, hejarop, notiser och personens feedback.
+Raden kopplas till kontot när telefonen sparar den (`key` i `form30_save`, kolumnen `participant`).
+Det som är loggat ligger kvar i personens egen telefon och följer med om ett nytt konto skapas där.
+
 ## Säsongsbyte
 
 Efter dag 30 börjar nästa säsong av sig själv och inget nollställs. Streaken och veckans
@@ -78,7 +99,8 @@ Stegbank fortsätter över bytet (`previousSeason` i `src/logic/scoring.ts`).
 
 ## Börja om själv
 
-Alla ser "Börja om" under Profil. Det nollställer bara den egna profilen (`startOver` i
+Alla ser "Börja om" under Profil. Den som ansvarar för gruppen har samma val under Konto, "Nollställ
+bara mig". Det nollställer bara den egna profilen (`startOver` i
 `src/state/store.ts`) och gäller på personens alla enheter.
 
 ## Feedback
@@ -96,8 +118,9 @@ en utlösare i `supabase/cron.sql`. Notisen öppnar inkorgen, och en prick på P
 oläst. Valet "Ny feedback" under Profil, Notiser stänger av notisen.
 
 I inkorgen markeras det som ska göras med Åtgärda, gärna med en kommentar. "Skicka till Claude" öppnar
-en ny chatt med en färdig text. Claude läser posterna i databasen och följer avsnittet Feedback i
-`CLAUDE.md`. När något är gjort sätts `done`, och en kort förklaring i `reply` visas under Klara.
+chatten vars adress står i `form30_config` (`CLAUDE_URL`), annars en ny chatt med en färdig text. Claude läser posterna i databasen och följer avsnittet Feedback i
+`CLAUDE.md`. `working` visar att arbetet har börjat. När något är gjort sätts `done` och en kort
+förklaring i `reply`. Den visas under Klara och skickas som notis till den som ansvarar för gruppen.
 
 ## Lättare varianter
 
@@ -178,7 +201,7 @@ får en notis om de är påslagna, och ser annars hejaropet nästa gång appen �
 | Mapp | Innehåll |
 | --- | --- |
 | `src/tabs/` | En fil per flik |
-| `src/components/` | Träningsspelare, fystest, bibliotek, Passbank, media |
+| `src/components/` | Träningsspelare, fystest, bibliotek, extra träning, media |
 | `src/data/` | Övningar, fystest, FAQ |
 | `src/logic/` | Passupplägg, timer, poäng, stegbank |
 | `src/state/` | Lagring i localStorage |
@@ -190,11 +213,12 @@ får en notis om de är påslagna, och ser annars hejaropet nästa gång appen �
 - Varje helt tusental steg ger 5 p, högst 50 p vid 10 000 steg (`stepPoints`).
 - Stegbankens veckor är kalenderveckor, måndag till söndag. Överskottet läggs där det är
   närmast till nästa hela tusental, även dagar utan registrerade steg.
-- Ett Extra pass ger inga poäng när det genomförs. De 100 poängen delas ut när
-  reservpasset används. Reservpass kan inte ersätta ett fystest.
-- Extra pass Standard kan startas även på testdagar. Det ersätter inte testet.
-- Aktiviteter (powerwalk, cykling, löpning och egna) läggs till för hand efter
-  genomförandet. Det äldsta reservpasset används först.
+- Ett missat pass eller fystest kan tas igen i två dagar (`LATE_DAYS`) för 80 p (`LATE_POINTS`).
+  Antalet dagar för sent sparas i `late` när passet startas, så att ett pass över midnatt räknas i tid.
+  Dag 29 och 30 kan tas igen även när nästa säsong har börjat.
+- Extra träning (Extra pass, powerwalk, cykling, löpning och egna) ger inga poäng och ersätter
+  inte ett missat pass. Den tidigare Passbanken är borttagen. Fältet `passbank` ligger kvar för
+  telefoner med en äldre version och visas som extra träning.
 - Topplistan visar topp 10 och den egna platsen. Vid lika avgör stegen (`src/logic/ranking.ts`).
 - Dag 7, 14, 22 och 29 är återhämtning (`RECOVERY_DAYS`). De är lika långa som andra pass.
 - I vuxenlägets vecka 3 och 4 har hälften av passen hårda hopp. Det testas i `tests/`.
@@ -205,8 +229,8 @@ får en notis om de är påslagna, och ser annars hejaropet nästa gång appen �
 - Notisen om veckans vinnare skickas på måndagen kl. 12, så att söndagens steg hinner fyllas i.
 - Topplistan använder kalenderveckor, måndag till söndag. Passerade dagar utan steg räknas som 0.
 - En sjukdag ger inga passpoäng, bryter inte streaken och räknar stegen.
-- Ett vanligt pass räknas på sin egen dag eller upp till två dagar i förväg
-  (`ADVANCE_DAYS`). Körs det en annan dag kan det sparas i Passbanken.
+- Ett pass räknas på sin egen dag, upp till två dagar i förväg (`ADVANCE_DAYS`) eller två dagar
+  i efterhand (`LATE_DAYS`). Körs det en annan dag räknas det som extra träning.
 - Säsong 2 visas från dag 21 (`NEXT_SEASON_DAY`). Efter dag 30 fortsätter nästa
   omgång av sig själv med samma upplägg. Poäng och historik ligger kvar.
 - Spelaren pausar om appen hamnar i bakgrunden.

@@ -65,10 +65,19 @@ grant execute on function public.form30_round() to anon, authenticated;
 create or replace function public.form30_save(p_id uuid, p_secret text, p_row jsonb) returns void
 language plpgsql security definer set search_path = ''
 as $$
+declare
+  v_user text;
 begin
   -- En telefon som inte har nollställts än får inte fylla på med gamla poäng.
   if coalesce((p_row->>'round')::integer, 0) < (select r.round from public.form30_round r) then
     return;
+  end if;
+  -- Nyare versioner skickar med kontots nyckel. Ett raderat konto får inte tillbaka sin rad.
+  if p_row ? 'key' then
+    select a.username into v_user from public.form30_accounts a where a.key_hash = public.form30_hash(p_row->>'key');
+    if v_user is null then
+      return;
+    end if;
   end if;
   insert into public.form30_participants as t
     (id, secret_hash, name, points, passes, streak, streak_date, week_steps, average, week_extras, stats)
@@ -87,6 +96,7 @@ begin
   if not found then
     raise exception 'Fel nyckel för deltagaren';
   end if;
+  update public.form30_accounts a set participant = p_id where a.username = v_user and a.participant is distinct from p_id;
 end;
 $$;
 
@@ -457,6 +467,16 @@ begin
       'feedback-' || f.id
     from fresh f cross join public.form30_push s where s.feedback;
 
+  -- Svaret när något i inkorgen är åtgärdat.
+  return query
+    with answered as (
+      update public.form30_feedback f set answered = true
+      where f.done and f.reply <> '' and not f.answered
+      returning f.id, f.reply
+    )
+    select s.endpoint, s.p256dh, s.auth, 'Feedback nr ' || a.id || ' är åtgärdad', a.reply, 'feedback-svar-' || a.id
+    from answered a cross join public.form30_push s where s.feedback;
+
   -- Veckosummering på måndag mitt på dagen, så att söndagens steg hinner fyllas i först.
   if extract(isodow from v_local) = 1 and v_time between '12:00' and '16:00' then
     select max(public.form30_week_points(p.stats, v_week)) into v_top from public.form30_participants p;
@@ -569,12 +589,15 @@ alter table public.form30_feedback add column if not exists note text not null d
 alter table public.form30_feedback add column if not exists reply text not null default '' check (char_length(reply) <= 1000);
 
 -- Ersätter form30_feedback_list, som ligger kvar för telefoner med en äldre version.
+alter table public.form30_feedback add column if not exists working boolean not null default false;
+alter table public.form30_feedback add column if not exists answered boolean not null default false;
+
 create or replace function public.form30_feedback_inbox(p_key text) returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   select coalesce(jsonb_agg(to_jsonb(x) order by x.done, x.todo, x.created_at desc), '[]')
   from (
-    select f.id, f.username, f.kind, f.body, jsonb_array_length(f.images) as images, f.info, f.done, f.todo, f.note, f.reply, f.created_at
+    select f.id, f.username, f.kind, f.body, jsonb_array_length(f.images) as images, f.info, f.done, f.todo, f.working, f.note, f.reply, f.created_at
     from public.form30_feedback f where public.form30_leader(p_key) order by f.done, f.created_at desc limit 200
   ) x;
 $$;
@@ -586,7 +609,9 @@ begin
   if p_status not in ('ny', 'atgarda', 'klar') or not public.form30_leader(p_key) then
     raise exception 'Nekad';
   end if;
-  update public.form30_feedback set todo = p_status = 'atgarda', done = p_status = 'klar', note = left(btrim(coalesce(p_note, '')), 1000)
+  update public.form30_feedback set todo = p_status = 'atgarda', done = p_status = 'klar',
+    working = working and p_status = 'atgarda', answered = answered and p_status = 'klar',
+    reply = case when p_status = 'klar' then reply else '' end, note = left(btrim(coalesce(p_note, '')), 1000)
   where id = p_id;
 end;
 $$;
@@ -595,3 +620,60 @@ revoke all on function public.form30_feedback_inbox(text) from public;
 revoke all on function public.form30_feedback_mark(text, bigint, text, text) from public;
 grant execute on function public.form30_feedback_inbox(text) to anon, authenticated;
 grant execute on function public.form30_feedback_mark(text, bigint, text, text) to anon, authenticated;
+
+-- Adressen till ledarens chatt med Claude. Raden CLAUDE_URL i form30_config läggs in för hand och lämnas bara ut till ledaren.
+create or replace function public.form30_claude_link(p_key text) returns text
+language sql stable security definer set search_path = ''
+as $$ select c.value from public.form30_config c where c.name = 'CLAUDE_URL' and public.form30_leader(p_key); $$;
+revoke all on function public.form30_claude_link(text) from public;
+grant execute on function public.form30_claude_link(text) to anon, authenticated;
+
+-- Radera en deltagare. Raden i topplistan har ett eget nummer, så kontot får veta vilken rad som är dess.
+-- Fylls i av form30_save. Telefoner med en äldre version saknar kopplingen, och då gäller raden med kontots namn.
+alter table public.form30_accounts add column if not exists participant uuid references public.form30_participants (id) on delete set null;
+
+create or replace function public.form30_member_rows(p_user text) returns setof uuid
+language sql stable security definer set search_path = ''
+as $$
+  select p.id
+  from public.form30_accounts a
+  join public.form30_participants p on p.id = a.participant
+    or (a.participant is null and lower(regexp_replace(btrim(p.name), '\s+', ' ', 'g')) = a.username
+        and not exists (select 1 from public.form30_accounts o where o.participant = p.id))
+  where a.username = p_user;
+$$;
+
+-- Bara den som ansvarar för gruppen ser vilka konton som finns.
+create or replace function public.form30_members(p_key text) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.leader desc, x.username), '[]')
+  from (
+    select a.username, a.leader, b.updated_at as saved_at,
+      coalesce((select min(p.name) from public.form30_participants p where p.id in (select public.form30_member_rows(a.username))), a.username) as name
+    from public.form30_accounts a join public.form30_backups b on b.key_hash = a.key_hash
+    where public.form30_leader(p_key)
+  ) x;
+$$;
+
+-- Tar bort kontot, den sparade kopian, raden i topplistan, hejarop, notiser och personens feedback.
+create or replace function public.form30_member_remove(p_key text, p_user text) returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.form30_leader(p_key) then
+    raise exception 'Bara den som ansvarar för gruppen kan radera andra';
+  end if;
+  if exists (select 1 from public.form30_accounts a where a.username = p_user and a.leader) then
+    raise exception 'Det egna kontot raderas under Konto';
+  end if;
+  delete from public.form30_participants p where p.id in (select public.form30_member_rows(p_user));
+  delete from public.form30_backups b where b.key_hash = (select a.key_hash from public.form30_accounts a where a.username = p_user);
+end;
+$$;
+
+revoke all on function public.form30_member_rows(text) from public, anon, authenticated;
+revoke all on function public.form30_members(text) from public;
+revoke all on function public.form30_member_remove(text, text) from public;
+grant execute on function public.form30_members(text) to anon, authenticated;
+grant execute on function public.form30_member_remove(text, text) to anon, authenticated;

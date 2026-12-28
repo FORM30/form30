@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Award, ChevronRight, Download, Lock, LockOpen } from 'lucide-react';
 import type { AppData, TestDay } from '../types';
 import type { Nav } from '../nav';
-import { ADVANCE_DAYS, canRecord, PASSBANK_MAX, type SeasonState } from '../logic/scoring';
+import { ADVANCE_DAYS, canRecord, type SeasonState } from '../logic/scoring';
 import { WeekSteps } from '../components/WeekSteps';
 import { PROGRAM_DAYS, TEST_DAYS, testDays } from '../logic/program';
 import { MOMENTS } from '../data/fitness';
 import { improvement, withBaseline } from '../logic/fitness';
 import { addDays, formatDate, todayKey } from '../logic/date';
-import { computeStats, timeline } from '../logic/stats';
+import { computeStats, timeline, extraSessions } from '../logic/stats';
 import { MedalGrid } from '../components/Medals';
 import { Statistics } from '../components/Statistics';
 import { BodyLog } from '../components/BodyLog';
@@ -71,9 +71,9 @@ function Overview({ data, season, nav }: Props) {
           <p className="text-xs text-muted">Stegbank denna vecka</p>
           <p className="mt-1 text-xl font-extrabold tabular-nums">{season.stepBank > 0 ? '+' : ''}{season.stepBank.toLocaleString('sv-SE')} steg</p>
         </section>
-        <button onClick={nav.openPassbank} className="card p-4 text-left">
-          <p className="text-xs text-muted">Passbank</p>
-          <p className="mt-1 text-xl font-extrabold tabular-nums">{data.passbank.length} / {PASSBANK_MAX}</p>
+        <button onClick={nav.openTraining} className="card p-4 text-left">
+          <p className="text-xs text-muted">Extra träning</p>
+          <p className="mt-1 text-xl font-extrabold tabular-nums">{extraSessions(data).length} pass</p>
         </button>
       </div>
       <WeekSteps all={days} stepBank={season.stepBank} />
@@ -126,7 +126,7 @@ function Tests({ data, season, nav }: Props) {
         const locked = !done && season.today < day && !canRecord(day, season.today);
         return (
           <li key={day}>
-            <button disabled={locked} onClick={() => (done ? nav.openTest(day) : nav.openPass(day))} className="card flex w-full items-center gap-3 p-4 text-left disabled:opacity-55">
+            <button disabled={locked} onClick={() => (done ? nav.openTest(day) : nav.openPass(season.days[day - 1].date))} className="card flex w-full items-center gap-3 p-4 text-left disabled:opacity-55">
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">Dag {day}</span>
                 <span className="block text-xs text-muted">

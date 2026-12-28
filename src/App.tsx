@@ -3,12 +3,12 @@ import type { TabId, TestDay } from './types';
 import type { Nav } from './nav';
 import { actions, useAppData, getData, restoreCount } from './state/store';
 import { earnedMedals } from './data/medals';
-import { computeStats } from './logic/stats';
+import { computeStats, locate, timeline } from './logic/stats';
 import { NewMedals } from './components/Medals';
 import { finishedSeasons } from './logic/diploma';
 import { DiplomaSheet } from './components/DiplomaSheet';
 import { CheerDialog } from './components/CheerDialog';
-import { canRecord, computeSeason } from './logic/scoring';
+import { canRecord, computeSeason, dayNumber } from './logic/scoring';
 import { getExtraWorkout, getWorkout, isFitnessDay, PROGRAM_DAYS } from './logic/program';
 import { addDays, todayKey } from './logic/date';
 import { buildRow, startSync, useSync } from './sync/sync';
@@ -17,17 +17,19 @@ import { isUnread, listFeedback } from './sync/feedback';
 import { connected } from './sync/supabase';
 import { startBackButton, topDialog } from './utils/backButton';
 import { onOpenFeedback, wantsFeedback } from './utils/notice';
+import { insideApp } from './utils/platform';
 import { rememberTab, takeTab } from './utils/updates';
 import { pushSupport, savePush } from './utils/push';
 import { readFinished } from './utils/drafts';
 import { Welcome } from './components/Welcome';
+import { OpenOutside } from './components/OpenOutside';
 import { ReminderDialog } from './components/ReminderDialog';
 import { WeekReport, weekToReport } from './components/WeekReport';
 import { TopBar } from './components/TopBar';
 import { BottomNav } from './components/BottomNav';
 import { ExerciseLibrary } from './components/ExerciseLibrary';
-import { PassbankSheet } from './components/PassbankSheet';
 import { PassSheet } from './components/PassSheet';
+import { TrainingSheet } from './components/TrainingSheet';
 import { FitnessTest } from './components/FitnessTest';
 import { WorkoutPlayer, type Session } from './components/WorkoutPlayer';
 import { Overlays, showMessage, useSaving } from './components/overlays';
@@ -81,12 +83,14 @@ export function App() {
   const trail = useRef<TabId[]>([]);
   const [unread, setUnread] = useUnread(!!data.account);
   const [session, setSession] = useState<Session | null>(() => readFinished<Session>());
-  const [test, setTest] = useState<{ day: TestDay; start?: 'uppvarmning' | 'direkt' } | null>(null);
+  const [test, setTest] = useState<{ day: TestDay; season: number; late: number; start?: 'uppvarmning' | 'direkt' } | null>(null);
   const [library, setLibrary] = useState(false);
-  const [passbank, setPassbank] = useState(false);
-  /** Översikten: en dag eller Extra pass. */
-  const [overview, setOverview] = useState<number | 'extra' | null>(null);
+  const [training, setTraining] = useState(false);
+  /** Översikten: ett datum eller Extra pass. */
+  const [overview, setOverview] = useState<string | null>(null);
   const [diploma, setDiploma] = useState<number | null>(null);
+  /** Öppnad inne i en annan app, till exempel Messenger. */
+  const [outside, setOutside] = useState(!!insideApp);
   const sync = useSync();
   const saving = useSaving();
   const main = useRef<HTMLElement>(null);
@@ -130,33 +134,42 @@ export function App() {
     rememberTab(tab);
   }, [tab]);
 
-  const start = (kind: number | 'extra') => {
-    const { mode, warmup, season: seasonNumber } = getData();
-    const day = kind === 'extra' ? season.today : kind;
-    setPassbank(false);
+  /** Dagen och dess säsong. En dag i slutet av förra säsongen kan tas igen när en ny har börjat. */
+  const place = (date: string) => {
+    const at = locate(data, date);
+    return { ...at, today: dayNumber(at.startDate, today), state: timeline(data, today).find((d) => d.date === date) };
+  };
+  const start = (kind: string) => {
+    const { mode, warmup } = getData();
+    const extra = kind === 'extra';
+    const date = extra ? today : kind;
+    const at = place(date);
+    const late = Math.max(0, at.today - at.day);
+    setTraining(false);
     setOverview(null);
-    if (kind !== 'extra' && isFitnessDay(mode, day, seasonNumber)) {
-      setTest({ day, start: warmup ? 'uppvarmning' : 'direkt' });
+    if (!extra && isFitnessDay(mode, at.day, at.season)) {
+      setTest({ day: at.day, season: at.season, late, start: warmup ? 'uppvarmning' : 'direkt' });
       return;
     }
-    const workout = kind === 'extra' ? getExtraWorkout(mode) : getWorkout(mode, day, seasonNumber);
-    // Ett pass som inte kan räknas på sin egen dag kan sparas i Passbanken i stället.
-    const target = kind !== 'extra' && !season.days[day - 1].done && canRecord(day, season.today) ? 'day' : 'bank';
-    setSession({ id: Date.now(), target, workout, mode, date: addDays(getData().startDate, day - 1), day });
+    const workout = extra ? getExtraWorkout(mode) : getWorkout(mode, at.day, at.season);
+    // Ett pass som inte kan räknas på sin egen dag blir extra träning i stället.
+    const target = !extra && !at.state?.done && canRecord(at.day, at.today) ? 'day' : 'extra';
+    setSession({ id: Date.now(), target, workout, mode, date, day: at.day, late });
   };
+  const shown = overview && overview !== 'extra' ? place(overview) : null;
 
   const nav: Nav = {
     goTo: setTab,
-    openTest: (day) => setTest({ day }),
+    openTest: (day) => setTest({ day, season: data.season, late: 0 }),
     openExtra: () => setOverview('extra'),
     openLibrary: () => setLibrary(true),
-    openPassbank: () => setPassbank(true),
+    openTraining: () => setTraining(true),
     openPass: setOverview,
     openDiploma: setDiploma,
   };
 
   const welcome = !data.seenWelcome || (connected && !data.account);
-  const busy = welcome || saving || !!session || test !== null || passbank || overview !== null;
+  const busy = welcome || outside || saving || !!session || test !== null || training || overview !== null;
   const cheers = busy ? [] : sync.cheers.filter((c) => !data.seenCheers.includes(`${c.from}:${c.day}`));
   const report = busy || cheers.length > 0 ? null : weekToReport(data, today);
   const selfId = sync.selfId || data.deviceId;
@@ -192,12 +205,12 @@ export function App() {
       <BottomNav active={tab} dot={unread > 0 ? 'profil' : undefined} onChange={setTab} />
 
       {library && <ExerciseLibrary onClose={() => setLibrary(false)} />}
-      {passbank && <PassbankSheet onClose={() => setPassbank(false)} onOpenExtra={nav.openExtra} />}
+      {training && <TrainingSheet onClose={() => setTraining(false)} onOpenExtra={nav.openExtra} />}
       {overview && (
-        <PassSheet day={overview === 'extra' ? undefined : season.days[overview - 1]} mode={data.mode} today={season.today}
+        <PassSheet day={shown?.state} season={shown?.season ?? data.season} mode={data.mode} today={shown?.today ?? season.today}
           onStart={() => start(overview)} onClose={() => setOverview(null)} />
       )}
-      {test && <FitnessTest day={test.day} start={test.start} onClose={() => setTest(null)} />}
+      {test && <FitnessTest day={test.day} season={test.season} late={test.late} start={test.start} onClose={() => setTest(null)} />}
       {session && (
         <WorkoutPlayer key={session.id} session={session} onClose={() => setSession(null)} />
       )}
@@ -211,7 +224,8 @@ export function App() {
           rows={[...sync.rows.filter((r) => r.id !== selfId && r.name), buildRow(data, selfId, today)]} />
       )}
       {askReminder && <ReminderDialog />}
-      {welcome && <Welcome onClose={() => setTab('trana')} />}
+      {welcome && !outside && <Welcome onClose={() => setTab('trana')} />}
+      {outside && <OpenOutside host={insideApp!} user={data.account?.user} onStay={() => setOutside(false)} />}
       <Overlays />
     </div>
   );
