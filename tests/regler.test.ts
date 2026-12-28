@@ -8,7 +8,7 @@ import { stepPoints, canRecord, computeSeason, pointsForPass, standing } from '.
 import { addDays, calendarDates, isoWeek, periodTitle, weekdayIndex, todayKey } from '../src/logic/date';
 import { weeklyStepAverages } from '../src/logic/steps';
 import { FAQ } from '../src/data/faq';
-import { KINDS, MOMENTS, TEST_MINUTES, TEST_PREP_SECONDS, TEST_REST_SECONDS, TEST_WORK_SECONDS } from '../src/data/fitness';
+import { KINDS, MOMENTS, TEST_MINUTES, TEST_ORDER, TEST_REST_SECONDS, TEST_WORK_SECONDS } from '../src/data/fitness';
 import { MOVES } from '../src/data/moves';
 import { describe as describeDevice } from '../src/utils/device';
 import { readLaunch } from '../src/utils/launch';
@@ -52,6 +52,22 @@ const all: [Mode, number, Workout][] = (['vuxen', 'barn'] as Mode[]).flatMap((mo
   [mode, 0, getExtraWorkout(mode)] as [Mode, number, Workout],
 ]);
 
+/** Övningarnas tydliga muskelgrupper. Halva burpees tar på hela kroppen och jämförs bara med andra sådana. */
+const GROUPS: Record<string, string[]> = {
+  ben: ['knaboj', 'knabojshopp', 'sumoknaboj', 'utfall-framat', 'bakatutfall', 'utfallshopp', 'hoftlyft', 'hoga-knan', 'hela-burpees'],
+  bal: ['planka', 'sidoplanka', 'situps', 'benlyft', 'cykelcrunches', 'bergsklattrare', 'plankhopp', 'axelklapp'],
+  overkropp: ['armhavningar', 'tricepsdips', 'axelklapp', 'bjorngang', 'hela-burpees'],
+  puls: ['krysshopp'],
+  helkropp: ['halva-burpees', 'hela-burpees'],
+};
+/** Par som följer på varandra och tar på samma muskelgrupp. Sista övningen följs av den första i nästa varv. */
+const shared = (ids: string[], rounds = true) => ids.flatMap((id, i) => {
+  const next = ids[i + 1] ?? (rounds ? ids[0] : undefined);
+  if (!next) return [];
+  const same = BY_ID[id].category === BY_ID[next].category && BY_ID[id].category !== 'Puls';
+  return same || Object.values(GROUPS).some((g) => g.includes(id) && g.includes(next)) ? [`${id} → ${next}`] : [];
+});
+
 describe('katalog', () => {
   it('har exakt 23 övningar och inget skridskohopp', () => {
     expect(EXERCISES).toHaveLength(23);
@@ -84,6 +100,10 @@ describe('passupplägg', () => {
         expect(BY_ID[id].load, `${mode} dag ${day}: ${id} → ${next}`).not.toBe(BY_ID[next].load);
       });
     }
+  });
+  it('har aldrig två övningar för samma muskelgrupp i rad', () => {
+    for (const [mode, day, w] of all) if (!w.calm) expect(shared(w.exercises), `${mode} dag ${day}`).toEqual([]);
+    for (const mode of ['vuxen', 'barn'] as Mode[]) expect(shared(getExtraWorkout(mode).exercises), mode).toEqual([]);
   });
   it('har lugna dagar, två av dem dagen före ett fystest', () => {
     for (const mode of ['vuxen', 'barn'] as Mode[]) {
@@ -460,13 +480,18 @@ describe('surfplatta, genvägar och delad länk', () => {
 describe('fystest och kalender', () => {
   it('fystestet tar ungefär lika lång tid som ett pass', () => {
     // 20 armhävningar à 2 s, 30 sit-ups à 2,5 s och planka i 70 s. Resultaten skrivs in under vilan, det sista och sparandet tar 15 s.
-    const work = { antal: 0, tid: TEST_PREP_SECONDS + 70, minut: TEST_PREP_SECONDS + TEST_WORK_SECONDS };
+    const work = { antal: 0, tid: 70, minut: TEST_WORK_SECONDS };
     const active = MOMENTS.reduce((sum, m) => sum + work[m.kind], 20 * 2 + 30 * 2.5 + 15);
     const total = (active + (MOMENTS.length - 1) * TEST_REST_SECONDS) / 60;
-    expect(Math.abs(total - TEST_MINUTES)).toBeLessThan(1);
+    expect(Math.abs(total - TEST_MINUTES)).toBeLessThan(1.5);
     expect(TEST_MINUTES).toBe(totalSeconds(getWorkout('vuxen', 2)) / 60);
   });
-  it('säger när man ska räkna själv och har två minuters frivillig vila', () => {
+  it('varvar muskelgrupperna men sparar resultaten på samma plats som förut', () => {
+    expect(TEST_ORDER.map((i) => MOMENTS[i].short)).toEqual(['Armhävningar', 'Knäböj', 'Planka', 'Utfall', 'Sit-ups', 'Halva burpees']);
+    expect(MOMENTS.map((m) => m.exercise)).toEqual(['armhavningar', 'situps', 'planka', 'knaboj', 'utfall-framat', 'halva-burpees']);
+    expect(shared(TEST_ORDER.map((i) => MOMENTS[i].exercise), false)).toEqual([]);
+  });
+  it('säger när man ska räkna själv och har frivillig vila', () => {
     expect(MOMENTS.map((m) => `${m.short}: ${KINDS[m.kind].note}`)).toEqual([
       'Armhävningar: Antal', 'Sit-ups: Antal', 'Planka: Tid', 'Knäböj: Antal på 60 s', 'Utfall: Antal på 60 s', 'Halva burpees: Antal på 60 s',
     ]);

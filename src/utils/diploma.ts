@@ -3,7 +3,7 @@ import type { DiplomaData } from '../logic/diploma';
 import { formatMonth } from '../logic/date';
 import { PROGRAM_DAYS } from '../logic/program';
 import { LEVELS, levelOf, MEDALS, TONES } from '../data/medals';
-import { MOMENTS } from '../data/fitness';
+import { MOMENTS, TEST_ORDER } from '../data/fitness';
 
 const number = (n: number) => n.toLocaleString('sv-SE');
 
@@ -84,9 +84,10 @@ export function drawDiploma(name: string, { season, state, stats, tests }: Diplo
   if (showTests) {
     box(96, 926, 888, 356, 26, '#F5F4F1');
     text('Fystest, första och sista', W / 2, 976, 30, '#18181B', 700);
-    MOMENTS.forEach((moment, i) => {
-      const x = i % 2 ? 564 : 132;
-      const y = 1042 + Math.floor(i / 2) * 84;
+    TEST_ORDER.forEach((i, place) => {
+      const moment = MOMENTS[i];
+      const x = place % 2 ? 564 : 132;
+      const y = 1042 + Math.floor(place / 2) * 84;
       const [before, after] = [tests![0].values[i], tests![1].values[i]];
       const change = before ? Math.round(((after - before) / before) * 100) : null;
       text(moment.short, x, y, 25, '#6B6B73', 500, 'left');

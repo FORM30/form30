@@ -1,7 +1,7 @@
-/* Fystestet: en övning i taget. Man räknar själv, skriver in antalet och vilar så länge man vill. */
+/* Fystestet: en övning i taget. Man räknar själv och skriver in antalet. Efter vilan startar nästa övning av sig själv. */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, Play, X } from 'lucide-react';
-import { KINDS, MOMENTS, TEST_PREP_SECONDS, TEST_REST_SECONDS, TEST_WORK_SECONDS } from '../data/fitness';
+import { Check, Pause, Play, SkipForward, X } from 'lucide-react';
+import { KINDS, MOMENTS, TEST_LEAD_SECONDS, TEST_ORDER, TEST_REST_SECONDS, TEST_WORK_SECONDS } from '../data/fitness';
 import { actions, useAppData } from '../state/store';
 import type { TestDay } from '../types';
 import { BY_ID, WARMUP } from '../data/exercises';
@@ -25,11 +25,8 @@ function readDraft(key: string): string[] | null {
   }
 }
 
-/** warmup: uppvärmning. ready: före start eller vila. prep: 10 s nedräkning. work: övningen pågår. result: resultatet skrivs in. */
-type Stage = 'warmup' | 'ready' | 'prep' | 'work' | 'result' | 'summary';
-
-/** Räknar man utan tid finns inget att räkna ner till. */
-const firstStage = (index: number): Stage => (MOMENTS[index].kind === 'antal' ? 'work' : 'prep');
+/** warmup: uppvärmning. rest: vila, sedan startar övningen. work: övningen pågår. result: resultatet skrivs in medan vilan räknas. */
+type Stage = 'warmup' | 'rest' | 'work' | 'result' | 'summary';
 
 const primary = 'flex h-14 items-center justify-center gap-2 rounded-3xl bg-accent font-bold text-white disabled:opacity-40';
 
@@ -42,22 +39,31 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
   const saved = (season === data.season ? data.fitness : data.history.find((h) => h.season === season)?.fitness)?.[day];
   const key = draftKey(season, day);
   const [values, setValues] = useState<string[]>(() => readDraft(key) ?? saved?.values.map(String) ?? MOMENTS.map(() => ''));
-  const firstEmpty = values.findIndex((v) => v === '');
-  const [index, setIndex] = useState(Math.max(0, firstEmpty));
-  const [stage, setStage] = useState<Stage>(firstEmpty < 0 ? 'summary' : begin === 'uppvarmning' ? 'warmup' : begin ? firstStage(firstEmpty) : 'ready');
+  const firstEmpty = TEST_ORDER.findIndex((i) => values[i] === '');
+  /** Platsen i testet. index är platsen i de sparade resultaten. */
+  const [place, setPlace] = useState(Math.max(0, firstEmpty));
+  const index = TEST_ORDER[place];
+  // Ett påbörjat test fortsätter med en kort vila, så att man hinner se vad som kommer.
+  const [stage, setStage] = useState<Stage>(firstEmpty < 0 ? 'summary' : begin === 'uppvarmning' ? 'warmup' : begin && !firstEmpty ? 'work' : 'rest');
   /** När nuvarande steg började, och när den senaste vilan började. */
   const [startedAt, setStartedAt] = useState(Date.now);
-  const [restFrom, setRestFrom] = useState<number | null>(null);
+  const [restFrom, setRestFrom] = useState<number | null>(() => (stage === 'rest' ? Date.now() - (TEST_REST_SECONDS - TEST_LEAD_SECONDS) * 1000 : null));
+  /** Står stilla under en paus. */
   const [now, setNow] = useState(Date.now);
+  const pausedAt = useRef<number | null>(null);
+  const [paused, setPaused] = useState(false);
 
   const moment = MOMENTS[index];
   const { task, banner } = KINDS[moment.kind];
   const countdown = moment.kind === 'minut';
-  const last = index === MOMENTS.length - 1;
+  /** Nästa övning utan resultat. Ett test som påbörjades i en äldre version kan ha gjorts i en annan ordning. */
+  const next = TEST_ORDER.findIndex((i, at) => at > place && values[i] === '');
+  const last = next < 0;
   const elapsed = Math.max(0, now - startedAt) / 1000;
   const restLeft = restFrom === null ? 0 : Math.ceil(TEST_REST_SECONDS - (now - restFrom) / 1000);
-  const resting = stage === 'ready' && restLeft > 0;
-  const ticking = stage === 'warmup' || stage === 'prep' || stage === 'work' || (restFrom !== null && stage !== 'summary');
+  /** Stegen som går att pausa. */
+  const active = stage === 'warmup' || stage === 'rest' || stage === 'work';
+  const ticking = (active && !paused) || (stage === 'result' && restFrom !== null);
 
   useWakeLock(stage !== 'summary');
   useEffect(() => stopSpeech, []);
@@ -72,7 +78,39 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
   const pip = (kind: keyof typeof signal) => beeps && signal[kind]();
   const say = (id: 'kor' | 'vila') => voice && void speak(id, beeps ? 0.5 : 0);
 
+  const pause = () => {
+    if (pausedAt.current !== null) return;
+    pausedAt.current = Date.now();
+    setNow(pausedAt.current);
+    setPaused(true);
+  };
+  /** Tiden som gick under pausen räknas inte. */
+  const resume = () => {
+    if (pausedAt.current === null) return;
+    const at = Date.now();
+    const gap = at - pausedAt.current;
+    pausedAt.current = null;
+    setStartedAt((t) => t + gap);
+    setRestFrom((t) => (t === null ? null : t + gap));
+    setNow(at);
+    setPaused(false);
+  };
+
+  // Som i passen: tid räknas inte när appen är i bakgrunden.
+  useEffect(() => {
+    if (!active) return;
+    const onHide = () => document.visibilityState === 'hidden' && pause();
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [active]);
+  // Öppnat utan att man har tryckt på Starta.
+  useEffect(() => {
+    if (!begin && stage === 'rest') pause();
+  }, []);
+
   const enter = (next: Stage, at = Date.now()) => {
+    pausedAt.current = null;
+    setPaused(false);
     setStartedAt(at);
     setNow(at);
     setStage(next);
@@ -80,11 +118,19 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
 
   const start = () => {
     unlockAudio();
-    enter(firstStage(index));
+    enter('work');
   };
 
-  const finish = (seconds: number) => {
-    if (moment.kind === 'tid') setValue(index, String(seconds));
+  /** Fortsätter vilan. Minst tio sekunder återstår alltid, så att nästa övning inte startar oväntat. */
+  const rest = () => {
+    const at = Date.now();
+    const latest = at - (TEST_REST_SECONDS - TEST_LEAD_SECONDS) * 1000;
+    setRestFrom((t) => Math.max(t ?? latest, latest));
+    enter('rest', at);
+  };
+
+  const finish = () => {
+    if (moment.kind === 'tid') setValue(index, String(Math.floor(((pausedAt.current ?? Date.now()) - startedAt) / 1000)));
     enter('result');
     buzz();
     pip('rest');
@@ -95,15 +141,14 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
   // Nedräkning, start och stopp. Varje signal ges en gång.
   const warmIndex = Math.min(WARMUP.length - 1, Math.floor(elapsed / WARMUP_SECONDS));
   const left = stage === 'warmup' ? Math.ceil(WARMUP_SECONDS * WARMUP.length - elapsed)
-    : stage === 'prep' ? Math.ceil(TEST_PREP_SECONDS - elapsed)
+    : stage === 'rest' ? restLeft
     : stage === 'work' && countdown ? Math.ceil(TEST_WORK_SECONDS - elapsed) : undefined;
   const cue = useRef('');
   useEffect(() => {
     if (left === undefined) return;
     if (left <= 0) {
-      if (stage === 'warmup') enter(firstStage(index));
-      else if (stage === 'prep') enter('work');
-      else finish(TEST_WORK_SECONDS);
+      if (stage === 'work') finish();
+      else enter('work');
       return;
     }
     const id = `${index}:${stage}:${left}`;
@@ -124,12 +169,6 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
     pip('start');
     say('kor');
   }, [stage]);
-
-  useEffect(() => {
-    if (restFrom !== null && restLeft === 0 && stage === 'ready') {
-      pip('count');
-    }
-  }, [restLeft === 0, stage]);
 
   const setValue = (i: number, raw: string) => {
     const value = raw.replace(/\D/g, '').slice(0, 4);
@@ -155,8 +194,8 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
       setStage('summary');
       return;
     }
-    setIndex(index + 1);
-    setStage('ready');
+    setPlace(next);
+    rest();
   };
 
   const save = () => {
@@ -167,8 +206,11 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
   };
 
   const abort = async () => {
+    const running = active && !paused;
+    if (running) pause();
     const ok = await askConfirm({ title: 'Avbryta fystestet?', body: 'Ifyllda resultat finns kvar, så att du kan fortsätta senare.', action: 'Avbryt testet' });
     if (ok) onClose();
+    else if (running) resume();
   };
 
   const restart = async () => {
@@ -176,9 +218,9 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
     if (!ok) return;
     clearDraft();
     setValues(MOMENTS.map(() => ''));
-    setIndex(0);
+    setPlace(0);
     setRestFrom(null);
-    setStage('ready');
+    rest();
   };
 
   if (stage === 'summary') {
@@ -187,7 +229,7 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
       <Sheet title={`Fystest · Dag ${day}`} onClose={onClose}>
         <p className="mb-3 text-sm text-muted">Bara du ser resultatet.{!saved && ' Övriga pass går på tid, så där behöver du inte räkna.'}</p>
         <ol className="card divide-y divide-line">
-          {MOMENTS.map((m, i) => (
+          {TEST_ORDER.map((i) => [i, MOMENTS[i]] as const).map(([i, m]) => (
             <li key={m.name} className="flex items-center gap-3 py-2.5 pr-3 pl-4">
               <label htmlFor={`moment-${i}`} className="min-w-0 flex-1 text-sm font-semibold">{m.name}</label>
               <input id={`moment-${i}`} inputMode="numeric" pattern="[0-9]*" value={values[i]} onChange={(e) => setValue(i, e.target.value)}
@@ -207,7 +249,7 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
       <div className="min-w-0">
         <p className="truncate font-bold">Fystest</p>
         <p className="text-xs text-muted">
-          {stage === 'warmup' ? `Övning ${warmIndex + 1} av ${WARMUP.length}` : `Dag ${day} · ${index + 1} av ${MOMENTS.length}`}
+          {stage === 'warmup' ? `Övning ${warmIndex + 1} av ${WARMUP.length}` : `Dag ${day} · ${place + 1} av ${TEST_ORDER.length}`}
         </p>
       </div>
       <SoundToggles />
@@ -216,6 +258,12 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
   const abortButton = (
     <button type="button" data-back onClick={abort} className="card flex h-14 flex-col items-center justify-center text-xs font-semibold">
       <X size={20} strokeWidth={1.75} /> Avbryt
+    </button>
+  );
+  const pauseButton = (
+    <button type="button" onClick={paused ? () => { unlockAudio(); resume(); } : pause}
+      className={`flex h-14 flex-col items-center justify-center text-xs font-semibold ${paused ? 'rounded-3xl bg-ink text-bg' : 'card'}`}>
+      {paused ? <Play size={20} strokeWidth={1.75} /> : <Pause size={20} strokeWidth={1.75} />} {paused ? 'Fortsätt' : 'Pausa'}
     </button>
   );
 
@@ -238,7 +286,7 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
             {last ? 'Visa sammanfattning' : 'Fortsätt'}
           </button>
         </form>
-        <button onClick={() => { setValue(index, ''); setRestFrom(null); setStage('ready'); }} className="h-11 text-sm text-muted underline underline-offset-4">
+        <button onClick={() => { setValue(index, ''); rest(); }} className="h-11 text-sm text-muted underline underline-offset-4">
           Gör om övningen
         </button>
         {/* Tillbakaknappen på Android trycker på den här. */}
@@ -253,45 +301,41 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
     return (
       <div role="dialog" aria-modal="true" aria-label="Uppvärmning" className={`${shell} player gap-2.5`}>
         {header}
-        <PlayerStage kind="warmup" exercise={exercise.id} name={BY_ID[exercise.id].name} playing time={String(seconds)} left={seconds}
+        <PlayerStage kind="warmup" exercise={exercise.id} name={BY_ID[exercise.id].name} playing={!paused} time={String(seconds)} left={seconds}
           progress={(elapsed % WARMUP_SECONDS) / WARMUP_SECONDS} />
-        <div className="grid grid-cols-[1fr_2.6fr] gap-2">
+        <div className="grid grid-cols-[1fr_1fr_1.9fr] gap-2">
           {abortButton}
+          {pauseButton}
           <button onClick={start} className="h-14 rounded-3xl bg-sky-600 font-bold text-white">Hoppa över</button>
         </div>
       </div>
     );
   }
 
-  const time = resting ? clock(restLeft)
-    : moment.kind === 'antal' ? undefined
-    : stage === 'prep' ? String(Math.max(1, left!))
-    : stage === 'work' ? (countdown ? String(Math.max(0, left!)) : clock(Math.floor(elapsed)))
-    : countdown ? String(TEST_WORK_SECONDS) : clock(0);
+  const resting = stage === 'rest';
+  const time = resting ? clock(Math.max(0, restLeft))
+    : countdown ? String(Math.max(0, left!))
+    : moment.kind === 'tid' ? clock(Math.floor(elapsed)) : undefined;
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`Fystest, ${moment.name}`} className={`${shell} player gap-2.5`}>
       {header}
-      <PlayerStage kind={stage === 'ready' ? (resting ? 'rest' : 'ready') : stage} exercise={moment.exercise} name={moment.name}
-        banner={stage === 'work' ? banner : resting ? 'FRIVILLIG VILA' : undefined} task={resting || stage === 'work' ? undefined : task}
-        count={stage === 'work' && moment.unit === 'st'} playing time={time} left={left}
-        progress={stage === 'prep' ? elapsed / TEST_PREP_SECONDS
-          : stage === 'work' && countdown ? elapsed / TEST_WORK_SECONDS
-          : resting ? 1 - restLeft / TEST_REST_SECONDS : undefined}
-        note={resting ? 'Vilan gör att du orkar mer. Starta när du vill.' : stage === 'work' && moment.kind === 'tid' ? 'Tryck på Klar när du inte orkar mer.' : moment.hint} />
+      <PlayerStage kind={resting ? 'rest' : 'work'} exercise={moment.exercise} name={moment.name}
+        banner={resting ? 'FRIVILLIG VILA' : banner} task={resting ? task : undefined}
+        count={!resting && moment.unit === 'st'} playing={!paused} time={time} left={left}
+        progress={resting ? 1 - restLeft / TEST_REST_SECONDS : countdown ? elapsed / TEST_WORK_SECONDS : undefined}
+        note={resting ? (paused ? 'Tryck på Fortsätt när du är redo.' : 'Startar av sig själv när vilan är slut.') : moment.kind === 'tid' ? 'Tryck på Klar när du inte orkar mer.' : moment.hint} />
 
-      {stage === 'ready' && (
-        <button onClick={() => setStage('result')} className="h-9 shrink-0 text-sm text-muted underline underline-offset-4">
+      {resting && (
+        <button onClick={() => { resume(); setStage('result'); }} className="h-9 shrink-0 text-sm text-muted underline underline-offset-4">
           Redan gjord? Skriv in resultatet
         </button>
       )}
-      <div className="grid grid-cols-[1fr_2.6fr] gap-2">
+      <div className="grid grid-cols-[1fr_1fr_1.9fr] gap-2">
         {abortButton}
-        {stage === 'ready' && <button onClick={start} className={primary}><Play size={20} strokeWidth={2} /> Starta {moment.short.toLowerCase()}</button>}
-        {stage === 'prep' && <button onClick={() => setStage('ready')} className="card h-14 font-bold">Stoppa nedräkningen</button>}
-        {stage === 'work' && (
-          <button onClick={() => finish(Math.floor((Date.now() - startedAt) / 1000))}
-            className="flex h-14 items-center justify-center gap-2 rounded-3xl bg-ink font-bold text-bg">
+        {pauseButton}
+        {resting ? <button onClick={start} className={primary}><SkipForward size={20} strokeWidth={2} /> Starta nu</button> : (
+          <button onClick={finish} className="flex h-14 items-center justify-center gap-2 rounded-3xl bg-ink font-bold text-bg">
             <Check size={19} strokeWidth={2} /> Klar
           </button>
         )}

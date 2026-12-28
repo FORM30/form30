@@ -32,6 +32,9 @@ function clip(id: string): Promise<AudioBuffer | null> {
 /** Måste anropas från ett tryck för att iOS ska tillåta ljud. Läser också in klippen. */
 export function unlockAudio() {
   try {
+    // Ljudet spelas ovanpå egen musik. Safari har inställningen. På Android tar Web Audio aldrig över ljudet, till skillnad från <audio>.
+    const session = (navigator as { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'ambient';
     ctx ??= new AudioContext();
     void ctx.resume();
     Object.keys(CLIPS).forEach((id) => void clip(id));

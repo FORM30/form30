@@ -8,7 +8,7 @@ import { getExtraWorkout, getWorkout, isFitnessDay, totalSeconds, WARMUP_SECONDS
 import { EXTRA_NAME } from '../data/activities';
 import { formatDate } from '../logic/date';
 import { BY_ID, chosen, WARMUP, type Exercise } from '../data/exercises';
-import { KINDS, MOMENTS, TEST_MINUTES } from '../data/fitness';
+import { KINDS, MOMENTS, TEST_MINUTES, TEST_ORDER } from '../data/fitness';
 import { actions, useAppData } from '../state/store';
 import { ExerciseModal } from './ExerciseLibrary';
 import { Facts, type Fact } from './Facts';
@@ -21,7 +21,7 @@ export const testFacts = (points = PASS_POINTS): Fact[] => [[String(MOMENTS.leng
 /** Det enda man behöver veta före fystestet. */
 const TEST_INFO: [LucideIcon, string][] = [
   [Hash, 'Räkna själv hur många du klarar.'],
-  [Hourglass, 'Vilan är frivillig. Den gör att du orkar mer.'],
+  [Hourglass, 'Efter vilan startar nästa övning av sig själv.'],
   [Timer, 'Bara fystestet är så här. Övriga pass går på tid.'],
 ];
 export const workoutFacts = (workout: Workout): Fact[] => {
@@ -46,7 +46,7 @@ export function PassSheet({ day, season, mode, today, onStart, onClose }: Props)
   const fitness = !!day && isFitnessDay(mode, day.day, season);
   const workout = day ? getWorkout(mode, day.day, season) : getExtraWorkout(mode);
   const rows = fitness
-    ? MOMENTS.map((m) => ({ id: m.exercise, name: m.name, note: KINDS[m.kind].note }))
+    ? TEST_ORDER.map((i) => MOMENTS[i]).map((m) => ({ id: m.exercise, name: m.name, note: KINDS[m.kind].note }))
     : workout.exercises.map((id) => ({ id, name: BY_ID[chosen(id, easier)].name, note: null }));
   /** Lättare varianter finns inte för fystest och återhämtning. */
   const variants = !fitness && !workout.calm;

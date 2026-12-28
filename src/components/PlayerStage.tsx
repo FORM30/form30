@@ -2,7 +2,7 @@
 import { ExerciseMedia } from './ExerciseMedia';
 import { Sentences } from './Sentences';
 
-export type StageKind = 'warmup' | 'prep' | 'work' | 'rest' | 'ready' | 'cooldown';
+export type StageKind = 'warmup' | 'prep' | 'work' | 'rest' | 'cooldown';
 
 /** veil är texten över animationen. Den är tydligast vid vila, svagare vid uppvärmning och nedräkning. */
 const STYLE: Record<StageKind, { banner: string; fill: string; frame: string; tint: string; veil?: { text: string; layer: string; size: string } }> = {
@@ -15,7 +15,6 @@ const STYLE: Record<StageKind, { banner: string; fill: string; frame: string; ti
     veil: { text: 'VILA', layer: 'bg-red-600/20 text-red-600/75', size: 'text-[clamp(56px,min(30vw,15dvh),168px)] lying:text-[34cqw]' } },
   cooldown: { banner: 'NEDVARVNING', fill: 'bg-sky-600', frame: 'border-sky-600', tint: 'bg-sky-600/10',
     veil: { text: 'VARVA NED', layer: 'bg-sky-600/8 text-sky-600/45', size: 'text-[clamp(40px,13.2vw,74px)] lying:text-[15cqw]' } },
-  ready: { banner: 'STARTA NÄR DU ÄR REDO', fill: 'bg-zinc-700', frame: 'border-zinc-500', tint: 'bg-card' },
 };
 
 /** Fystestet: man räknar själv. */
@@ -29,6 +28,7 @@ interface Props {
   kind: StageKind;
   exercise: string;
   name: string;
+  /** Falskt vid paus. Då stannar animationen och banderollen säger det. */
   playing: boolean;
   /** Det som visas på klockan. Tomt när ingen tid mäts. */
   time?: string;
@@ -58,7 +58,9 @@ export function PlayerStage({ kind, exercise, name, playing, time, left, progres
   const last = left !== undefined && left <= 3 && playing;
   return (
     <>
-      <p className={`${style.fill} rounded-2xl py-2.5 text-center text-xl font-extrabold tracking-wide text-white`}>{calm && kind === 'work' ? 'LUGNT TEMPO' : banner ?? style.banner}</p>
+      <p className={`${playing ? style.fill : 'bg-zinc-600'} rounded-2xl py-2.5 text-center text-xl font-extrabold tracking-wide text-white`}>
+        {!playing ? 'PAUSAT' : calm && kind === 'work' ? 'LUGNT TEMPO' : banner ?? style.banner}
+      </p>
 
       <div className={`${style.frame} player-media relative min-h-0 flex-1 overflow-hidden rounded-3xl border-[3px] bg-card`}>
         <ExerciseMedia id={exercise} playing={playing} rate={resting ? 0.4 : 1} />
@@ -77,7 +79,7 @@ export function PlayerStage({ kind, exercise, name, playing, time, left, progres
       <div className={`${style.frame} ${style.tint} player-clock rounded-3xl border-[3px] px-4 py-3 text-center short:py-2 lying:justify-center`}>
         {resting && <p className="text-xs font-bold tracking-[0.18em] text-red-600 dark:text-red-400">NÄSTA ÖVNING</p>}
         <p className="text-2xl leading-tight font-extrabold short:text-xl">{name}</p>
-        {task && <p className="mt-0.5 text-lg leading-snug font-semibold short:text-base">{task}</p>}
+        {task && <p className="mt-0.5 text-lg leading-snug font-semibold short:text-base tiny:hidden">{task}</p>}
         {kind === 'prep' && <p className="mt-1 text-xs font-bold tracking-[0.18em] text-accent-text dark:text-orange-400">STARTAR OM</p>}
         {time !== undefined && (
           <p key={last ? left : 'steady'} role="timer"

@@ -9,6 +9,7 @@ export interface Moment {
   hint?: string;
 }
 
+/** Resultaten sparas i den här ordningen. Ändra den aldrig, för då hamnar gamla resultat på fel övning. */
 export const MOMENTS: Moment[] = [
   { name: 'Max antal armhävningar', short: 'Armhävningar', exercise: 'armhavningar', unit: 'st', kind: 'antal', hint: 'På tå eller knä, men likadant varje gång.' },
   { name: 'Max antal sit-ups', short: 'Sit-ups', exercise: 'situps', unit: 'st', kind: 'antal' },
@@ -18,16 +19,20 @@ export const MOMENTS: Moment[] = [
   { name: 'Max antal halva burpees', short: 'Halva burpees', exercise: 'halva-burpees', unit: 'st', kind: 'minut' },
 ];
 
-/** note: i listan före start. task: vad man ska göra, före start. banner: samma sak i korthet, medan övningen pågår. */
+/** Ordningen testet görs och visas i, som platser i MOMENTS. Varvar överkropp, ben och bål. */
+export const TEST_ORDER = [0, 3, 2, 4, 1, 5];
+
+/** note: i listan före start. task: vad man ska göra, under vilan före. banner: samma sak i korthet, medan övningen pågår. */
 export const KINDS: Record<Moment['kind'], { note: string; task: string; banner: string }> = {
   antal: { note: 'Antal', task: 'Räkna så många du orkar', banner: 'SÅ MÅNGA DU ORKAR' },
-  minut: { note: 'Antal på 60 s', task: 'Räkna så många du hinner på 60 s', banner: 'SÅ MÅNGA DU HINNER' },
+  minut: { note: 'Antal på 60 s', task: 'Så många du hinner på 60\u00a0s', banner: 'SÅ MÅNGA DU HINNER' },
   tid: { note: 'Tid', task: 'Håll så länge du kan', banner: 'SÅ LÄNGE DU KAN' },
 };
 
-export const TEST_PREP_SECONDS = 10;
 export const TEST_WORK_SECONDS = 60;
-/** Frivillig vila mellan övningarna. Nästa övning startas alltid för hand. Med 90 sekunder tar testet ungefär lika lång tid som ett pass. */
+/** Frivillig vila mellan övningarna. Sedan startar nästa övning. Med 90 sekunder tar testet ungefär lika lång tid som ett pass. */
 export const TEST_REST_SECONDS = 90;
+/** Så lång vila återstår minst när resultatet är inskrivet, så att nästa övning aldrig startar oväntat. */
+export const TEST_LEAD_SECONDS = 10;
 /** Ungefärlig tid utan uppvärmning, räknat på samma sätt som för passen. Kontrolleras i tests/. */
 export const TEST_MINUTES = 15;

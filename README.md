@@ -190,6 +190,8 @@ telefon visas animationen till vänster och klockan till höger (`.player` i `sr
 
 I fystestet räknar man själv. `src/data/fitness.ts` säger hur varje övning mäts: `antal` utan klocka,
 `minut` på 60 sekunder eller `tid` när appen tar tiden. Där ändras även den frivilliga vilan.
+`TEST_ORDER` är ordningen man gör övningarna i. Ordningen i `MOMENTS` är den som resultaten sparas i och får inte ändras.
+Efter vilan startar nästa övning av sig själv, utan extra nedräkning. Alla pass och test går att pausa.
 Vilan är 90 sekunder för att testet ska ta cirka 15 minuter (`TEST_MINUTES`), lika länge som ett pass.
 
 ## Tillbakaknappen på Android
@@ -204,6 +206,9 @@ På iPhone finns ingen sådan knapp, så där är inget ändrat.
 Rösten säger bara Kör och Vila: `kor.mp3` och `vila.mp3` i `src/assets/rost/`. De är gjorda
 med rösten Lisa (Piper, `sv_SE-lisa-medium`). Byt ut en fil med samma namn för att ändra
 ljudet, till exempel mot en egen inspelning. Tonerna finns i `src/utils/audio.ts`.
+
+Ljudet ska aldrig pausa musik från en annan app. Därför spelas allt med Web Audio. Använd inte `<audio>` eller `<video>`
+med ljud, för då tar Chrome på Android över ljudet från till exempel Spotify. I Safari sätts `audioSession` till `ambient`.
 
 ## Utmärkelser
 

@@ -5,7 +5,7 @@ import type { Nav } from '../nav';
 import { ADVANCE_DAYS, canRecord, type SeasonState } from '../logic/scoring';
 import { WeekSteps } from '../components/WeekSteps';
 import { PROGRAM_DAYS, TEST_DAYS, testDays } from '../logic/program';
-import { MOMENTS } from '../data/fitness';
+import { MOMENTS, TEST_ORDER } from '../data/fitness';
 import { improvement, withBaseline } from '../logic/fitness';
 import { addDays, formatDate, todayKey } from '../logic/date';
 import { computeStats, timeline, extraSessions } from '../logic/stats';
@@ -159,7 +159,7 @@ function History({ data }: { data: AppData }) {
             </tr>
           </thead>
           <tbody>
-            {MOMENTS.map((moment, i) => (
+            {TEST_ORDER.map((i) => [i, MOMENTS[i]] as const).map(([i, moment]) => (
               <tr key={moment.name} className="border-b border-line last:border-0">
                 <th className="py-3 pl-4 text-left text-[13px] leading-tight font-medium">
                   {moment.short}{moment.unit === 's' && ' (s)'}
