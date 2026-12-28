@@ -22,7 +22,8 @@ const STYLE: Record<StageKind, { banner: string; fill: string; frame: string; ti
 const COUNT = { text: 'RÄKNA', layer: 'bg-green-600/8 text-green-700/60 dark:text-green-400/65', size: 'text-[clamp(56px,min(22.5vw,15dvh),124px)] lying:text-[25cqw]' };
 const SWAP = { text: 'BYT SIDA', layer: 'bg-green-600/15 text-green-700/75 dark:text-green-400/80', size: 'text-[clamp(44px,15.5vw,86px)] lying:text-[17.5cqw]' };
 
-export const shell = 'safe-top safe-bottom app-height fixed inset-x-0 top-0 z-40 mx-auto flex max-w-[520px] flex-col bg-bg px-4';
+/** Täcker hela skärmen. Innehållet är högst 488 px brett. */
+export const shell = 'safe-top safe-bottom app-height fixed inset-x-0 top-0 z-40 flex flex-col bg-bg px-[max(16px,calc(50%-244px))]';
 
 interface Props {
   kind: StageKind;
@@ -80,7 +81,7 @@ export function PlayerStage({ kind, exercise, name, playing, time, left, progres
         {kind === 'prep' && <p className="mt-1 text-xs font-bold tracking-[0.18em] text-accent-text dark:text-orange-400">STARTAR OM</p>}
         {time !== undefined && (
           <p key={last ? left : 'steady'} role="timer"
-            className={`player-time ${time.length > 3 ? 'text-[clamp(64px,min(26vw,17dvh),128px)]' : 'text-[clamp(72px,min(34vw,17dvh),168px)]'} leading-none font-extrabold tabular-nums ${last ? 'tick' : ''}`}>
+            className={`player-time ${time.length > 3 ? 'text-[clamp(64px,min(26vw,17dvh),128px)]' : 'player-seconds text-[clamp(72px,min(34vw,17dvh),168px)]'} leading-none font-extrabold tabular-nums ${last ? 'tick' : ''}`}>
             <span>{time}</span>
           </p>
         )}

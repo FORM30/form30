@@ -293,7 +293,7 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
 
   return (
     <div role="dialog" aria-modal="true" aria-label={title} className="app-height fixed inset-x-0 top-0 z-50 flex flex-col bg-bg">
-      <div className="safe-top mx-auto w-full max-w-[460px] px-4">
+      <div className="safe-top mx-auto w-full max-w-[492px] px-4">
         <div className="flex h-11 items-center justify-between">
           {back ? <button data-back aria-label="Tillbaka" onClick={back} className="card grid size-11 place-items-center"><ArrowLeft size={20} strokeWidth={1.75} /></button>
             : <p className="text-[22px] leading-none font-extrabold tracking-tight">FORM <span className="text-accent">30</span></p>}

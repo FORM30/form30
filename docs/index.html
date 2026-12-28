@@ -9,6 +9,18 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="FORM 30" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="description" content="30 dagar med korta pass hemma. 15 minuter om dagen, utan utrustning. Samla poäng och följ varandra i topplistan." />
+    <!-- Förhandsvisningen när länken delas. Bilden ligger i public/media/dela.png. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FORM 30" />
+    <meta property="og:title" content="FORM 30: 15 minuter om dagen i 30 dagar" />
+    <meta property="og:description" content="Korta pass hemma, utan utrustning. Samla poäng och följ varandra i topplistan." />
+    <meta property="og:image" content="https://form30.github.io/form30/media/dela.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FORM 30. 30 dagar hemma, 15 minuter om dagen." />
+    <meta property="og:locale" content="sv_SE" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
@@ -18,9 +30,13 @@
           document.documentElement.dataset.appearance = 'morkt';
         }
       } catch (e) {}
+      // Telefoner hålls stående. En surfplatta får användas åt båda hållen.
+      if (Math.min(screen.width, screen.height) >= 600) {
+        document.querySelector('link[rel="manifest"]')?.setAttribute('href', './manifest-platta.webmanifest');
+      }
     </script>
-    <script type="module" crossorigin src="./assets/index-D8I5vt--.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DAygOjr9.css">
+    <script type="module" crossorigin src="./assets/index-Bnh9xhZH.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-UGMsM0pl.css">
   </head>
   <body>
     <div id="root"></div>

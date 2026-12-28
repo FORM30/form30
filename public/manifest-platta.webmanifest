@@ -1,0 +1,22 @@
+{
+  "name": "FORM 30",
+  "short_name": "FORM 30",
+  "description": "30 dagar · Kroppsvikt & Förbränning",
+  "lang": "sv",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f4f1",
+  "theme_color": "#f5f4f1",
+  "related_applications": [{ "platform": "webapp", "url": "https://form30.github.io/form30/manifest-platta.webmanifest" }],
+  "shortcuts": [
+    { "name": "Dagens pass", "url": "./?pass", "icons": [{ "src": "genvag-pass.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Registrera steg", "url": "./?steg", "icons": [{ "src": "genvag-steg.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Topplistan", "url": "./?topplista", "icons": [{ "src": "genvag-lista.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

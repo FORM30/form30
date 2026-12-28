@@ -5,6 +5,7 @@ import { actions, restoreCount } from '../state/store';
 import { ADVANCE_DAYS, LATE_POINTS, MAX_DAY_POINTS, MAX_STEP_POINTS, PASS_POINTS, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
 import { getWorkout, isFitnessDay, PROGRAM_DAYS } from '../logic/program';
 import { addDays, formatDate, todayKey } from '../logic/date';
+import { TEST_MINUTES } from '../data/fitness';
 import { missedDays, timeline } from '../logic/stats';
 import { Frame } from '../components/Frame';
 import { InfoButton } from '../components/InfoButton';
@@ -24,7 +25,7 @@ export function TrainTab({ data, season, nav }: Props) {
   const day = season.today >= 1 && season.today <= PROGRAM_DAYS ? season.days[season.today - 1] : null;
 
   return (
-    <div className="flex flex-1 flex-col gap-3 short:gap-2">
+    <div className="flex flex-1 flex-col gap-3 short:gap-2 wide:grid wide:flex-none wide:grid-cols-2 wide:items-start wide:*:first:row-span-2">
       <TodayCard data={data} season={season} nav={nav} />
       <StepsCard key={`${day?.date}:${restoreCount()}`} data={data} season={season} />
       <PointsCard pass={day?.passPoints ?? 0} steps={day?.stepPoints ?? 0} />
@@ -67,7 +68,7 @@ function BeforeStart({ data, season, nav }: Props) {
   return (
     <Frame eyebrow={left === 1 ? '1 dag kvar' : `${left} dagar kvar`} done={!!first.done} title={`Start ${formatDate(data.startDate)}`}
       text={first.done ? 'Dag 1 är redan klar.'
-        : `Dag 1 är ${test ? 'ett fystest på cirka 20 minuter' : `passet ${getWorkout(data.mode, 1, data.season).name}`}. Du kan göra det ${early}.`}>
+        : `Dag 1 är ${test ? `ett fystest på cirka ${TEST_MINUTES} minuter` : `passet ${getWorkout(data.mode, 1, data.season).name}`}. Du kan göra det ${early}.`}>
       {first.done === 'test'
         ? <button className={secondary} onClick={() => nav.openTest(1)}>Visa resultat</button>
         : <button className={first.done ? secondary : primary} onClick={() => nav.openPass(first.date)}>Se dag 1</button>}

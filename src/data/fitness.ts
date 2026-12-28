@@ -27,5 +27,7 @@ export const KINDS: Record<Moment['kind'], { note: string; task: string; banner:
 
 export const TEST_PREP_SECONDS = 10;
 export const TEST_WORK_SECONDS = 60;
-/** Frivillig vila mellan övningarna. Nästa övning startas alltid för hand. */
-export const TEST_REST_SECONDS = 120;
+/** Frivillig vila mellan övningarna. Nästa övning startas alltid för hand. Med 90 sekunder tar testet ungefär lika lång tid som ett pass. */
+export const TEST_REST_SECONDS = 90;
+/** Ungefärlig tid utan uppvärmning, räknat på samma sätt som för passen. Kontrolleras i tests/. */
+export const TEST_MINUTES = 15;

@@ -6,7 +6,10 @@ export const PREVIEW = import.meta.env.MODE === 'preview';
 const agent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
 /** iPhone och iPad. Nyare iPad uppger sig vara Mac men har pekskärm. */
 export const isApple = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
-export const isAndroid = /Android/.test(agent);
+/** Stora surfplattor uppger i Chrome och Samsungs webbläsare att de är Linux-datorer. Processorn och pekskärmen avslöjar dem. */
+export const hiddenAndroid = (userAgent: string, platform: string, touchPoints: number): boolean =>
+  /X11; Linux/.test(userAgent) && /^Linux (arm|aarch)/.test(platform) && touchPoints > 0;
+export const isAndroid = /Android/.test(agent) || (!!agent && hiddenAndroid(agent, navigator.platform, navigator.maxTouchPoints));
 export const isPhone = isApple || isAndroid;
 /** Som platsen heter på telefonen. */
 export const homeScreen = isAndroid ? 'startskärmen' : 'hemskärmen';

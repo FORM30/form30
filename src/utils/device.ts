@@ -29,7 +29,7 @@ export function describe(agent: string, hints: Hints = {}, newApple = false): st
     const ios = safari ?? (system?.[1] === '18' && newApple ? '26 eller senare' : system ? `${system[1]}.${system[2]}` : '');
     return [phone ?? 'iPad', `iOS ${ios}`.trim(), browser ?? ''].filter(Boolean);
   }
-  if (/Android/.test(agent)) {
+  if (isAndroid || /Android/.test(agent)) {
     // "Android 10; K" är en utfyllnad som Chrome skickar i stället för de riktiga värdena.
     const [, old, model] = /Android (\d+)[^;)]*; ([^;)]+)/.exec(agent) ?? [];
     const real = !!model && model !== 'K';

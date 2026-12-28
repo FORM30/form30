@@ -1,5 +1,5 @@
-const VERSION = "7460bec6e6";
-const ASSETS = ["./","./apple-touch-icon.png","./assets/index-D8I5vt--.js","./assets/index-DAygOjr9.css","./assets/kor-Ce_M2XKN.mp3","./assets/lottie_light-Doukn9sy.js","./assets/vila-ImkHEyo0.mp3","./icon-192.png","./icon-512.png","./icon.svg","./index.html","./manifest.webmanifest"];
+const VERSION = "b5bec8da6f";
+const ASSETS = ["./","./apple-touch-icon.png","./assets/index-Bnh9xhZH.js","./assets/index-UGMsM0pl.css","./assets/kor-Ce_M2XKN.mp3","./assets/lottie_light-DM_xoao2.js","./assets/vila-ImkHEyo0.mp3","./genvag-lista.png","./genvag-pass.png","./genvag-steg.png","./icon-192.png","./icon-512.png","./icon.svg","./index.html","./manifest-platta.webmanifest","./manifest.webmanifest"];
 const CACHE = `form30-${VERSION}`;
 
 // En ny version hämtas i bakgrunden och väntar tills appen ber om den.
@@ -23,8 +23,9 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   // Databasanrop och strömmad media går alltid direkt till nätet.
   if (request.method !== 'GET' || request.headers.has('range') || new URL(request.url).origin !== location.origin) return;
+  // Genvägarna på ikonen har ett tillägg i adressen, men är samma sida.
   event.respondWith(
-    caches.match(request).then((hit) => hit || fetch(request).catch(() => (request.mode === 'navigate' ? caches.match('./') : Response.error()))),
+    caches.match(request, { ignoreSearch: request.mode === 'navigate' }).then((hit) => hit || fetch(request).catch(() => (request.mode === 'navigate' ? caches.match('./') : Response.error()))),
   );
 });
 

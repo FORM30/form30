@@ -23,8 +23,9 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   // Databasanrop och strömmad media går alltid direkt till nätet.
   if (request.method !== 'GET' || request.headers.has('range') || new URL(request.url).origin !== location.origin) return;
+  // Genvägarna på ikonen har ett tillägg i adressen, men är samma sida.
   event.respondWith(
-    caches.match(request).then((hit) => hit || fetch(request).catch(() => (request.mode === 'navigate' ? caches.match('./') : Response.error()))),
+    caches.match(request, { ignoreSearch: request.mode === 'navigate' }).then((hit) => hit || fetch(request).catch(() => (request.mode === 'navigate' ? caches.match('./') : Response.error()))),
   );
 });
 

@@ -17,6 +17,7 @@ import { isUnread, listFeedback } from './sync/feedback';
 import { connected } from './sync/supabase';
 import { startBackButton, topDialog } from './utils/backButton';
 import { onOpenFeedback, wantsFeedback } from './utils/notice';
+import { launch } from './utils/launch';
 import { insideApp } from './utils/platform';
 import { rememberTab, takeTab } from './utils/updates';
 import { pushSupport, savePush } from './utils/push';
@@ -78,7 +79,7 @@ export function App() {
   const season = computeSeason(data, today);
   /** Öppnad från en notis om ny feedback. */
   const [inbox, setInbox] = useState(wantsFeedback);
-  const [tab, showTab] = useState<TabId>(() => (inbox ? 'profil' : (takeTab() as TabId | null) ?? 'trana'));
+  const [tab, showTab] = useState<TabId>(() => (inbox ? 'profil' : launch === 'topplista' ? 'deltagare' : (takeTab() as TabId | null) ?? 'trana'));
   /** Flikarna man kom från, varje flik högst en gång. */
   const trail = useRef<TabId[]>([]);
   const [unread, setUnread] = useUnread(!!data.account);
@@ -86,8 +87,11 @@ export function App() {
   const [test, setTest] = useState<{ day: TestDay; season: number; late: number; start?: 'uppvarmning' | 'direkt' } | null>(null);
   const [library, setLibrary] = useState(false);
   const [training, setTraining] = useState(false);
-  /** Översikten: ett datum eller Extra pass. */
-  const [overview, setOverview] = useState<string | null>(null);
+  /** Översikten: ett datum eller Extra pass. Genvägen Dagens pass öppnar den direkt, om passet inte redan är gjort. */
+  const [overview, setOverview] = useState<string | null>(() => {
+    const day = season.days[Math.max(season.today, 1) - 1];
+    return launch === 'pass' && data.seenWelcome && !session && !day?.done ? day?.date ?? null : null;
+  });
   const [diploma, setDiploma] = useState<number | null>(null);
   /** Öppnad inne i en annan app, till exempel Messenger. */
   const [outside, setOutside] = useState(!!insideApp);
@@ -100,6 +104,7 @@ export function App() {
     void startAccount().then(startSync);
     // Telefonen kan ha bytt prenumeration sedan sist.
     if (getData().push.on) void savePush();
+    if (launch === 'steg') document.getElementById('steps')?.focus();
   }, []);
 
   const setTab = (next: TabId) => {
@@ -190,7 +195,7 @@ export function App() {
   return (
     <div className="app-height fixed inset-x-0 top-0 flex flex-col overflow-hidden">
       <main ref={main} className="safe-top flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto flex min-h-full max-w-[460px] flex-col px-4 pb-[calc(env(safe-area-inset-bottom,0px)+88px)]">
+        <div className="mx-auto flex min-h-full max-w-[460px] flex-col px-4 pb-[calc(env(safe-area-inset-bottom,0px)+88px)] wide:max-w-[964px]">
           <TopBar streak={season.streak} />
           {tab === 'trana' && <TrainTab data={data} season={season} nav={nav} />}
           {tab === 'schema' && <ScheduleTab data={data} season={season} nav={nav} />}

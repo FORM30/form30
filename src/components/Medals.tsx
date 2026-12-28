@@ -24,8 +24,8 @@ export function MedalGrid({ stats }: { stats: Stats }) {
   const earned = MEDALS.reduce((sum, m) => sum + levelOf(m, stats), 0);
   return (
     <>
-      <p className="text-sm text-muted"><b className="text-ink">{earned}</b> av {total} valörer. Tryck på en utmärkelse för att se kraven.</p>
-      <ul className="grid grid-cols-3 gap-2">
+      <p className="text-sm text-muted wide:[column-span:all]"><b className="text-ink">{earned}</b> av {total} valörer. Tryck på en utmärkelse för att se kraven.</p>
+      <ul className="grid grid-cols-3 gap-2 wide:grid-cols-6 wide:[column-span:all]">
         {MEDALS.map((medal) => {
           const level = levelOf(medal, stats);
           const value = medal.value(stats);

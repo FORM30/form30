@@ -29,8 +29,8 @@ interface Props {
 export function ProgressTab(props: Props) {
   const [sub, setSub] = useState<(typeof SUBTABS)[number]>('Översikt');
   return (
-    <div className="space-y-3">
-      <div role="tablist" aria-label="Utveckling" className="grid grid-cols-3 gap-1.5 py-1">
+    <div className="space-y-3 wide:columns-2 wide:gap-3 wide:*:break-inside-avoid">
+      <div role="tablist" aria-label="Utveckling" className="grid grid-cols-3 gap-1.5 py-1 wide:[column-span:all]">
         {SUBTABS.map((item) => (
           <button key={item} role="tab" aria-selected={item === sub} onClick={() => setSub(item)}
             className={`h-10 rounded-full text-sm font-semibold ${item === sub ? 'bg-ink text-bg' : 'border border-line bg-card text-muted'}`}>
@@ -149,7 +149,7 @@ function History({ data }: { data: AppData }) {
   if (!TEST_DAYS.some((d) => fitness[d])) return null;
   return (
     <>
-      <h2 className="pt-2 font-bold">Resultat</h2>
+      <h2 className="pt-2 font-bold wide:break-before-column">Resultat</h2>
       <div className="card overflow-hidden">
         <table className="w-full table-fixed text-sm">
           <thead>

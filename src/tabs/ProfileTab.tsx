@@ -146,7 +146,7 @@ export function ProfileTab({ data, onOpenLibrary, unread, onUnread, inbox, onInb
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 wide:columns-2 wide:gap-3 wide:*:break-inside-avoid">
       <form onSubmit={save} className="card p-4">
         <label htmlFor="name" className="font-bold">{data.account ? 'Namn i topplistan' : 'Användarnamn'}</label>
         <div className="mt-2 flex gap-2">
@@ -191,7 +191,7 @@ export function ProfileTab({ data, onOpenLibrary, unread, onUnread, inbox, onInb
       {sheet === 'guide' && <Welcome replay onClose={close} />}
       {sheet === 'installera' && <InstallGuide onClose={close} />}
 
-      <h2 className="pt-2 font-bold">Regler &amp; FAQ</h2>
+      <h2 className="pt-2 font-bold wide:break-after-avoid">Regler &amp; FAQ</h2>
       <section className="card overflow-hidden">
         <LinkRow icon={MessageSquare} label="Lämna feedback" value={unread ? `${unread} att läsa` : undefined} onClick={() => setSheet('feedback')} />
       </section>

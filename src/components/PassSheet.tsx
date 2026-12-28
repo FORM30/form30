@@ -8,7 +8,7 @@ import { getExtraWorkout, getWorkout, isFitnessDay, totalSeconds, WARMUP_SECONDS
 import { EXTRA_NAME } from '../data/activities';
 import { formatDate } from '../logic/date';
 import { BY_ID, chosen, WARMUP, type Exercise } from '../data/exercises';
-import { KINDS, MOMENTS } from '../data/fitness';
+import { KINDS, MOMENTS, TEST_MINUTES } from '../data/fitness';
 import { actions, useAppData } from '../state/store';
 import { ExerciseModal } from './ExerciseLibrary';
 import { Facts, type Fact } from './Facts';
@@ -17,7 +17,7 @@ import { Sentences } from './Sentences';
 import { Sheet } from './Sheet';
 import { StartOptions } from './SoundToggles';
 
-export const testFacts = (points = PASS_POINTS): Fact[] => [[String(MOMENTS.length), 'Övningar'], ['ca 20 min', 'Tid'], [`${points} p`, 'Poäng']];
+export const testFacts = (points = PASS_POINTS): Fact[] => [[String(MOMENTS.length), 'Övningar'], [`ca ${TEST_MINUTES} min`, 'Tid'], [`${points} p`, 'Poäng']];
 /** Det enda man behöver veta före fystestet. */
 const TEST_INFO: [LucideIcon, string][] = [
   [Hash, 'Räkna själv hur många du klarar.'],

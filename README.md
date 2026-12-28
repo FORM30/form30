@@ -48,6 +48,27 @@ för sig, skild från Safari. Därför skapas kontot först i appen. På Android
 webbläsaren den installerades från. `adopt` i `src/state/store.ts` gör att två öppna fönster aldrig
 skriver över varandra.
 
+När länken delas visas en bild och en kort text. De står i `index.html` (`og:`) och bilden är
+`public/media/dela.png`, 1200 × 630. Messenger och Facebook sparar förhandsvisningen per adress. "Bjud in"
+under Deltagare delar därför `?inbjudan`, som öppnar samma app men alltid får den nya bilden. Ange inte
+`og:url`, för då används den sparade. Har bilden bytts kan den gamla rensas på
+developers.facebook.com/tools/debug med Scrape Again. Texten i inbjudan står i `src/utils/invite.ts`.
+
+## Genvägar på ikonen
+
+Håller man inne ikonen på Android visas Dagens pass, Registrera steg och Topplistan. De står i
+`shortcuts` i båda manifesten och tas om hand i `src/utils/launch.ts`. Android visar högst tre. En ändring
+når telefoner som redan har appen inom något dygn, när appen är stängd och telefonen laddas på wifi.
+iPhone har inga sådana genvägar för webbappar.
+
+## Surfplatta
+
+Vyerna är desamma som på telefonen men förstoras så att de fyller skärmen (`zoom` i `src/index.css`).
+Liggande får flikarna två spalter (`wide:`) och spelaren bild och klocka bredvid varandra (`lying:`).
+Telefoner hålls stående. Surfplattor får `manifest-platta.webmanifest`, där skärmen får rotera. Ändra alltid
+båda manifesten. Stora surfplattor från Samsung uppger att de är Linux-datorer och känns igen med
+`hiddenAndroid` i `src/utils/platform.ts`.
+
 ## Pushnotiser
 
 1. Lägg in raderna `VAPID_SUBJECT` (appens https-adress), `CRON_SECRET` (en lång slumpad
@@ -162,6 +183,7 @@ telefon visas animationen till vänster och klockan till höger (`.player` i `sr
 
 I fystestet räknar man själv. `src/data/fitness.ts` säger hur varje övning mäts: `antal` utan klocka,
 `minut` på 60 sekunder eller `tid` när appen tar tiden. Där ändras även den frivilliga vilan.
+Vilan är 90 sekunder för att testet ska ta cirka 15 minuter (`TEST_MINUTES`), lika länge som ett pass.
 
 ## Tillbakaknappen på Android
 

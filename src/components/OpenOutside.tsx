@@ -50,7 +50,7 @@ export function OpenOutside({ host, user, onStay }: { host: string; user?: strin
   ];
   return (
     <div role="dialog" aria-modal="true" aria-label={`Öppna FORM 30 i ${browser}`} className="app-height fixed inset-x-0 top-0 z-50 flex flex-col bg-bg">
-      <div className="safe-top mx-auto flex w-full max-w-[460px] items-center px-4">
+      <div className="safe-top mx-auto flex w-full max-w-[492px] items-center px-4">
         <p className="flex h-11 items-center text-[22px] leading-none font-extrabold tracking-tight">FORM&nbsp;<span className="text-accent">30</span></p>
       </div>
       <div className="flex-1 overflow-y-auto overscroll-contain px-4">

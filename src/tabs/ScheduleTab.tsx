@@ -46,7 +46,7 @@ export function ScheduleTab({ data, season, nav }: Props) {
   const tests: number[] = testDays(data.mode, data.season);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 wide:columns-2 wide:gap-3 wide:*:break-inside-avoid">
       <StartDate key={data.startDate} startDate={data.startDate} onChange={() => setPicked(null)} />
 
       <section aria-label="Kalender" className="rounded-3xl bg-dark p-3 text-white">

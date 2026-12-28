@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 export function Sheet({ title, eyebrow, onClose, top, children }: { title: string; eyebrow?: string; onClose(): void; top?: ReactNode; children: ReactNode }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={title} className="app-height fixed inset-x-0 top-0 z-40 flex flex-col bg-bg">
-      <div className="safe-top mx-auto flex w-full max-w-[460px] items-center justify-between gap-3 px-4 pb-3">
+      <div className="safe-top mx-auto flex w-full max-w-[492px] items-center justify-between gap-3 px-4 pb-3">
         <div className="min-w-0">
           {eyebrow && <p className="text-[13px] leading-tight font-bold text-accent-text">{eyebrow}</p>}
           <h2 className="text-xl font-bold tracking-tight">{title}</h2>

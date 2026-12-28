@@ -2,7 +2,11 @@
 
 @custom-variant short (@media (max-height: 700px));
 @custom-variant tiny (@media (max-height: 600px));
-@custom-variant lying (@media (orientation: landscape) and (max-height: 500px));
+/* wide: liggande surfplatta. Flikarna får två spalter. lying: spelaren med bild och klocka bredvid varandra, även på en liggande telefon. */
+@custom-variant wide (@media (orientation: landscape) and (min-width: 900px) and (any-pointer: coarse));
+@custom-variant lying {
+  @media (orientation: landscape) and (max-height: 500px), (orientation: landscape) and (min-width: 900px) and (any-pointer: coarse) { @slot; }
+}
 @custom-variant dark (&:where([data-appearance='morkt'] *));
 
 :root {
@@ -73,8 +77,22 @@
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* Liggande telefon under passet: animationen till vänster, klockan och knapparna till höger. */
-@media (orientation: landscape) and (max-height: 500px) {
+/*
+ * Surfplatta: samma vyer som på telefonen, uppförstorade så att de fyller skärmen och går att läsa på håll.
+ * Stående: 8,7, 11 och 13 tum och uppåt. Liggande: två spalter på 460 px ska få plats på bredden.
+ * Förstoringen ligger på html, för annars skalar Safari texten men inte avstånden.
+ */
+@media (any-pointer: coarse) and (orientation: portrait) and (min-width: 600px) and (min-height: 880px) { html { zoom: 1.2; } }
+@media (any-pointer: coarse) and (orientation: portrait) and (min-width: 760px) and (min-height: 1000px) { html { zoom: 1.5; } }
+@media (any-pointer: coarse) and (orientation: portrait) and (min-width: 900px) and (min-height: 1300px) { html { zoom: 1.7; } }
+/* Inte på iPad: Safari räknar cqw i spelaren dubbelt när sidan är förstorad. */
+@supports not (-webkit-touch-callout: none) {
+  @media (any-pointer: coarse) and (orientation: landscape) and (min-width: 1180px) and (min-height: 640px) { html { zoom: 1.2; } }
+  @media (any-pointer: coarse) and (orientation: landscape) and (min-width: 1366px) and (min-height: 780px) { html { zoom: 1.4; } }
+}
+
+/* Liggande telefon eller surfplatta under passet: animationen till vänster, klockan och knapparna till höger. */
+@media (orientation: landscape) and (max-height: 500px), (orientation: landscape) and (min-width: 900px) and (any-pointer: coarse) {
   .player {
     max-width: none;
     padding-left: calc(50% + 8px);
@@ -93,6 +111,10 @@
   .player > .player-clock { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .player-time { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
   .player-time > span { font-size: max(32px, min(100cqh, 30cqw)); }
+}
+/* Sekunderna får ta mer plats på en surfplatta. */
+@media (orientation: landscape) and (min-width: 900px) and (any-pointer: coarse) {
+  .player-seconds > span { font-size: min(100cqh, 54cqw); }
 }
 @media (orientation: landscape) and (max-height: 340px) {
   .player-note { display: none; }

@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { EXERCISES, BY_ID, CALM, EASIER, easierId, WARMUP } from '../src/data/exercises';
 import { teamTotals, weekExtras } from '../src/logic/team';
@@ -6,10 +8,11 @@ import { stepPoints, canRecord, computeSeason, pointsForPass, standing } from '.
 import { addDays, calendarDates, isoWeek, periodTitle, weekdayIndex, todayKey } from '../src/logic/date';
 import { weeklyStepAverages } from '../src/logic/steps';
 import { FAQ } from '../src/data/faq';
-import { KINDS, MOMENTS, TEST_REST_SECONDS, TEST_WORK_SECONDS } from '../src/data/fitness';
+import { KINDS, MOMENTS, TEST_MINUTES, TEST_PREP_SECONDS, TEST_REST_SECONDS, TEST_WORK_SECONDS } from '../src/data/fitness';
 import { MOVES } from '../src/data/moves';
 import { describe as describeDevice } from '../src/utils/device';
-import { hostApp, outsideLink } from '../src/utils/platform';
+import { readLaunch } from '../src/utils/launch';
+import { hiddenAndroid, hostApp, outsideLink } from '../src/utils/platform';
 import { together } from '../src/utils/text';
 import { BONES, size, sub, type Limb, type V } from '../src/logic/figure';
 import { baseline, improvement, withBaseline } from '../src/logic/fitness';
@@ -415,16 +418,63 @@ describe('länken öppnad inne i en annan app', () => {
   });
 });
 
+describe('surfplatta, genvägar och delad länk', () => {
+  const file = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+  const manifest = (name: string) => JSON.parse(file(`public/${name}`));
+  it('känner igen en surfplatta som uppger sig vara en Linux-dator', () => {
+    const agent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/31.0 Chrome/148.0.0.0 Safari/537.36';
+    expect(hiddenAndroid(agent, 'Linux armv81', 5)).toBe(true);
+    expect(hiddenAndroid(agent, 'Linux aarch64', 10)).toBe(true);
+    expect(hiddenAndroid(agent, 'Linux x86_64', 10)).toBe(false);
+    expect(hiddenAndroid(agent, 'Linux armv81', 0)).toBe(false);
+    expect(hiddenAndroid('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32', 10)).toBe(false);
+  });
+  it('läser genvägen ur adressen', () => {
+    expect(['?pass', '?steg', '?topplista'].map(readLaunch)).toEqual(['pass', 'steg', 'topplista']);
+    expect(['', '?inbjudan', '?installera', '?passet=1'].map(readLaunch)).toEqual([null, null, null, null]);
+  });
+  it('har genvägar som appen förstår och ikoner som finns', () => {
+    const { shortcuts, icons } = manifest('manifest.webmanifest');
+    expect(shortcuts).toHaveLength(3);
+    for (const { url } of shortcuts) expect(readLaunch(url.slice(url.indexOf('?')))).not.toBeNull();
+    for (const { src } of [...icons, ...shortcuts.flatMap((s: { icons: unknown[] }) => s.icons)]) expect(existsSync(new URL(`../public/${src}`, import.meta.url))).toBe(true);
+  });
+  it('skiljer surfplattans manifest bara i att skärmen får rotera', () => {
+    const { orientation, related_applications: phoneApps, ...phone } = manifest('manifest.webmanifest');
+    const { related_applications: tabletApps, ...tablet } = manifest('manifest-platta.webmanifest');
+    expect(orientation).toBe('portrait');
+    expect(tablet).toEqual(phone);
+    expect([phoneApps[0].url, tabletApps[0].url].map((u: string) => u.split('/').pop())).toEqual(['manifest.webmanifest', 'manifest-platta.webmanifest']);
+  });
+  it('har en bild när länken delas, i den storlek som anges', () => {
+    const html = file('index.html');
+    const meta = (name: string) => html.match(new RegExp(`property="og:${name}" content="([^"]+)"`))?.[1];
+    expect(meta('image')).toBe('https://form30.github.io/form30/media/dela.png');
+    const png = readFileSync(new URL('../public/media/dela.png', import.meta.url));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)].map(String)).toEqual([meta('image:width'), meta('image:height')]);
+    // Med og:url hämtar Facebook den gamla, sparade förhandsvisningen även för inbjudan.
+    expect(html).not.toContain('og:url');
+  });
+});
+
 describe('fystest och kalender', () => {
+  it('fystestet tar ungefär lika lång tid som ett pass', () => {
+    // 20 armhävningar à 2 s, 30 sit-ups à 2,5 s och planka i 70 s. Resultaten skrivs in under vilan, det sista och sparandet tar 15 s.
+    const work = { antal: 0, tid: TEST_PREP_SECONDS + 70, minut: TEST_PREP_SECONDS + TEST_WORK_SECONDS };
+    const active = MOMENTS.reduce((sum, m) => sum + work[m.kind], 20 * 2 + 30 * 2.5 + 15);
+    const total = (active + (MOMENTS.length - 1) * TEST_REST_SECONDS) / 60;
+    expect(Math.abs(total - TEST_MINUTES)).toBeLessThan(1);
+    expect(TEST_MINUTES).toBe(totalSeconds(getWorkout('vuxen', 2)) / 60);
+  });
   it('säger när man ska räkna själv och har två minuters frivillig vila', () => {
     expect(MOMENTS.map((m) => `${m.short}: ${KINDS[m.kind].note}`)).toEqual([
       'Armhävningar: Antal', 'Sit-ups: Antal', 'Planka: Tid', 'Knäböj: Antal på 60 s', 'Utfall: Antal på 60 s', 'Halva burpees: Antal på 60 s',
     ]);
     // Bara plankan mäts i sekunder. I de andra räknar man.
     expect(MOMENTS.filter((m) => m.unit === 's').map((m) => m.kind)).toEqual(['tid']);
-    expect([TEST_REST_SECONDS, TEST_WORK_SECONDS]).toEqual([120, 60]);
+    expect([TEST_REST_SECONDS, TEST_WORK_SECONDS]).toEqual([90, 60]);
     const text = FAQ.find((item) => item.icon === 'test')!.body.join(' ');
-    expect(text).toContain('**2 minuter**');
+    expect(text).toContain('**90 sekunder**');
     expect(text).toContain('**Bara fystestet**');
   });
   it('räknar förbättring mot föregående test', () => {
