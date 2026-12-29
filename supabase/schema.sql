@@ -302,6 +302,40 @@ create or replace function public.form30_account_remove(p_key text) returns void
 language sql security definer set search_path = ''
 as $$ delete from public.form30_backups where key_hash = public.form30_hash(p_key); $$;
 
+-- Hur ofta appen används: en rad per konto och dag. Räknas när telefonen hämtar kontots uppgifter, vilket även
+-- äldre versioner av appen gör varje gång de öppnas. En ny gång räknas efter en halvtimmes uppehåll.
+create table if not exists public.form30_visits (
+  username text not null references public.form30_accounts (username) on delete cascade,
+  day      date not null,
+  visits   integer not null default 1,
+  last_at  timestamptz not null default now(),
+  primary key (username, day)
+);
+alter table public.form30_visits enable row level security;
+revoke all on public.form30_visits from anon, authenticated;
+
+-- Får aldrig hindra att uppgifter sparas eller hämtas, så alla fel ignoreras.
+create or replace function public.form30_visit(p_key text, p_opened boolean) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user text;
+  v_day  date := (now() at time zone 'Europe/Stockholm')::date;
+begin
+  select a.username into v_user from public.form30_accounts a where a.key_hash = public.form30_hash(p_key);
+  if v_user is null then
+    return;
+  end if;
+  insert into public.form30_visits as v (username, day) values (v_user, v_day)
+  on conflict (username, day) do update
+    set visits = v.visits + case when p_opened and v.last_at < now() - interval '30 minutes' then 1 else 0 end, last_at = now();
+  delete from public.form30_visits v where v.username = v_user and v.day <= v_day - 30;
+exception when others then
+  return;
+end;
+$$;
+revoke all on function public.form30_visit(text, boolean) from public, anon, authenticated;
+
 -- Sparar bara om telefonen har sett den senaste versionen. Ger det nya versionsnumret,
 -- eller 0 när en annan enhet hann före. Telefonen hämtar då, slår ihop och försöker igen.
 create or replace function public.form30_backup_save(p_key text, p_rev integer, p_payload text) returns integer
@@ -313,16 +347,22 @@ begin
   update public.form30_backups set payload = p_payload, rev = rev + 1, updated_at = now()
   where key_hash = public.form30_hash(p_key) and rev = p_rev
   returning rev into v_rev;
+  if v_rev is not null then
+    perform public.form30_visit(p_key, false);
+  end if;
   return coalesce(v_rev, 0);
 end;
 $$;
 
 -- Innehållet skickas bara om det är nyare än det telefonen redan har. Null när kontot saknas.
 create or replace function public.form30_backup_load(p_key text, p_known integer) returns jsonb
-language sql stable security definer set search_path = ''
+language plpgsql security definer set search_path = ''
 as $$
-  select jsonb_build_object('rev', b.rev, 'payload', case when b.rev <> p_known then b.payload end)
-  from public.form30_backups b where b.key_hash = public.form30_hash(p_key);
+begin
+  perform public.form30_visit(p_key, true);
+  return (select jsonb_build_object('rev', b.rev, 'payload', case when b.rev <> p_known then b.payload end)
+    from public.form30_backups b where b.key_hash = public.form30_hash(p_key));
+end;
 $$;
 
 revoke all on function public.form30_hash(text) from public, anon, authenticated;
@@ -655,6 +695,24 @@ as $$
     where public.form30_leader(p_key)
   ) x;
 $$;
+
+-- Vem som använder appen och hur ofta de senaste sju dagarna. Innan räkningen började gäller när kontot senast sparades.
+create or replace function public.form30_usage(p_key text) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.last_at desc, x.username), '[]')
+  from (
+    select a.username,
+      coalesce((select min(p.name) from public.form30_participants p where p.id in (select public.form30_member_rows(a.username))), a.username) as name,
+      greatest(b.updated_at, (select max(v.last_at) from public.form30_visits v where v.username = a.username)) as last_at,
+      coalesce((select jsonb_agg(jsonb_build_object('day', v.day, 'visits', v.visits) order by v.day desc)
+        from public.form30_visits v where v.username = a.username and v.day > current_date - 8), '[]') as days
+    from public.form30_accounts a join public.form30_backups b on b.key_hash = a.key_hash
+    where public.form30_leader(p_key)
+  ) x;
+$$;
+revoke all on function public.form30_usage(text) from public;
+grant execute on function public.form30_usage(text) to anon, authenticated;
 
 -- Tar bort kontot, den sparade kopian, raden i topplistan, hejarop, notiser och personens feedback.
 create or replace function public.form30_member_remove(p_key text, p_user text) returns void

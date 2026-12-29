@@ -142,6 +142,14 @@ kontot, den krypterade kopian, raden i topplistan, hejarop, notiser och personen
 Raden kopplas till kontot när telefonen sparar den (`key` i `form30_save`, kolumnen `participant`).
 Det som är loggat ligger kvar i personens egen telefon och följer med om ett nytt konto skapas där.
 
+## Användning
+
+Den som ansvarar för gruppen ser under Profil, Konto, "Visa användningen" vem som använder appen och hur ofta de
+senaste sju dagarna. Appen hämtar kontots uppgifter varje gång den öppnas (`form30_backup_load`), och då räknar
+databasen upp `form30_visits`, en rad per konto och dag. Det gäller även telefoner med en äldre version. En ny gång
+räknas efter en halvtimmes uppehåll. Raderna tas bort efter 30 dagar och när kontot raderas. Inget om vad som görs i
+appen sparas.
+
 ## Säsongsbyte
 
 Efter dag 30 börjar nästa säsong av sig själv och inget nollställs. Streaken och veckans

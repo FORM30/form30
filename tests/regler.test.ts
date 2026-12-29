@@ -26,6 +26,7 @@ import { diplomaData, finishedSeasons } from '../src/logic/diploma';
 import { decrypt, encrypt, formatCode, newCode, parse, readCode, serialize, storageKey } from '../src/logic/backup';
 import { checkSignup, derive, loginName } from '../src/logic/account';
 import { merge, same } from '../src/logic/merge';
+import { groupUsage, moment, weekUsage, type Usage } from '../src/logic/usage';
 import * as timer from '../src/logic/timer';
 import { rank } from '../src/logic/ranking';
 import type { AppData, Mode } from '../src/types';
@@ -145,6 +146,24 @@ describe('passupplägg', () => {
   });
   it('har ingen vila efter sista övningen', () => {
     expect(buildPhases(getWorkout('vuxen', 2)).at(-1)!.kind).toBe('work');
+  });
+});
+
+describe('användning', () => {
+  const at = (day: string, time: string) => new Date(`${day}T${time}:00`).toISOString();
+  const person = (username: string, last: string, days: Usage['days']): Usage => ({ username, name: username, last_at: last, days });
+  const anna = person('anna', at('2027-01-05', '21:40'), [{ day: '2027-01-05', visits: 3 }, { day: '2027-01-02', visits: 1 }, { day: '2026-12-29', visits: 5 }]);
+  const bo = person('bo', at('2026-12-28', '20:22'), []);
+  it('räknar de senaste sju dagarna', () => {
+    expect(groupUsage([anna, bo], '2027-01-05')).toEqual({ today: 1, week: 1 });
+    expect(weekUsage(anna, '2027-01-05')).toEqual({ days: 2, visits: 4, dots: [false, false, false, true, false, false, true] });
+    expect(groupUsage([bo], '2026-12-29')).toEqual({ today: 0, week: 1 });
+    expect(weekUsage(bo, '2026-12-29')).toEqual({ days: 0, visits: 0, dots: Array(7).fill(false) });
+  });
+  it('skriver när appen senast användes', () => {
+    expect(moment(anna.last_at, '2027-01-05')).toBe('i dag 21:40');
+    expect(moment(anna.last_at, '2027-01-06')).toBe('i går 21:40');
+    expect(moment(bo.last_at, '2027-01-05')).toBe('28 dec 20:22');
   });
 });
 

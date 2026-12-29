@@ -1,5 +1,5 @@
-const VERSION = "4f3f3ff5d2";
-const ASSETS = ["./","./apple-touch-icon.png","./assets/index-C8OnINsD.js","./assets/index-yELTF6Hn.css","./assets/kor-Ce_M2XKN.mp3","./assets/lottie_light-DXnbI6_x.js","./assets/vila-ImkHEyo0.mp3","./genvag-lista.png","./genvag-pass.png","./genvag-steg.png","./icon-192.png","./icon-512.png","./icon.svg","./index.html","./manifest-platta.webmanifest","./manifest.webmanifest"];
+const VERSION = "a6ca429873";
+const ASSETS = ["./","./apple-touch-icon.png","./assets/index-BXsEmCy2.js","./assets/index-DyGacs9_.css","./assets/kor-Ce_M2XKN.mp3","./assets/lottie_light-WdGuekfr.js","./assets/vila-ImkHEyo0.mp3","./genvag-lista.png","./genvag-pass.png","./genvag-steg.png","./icon-192.png","./icon-512.png","./icon.svg","./index.html","./manifest-platta.webmanifest","./manifest.webmanifest"];
 const CACHE = `form30-${VERSION}`;
 
 // En ny version hämtas i bakgrunden och väntar tills appen ber om den.

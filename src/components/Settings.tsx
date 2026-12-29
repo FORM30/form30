@@ -16,6 +16,7 @@ import { canVibrate, insideApp, isApple } from '../utils/platform';
 import { disablePush, enablePush, pushSupport, savePush, type PushSupport } from '../utils/push';
 import { askConfirm, showMessage } from './overlays';
 import { Sheet } from './Sheet';
+import { UsageSheet } from './UsageSheet';
 
 const wide = 'flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold disabled:opacity-40';
 
@@ -281,6 +282,7 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
   const [working, setWorking] = useState(false);
   const [leader, setLeader] = useState(false);
   const [startOver, setStartOver] = useState(false);
+  const [usage, setUsage] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const { account } = data;
   useEffect(() => void isLeader().then(setLeader), []);
@@ -384,6 +386,11 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
       {account && leader && (
         <>
           <section className="card mt-3 p-4">
+            <h3 className="font-bold">Användning</h3>
+            <p className="mt-1 text-sm text-muted">Vem som använder appen och hur ofta. Bara du ser det här valet.</p>
+            <button onClick={() => setUsage(true)} className={`${wide} mt-3 bg-field`}>Visa användningen</button>
+          </section>
+          <section className="card mt-3 p-4">
             <h3 className="font-bold">Nollställ bara mig</h3>
             <p className="mt-1 text-sm text-muted">Raderar det du själv har loggat. Kontot ligger kvar och de andra påverkas inte.</p>
             <button onClick={() => setStartOver(true)} className={`${wide} mt-3 bg-red-600/10 text-red-600 dark:text-red-400`}>Nollställ bara mig</button>
@@ -393,6 +400,7 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
         </>
       )}
       {startOver && <StartOver onClose={() => setStartOver(false)} />}
+      {usage && <UsageSheet onClose={() => setUsage(false)} />}
 
       {account && (
         <>
