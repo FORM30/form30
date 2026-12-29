@@ -17,15 +17,15 @@ export function topDialog(): HTMLElement | null {
     .sort((a, b) => level(a) - level(b)).at(-1) ?? null;
 }
 
-/** goBack svarar false när det inte finns något att backa till. Då stänger nästa tryck appen. */
-export function startBackButton(goBack: () => boolean, onLeave: () => void): () => void {
+/** goBack svarar false när det inte finns något att backa till. Då stänger nästa tryck appen. leaves: tillbaka lämnar sidan direkt. */
+export function startBackButton(goBack: () => boolean, onLeave: () => void, leaves: () => boolean): () => void {
   if (!isAndroid || PREVIEW) return () => {};
   let at = position();
   let leaving = false;
 
   const fill = (event: Event) => {
     // Rutorna stängs med ett tryck från koden nedan. Det räknas inte.
-    if (!event.isTrusted) return;
+    if (!event.isTrusted || leaves()) return;
     for (at = position(); at < STEPS;) history.pushState({ form30: ++at }, '');
   };
   const onPop = () => {

@@ -13,7 +13,7 @@ import { saveFile } from '../utils/download';
 import { clearDrafts } from '../utils/drafts';
 import { drawCode } from '../utils/codeImage';
 import { canVibrate, insideApp, isApple } from '../utils/platform';
-import { disablePush, enablePush, pushSupport, savePush, type PushSupport } from '../utils/push';
+import { disablePush, enablePush, pushSupport, savePush, usePermission, type PushSupport } from '../utils/push';
 import { askConfirm, showMessage } from './overlays';
 import { PasswordInput } from './PasswordInput';
 import { Sheet } from './Sheet';
@@ -60,6 +60,7 @@ const SUPPORT: Record<Exclude<PushSupport, 'redo'>, string> = {
 export function NotificationSettings({ onClose }: { onClose(): void }) {
   const { push, reminderTime, weekReport, name } = useAppData();
   const [support, setSupport] = useState(pushSupport);
+  const allowed = usePermission() === 'granted';
   const [working, setWorking] = useState(false);
   const [leader, setLeader] = useState(false);
   useEffect(() => void isLeader().then(setLeader), []);
@@ -86,7 +87,7 @@ export function NotificationSettings({ onClose }: { onClose(): void }) {
   return (
     <Sheet title="Notiser" onClose={onClose}>
       <Group>
-        <Toggle label="Pushnotiser" text="Visas även när appen är stängd" on={push.on && support === 'redo'} disabled={support !== 'redo' || working} onChange={(on) => void master(on)} />
+        <Toggle label="Pushnotiser" text="Visas även när appen är stängd" on={push.on && allowed && support === 'redo'} disabled={support !== 'redo' || working} onChange={(on) => void master(on)} />
       </Group>
       {support !== 'redo' && <p className="px-1 pt-2 text-xs text-muted">{SUPPORT[support]}</p>}
       <h3 className="mt-5 mb-2 text-sm font-bold">Det här vill jag få</h3>

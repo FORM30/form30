@@ -10,6 +10,7 @@ import { AccountSettings, LinkRow, NotificationSettings, SoundSettings, StartOve
 import { FeedbackSheet } from '../components/FeedbackSheet';
 import { Welcome } from '../components/Welcome';
 import { homeScreen, isInstalled, PREVIEW } from '../utils/platform';
+import { usePermission } from '../utils/push';
 import { together } from '../utils/text';
 import { showMessage, showSaved } from '../components/overlays';
 
@@ -128,6 +129,7 @@ interface Props {
 
 export function ProfileTab({ data, onOpenLibrary, unread, onUnread, inbox, onInboxOpened }: Props) {
   const [name, setName] = useState(data.name);
+  const allowed = usePermission() === 'granted';
   const [sheet, setSheet] = useState<'notiser' | 'ljud' | 'konto' | 'lage' | 'utseende' | 'installera' | 'guide' | 'omstart' | 'feedback' | null>(null);
   const close = () => setSheet(null);
   /** Räknas upp av notisen, så att en inkorg som redan är öppen hämtas på nytt. */
@@ -163,7 +165,7 @@ export function ProfileTab({ data, onOpenLibrary, unread, onUnread, inbox, onInb
 
       <section className="card divide-y divide-line overflow-hidden">
         <LinkRow icon={CircleUserRound} label="Konto" value={data.account?.user} onClick={() => setSheet('konto')} />
-        <LinkRow icon={Bell} label="Notiser" value={data.push.on ? 'På' : 'Av'} onClick={() => setSheet('notiser')} />
+        <LinkRow icon={Bell} label="Notiser" value={data.push.on && allowed ? 'På' : 'Av'} onClick={() => setSheet('notiser')} />
         <LinkRow icon={Volume2} label="Ljud och pass" onClick={() => setSheet('ljud')} />
         <LinkRow icon={UserRound} label="Träningsläge" value={data.mode === 'vuxen' ? 'Vuxen (15 min)' : 'Barn (10 min)'} onClick={() => setSheet('lage')} />
         <LinkRow icon={SunMoon} label="Utseende" value={data.theme === 'morkt' ? 'Mörkt' : 'Ljust'} onClick={() => setSheet('utseende')} />

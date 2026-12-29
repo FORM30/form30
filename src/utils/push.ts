@@ -1,4 +1,5 @@
 /* Pushnotiser. Kräver databasen, HTTPS och en service worker. */
+import { useSyncExternalStore } from 'react';
 import { storageKey } from '../logic/backup';
 import { getData } from '../state/store';
 import { connected, rpc } from '../sync/supabase';
@@ -16,13 +17,40 @@ export function pushSupport(): PushSupport {
   return Notification.permission === 'denied' ? 'nekad' : 'redo';
 }
 
+function followPermission(listener: () => void): () => void {
+  let status: PermissionStatus | undefined;
+  let closed = false;
+  document.addEventListener('visibilitychange', listener);
+  navigator.permissions?.query({ name: 'notifications' }).then((found) => {
+    if (closed) return;
+    status = found;
+    status.addEventListener('change', listener);
+    listener();
+  }, () => {});
+  return () => {
+    closed = true;
+    document.removeEventListener('visibilitychange', listener);
+    status?.removeEventListener('change', listener);
+  };
+}
+/**
+ * Telefonens eget svar, som gäller före valet i appen. Android glömmer det när appen tas bort och installeras på nytt.
+ * Valet i appen finns då kvar, men inga notiser kommer.
+ */
+export const usePermission = (): NotificationPermission =>
+  useSyncExternalStore(followPermission, () => ('Notification' in window ? Notification.permission : 'denied'));
+
 const decode = (key: string) =>
   Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
+/** Frågan i appen och bytet av tillstånd kan be om en prenumeration samtidigt. Då räcker det med en. */
+let creating: Promise<PushSubscription> | null = null;
 async function subscription(create: boolean): Promise<PushSubscription | null> {
-  const registration = await navigator.serviceWorker.ready;
-  return (await registration.pushManager.getSubscription())
-    ?? (create ? registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: decode(PUBLIC_KEY) }) : null);
+  const { pushManager } = await navigator.serviceWorker.ready;
+  const found = await pushManager.getSubscription();
+  if (found || !create) return found;
+  creating ??= pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: decode(PUBLIC_KEY) }).finally(() => { creating = null; });
+  return creating;
 }
 
 /** Skickar prenumerationen och valen till databasen. */

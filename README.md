@@ -113,6 +113,10 @@ telefonen kan ta emot notiser.
 
 Byt inte VAPID-nycklar senare. Då måste alla slå på notiser igen.
 
+Android glömmer tillståndet när appen tas bort och installeras på nytt. Valet ligger kvar i appen men inga notiser
+kommer. Därför visar Profil "På" bara när telefonen också tillåter dem (`usePermission` i `src/utils/push.ts`), och
+`ReminderDialog.tsx` frågar en gång om de ska slås på igen.
+
 Funktionen skickar till alla samtidigt. Databasen väntar bara några sekunder på svaret, och en mottagare som
 inte svarar får inte stoppa de andra.
 

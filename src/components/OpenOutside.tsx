@@ -46,7 +46,7 @@ export function OpenOutside({ host, user, onStay }: { host: string; user?: strin
     <>Tryck på <strong>Öppna i {browser}</strong>. Får du en fråga väljer du <strong>{isApple ? 'Öppna' : 'Fortsätt'}</strong>.</>,
     isApple ? <>Lägg till appen på {homeScreen}.</> : <>Tryck på <strong>Installera appen</strong>.</>,
     user ? <>Öppna appen och logga in som <strong>{user}</strong>. Allt du har sparat följer med.</>
-      : <>Öppna appen och skapa ditt konto.</>,
+      : <>Öppna appen och skapa ditt konto, eller logga in om du redan har ett.</>,
   ];
   return (
     <div role="dialog" aria-modal="true" aria-label={`Öppna Fysstark i ${browser}`} className="app-height fixed inset-x-0 top-0 z-50 flex flex-col bg-bg">

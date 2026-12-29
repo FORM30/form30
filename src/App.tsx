@@ -20,9 +20,9 @@ import { connected } from './sync/supabase';
 import { startBackButton, topDialog } from './utils/backButton';
 import { onOpenFeedback, wantsFeedback } from './utils/notice';
 import { launch } from './utils/launch';
-import { asksInstall, insideApp } from './utils/platform';
+import { asksInstall, insideApp, isInstalled } from './utils/platform';
 import { rememberTab, takeTab } from './utils/updates';
-import { pushSupport, savePush } from './utils/push';
+import { pushSupport, savePush, usePermission } from './utils/push';
 import { readFinished, readRunning } from './utils/drafts';
 import { InstallPage } from './components/Install';
 import { Welcome } from './components/Welcome';
@@ -103,14 +103,19 @@ export function App() {
   const sync = useSync();
   const saving = useSaving();
   const main = useRef<HTMLElement>(null);
+  /** Notiserna är valda i appen men telefonen har glömt tillståndet. */
+  const permission = usePermission();
+  const lostPush = permission === 'default' && data.push.on;
 
   useEffect(() => {
     // Kontots uppgifter hämtas först, så att topplistan inte får gamla värden.
     void startAccount().then(startSync);
-    // Telefonen kan ha bytt eller tappat sin prenumeration sedan sist, till exempel om notiserna har varit blockerade.
-    if (getData().push.on) void savePush(pushSupport() === 'redo' && Notification.permission === 'granted');
     if (launch === 'steg') document.getElementById('steps')?.focus();
   }, []);
+  // Telefonen kan ha bytt eller tappat sin prenumeration sedan sist, till exempel om notiserna har varit blockerade.
+  useEffect(() => {
+    if (getData().push.on) void savePush(pushSupport() === 'redo' && permission === 'granted');
+  }, [permission]);
 
   const setTab = (next: TabId) => {
     if (next !== tab) trail.current = [...trail.current.filter((t) => t !== next && t !== tab), tab];
@@ -128,7 +133,10 @@ export function App() {
   };
   const back = useRef(goBack);
   back.current = goBack;
-  useEffect(() => startBackButton(() => back.current(), () => showMessage('Tryck en gång till för att stänga appen.')), []);
+  /** På installationssidan och inne i Messenger finns inget att backa i. Där går tillbaka direkt till föregående sida. */
+  const leaves = useRef(false);
+  leaves.current = outside || installing;
+  useEffect(() => startBackButton(() => back.current(), () => showMessage(`Tryck en gång till för att ${isInstalled() ? 'stänga appen' : 'lämna sidan'}.`), () => leaves.current), []);
   useEffect(() => onOpenFeedback(() => {
     showTab('profil');
     setInbox(true);
@@ -204,7 +212,7 @@ export function App() {
     finishedSeasons(data, today).filter((s) => complete(s) || s === shownDiploma).forEach(actions.markDiplomaSeen);
     setDiploma(null);
   };
-  const askReminder = quiet && shownDiploma === undefined && !data.seenReminder && !data.push.on && season.passes > 0 && pushSupport() === 'redo';
+  const askReminder = quiet && shownDiploma === undefined && pushSupport() === 'redo' && (lostPush || (!data.seenReminder && !data.push.on && season.passes > 0));
 
   return (
     <div className="app-height fixed inset-x-0 top-0 flex flex-col overflow-hidden">
@@ -242,7 +250,7 @@ export function App() {
         <WeekReport data={data} today={today} onClose={() => actions.markWeekSeen(report)}
           rows={[...sync.rows.filter((r) => r.id !== selfId && r.name), buildRow(data, selfId, today)]} />
       )}
-      {askReminder && <ReminderDialog />}
+      {askReminder && <ReminderDialog again={lostPush} />}
       {welcome && !outside && !installing && <Welcome onClose={() => setTab('trana')} />}
       {installing && <InstallPage onStay={() => setInstalling(false)} />}
       {outside && <OpenOutside host={insideApp!} user={data.account?.user} onStay={() => setOutside(false)} />}

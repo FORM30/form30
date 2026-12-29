@@ -84,7 +84,7 @@ function useView(): View {
   if (installed) {
     return {
       title: ready ? 'Appen är installerad' : 'Appen installeras',
-      text: ready ? 'Öppna den, så kommer du rätt direkt.' : 'Det tar oftast några sekunder. Vänta kvar här.',
+      text: ready ? 'Öppna den, så kommer du rätt direkt.' : 'Det kan ta upp till en minut. Vänta kvar här.',
       steps: [
         { text: 'Installera appen.', state: ready ? 'klar' : 'nu' },
         { text: 'Öppna den.', help: ready ? nextTime : 'Knappen här nere byts när installationen är klar.', state: ready ? 'nu' : undefined },
