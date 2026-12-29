@@ -7,8 +7,9 @@ import { WeekSteps } from '../components/WeekSteps';
 import { PROGRAM_DAYS, TEST_DAYS, testDays } from '../logic/program';
 import { MOMENTS, TEST_ORDER } from '../data/fitness';
 import { improvement, withBaseline } from '../logic/fitness';
-import { addDays, formatDate, todayKey } from '../logic/date';
+import { addDays, formatDate, isoWeek, todayKey } from '../logic/date';
 import { computeStats, timeline, extraSessions } from '../logic/stats';
+import { weeklyStepAverages } from '../logic/steps';
 import { MedalGrid } from '../components/Medals';
 import { Statistics } from '../components/Statistics';
 import { BodyLog } from '../components/BodyLog';
@@ -59,6 +60,8 @@ function Overview({ data, season, nav }: Props) {
 
   const today = todayKey();
   const days = timeline(data, today);
+  /** Samma snitt som i topplistans Steg. */
+  const weekSteps = weeklyStepAverages(data, today)[isoWeek(today).id] ?? 0;
   return (
     <>
       <section className="rounded-3xl bg-dark p-5 text-white">
@@ -68,15 +71,15 @@ function Overview({ data, season, nav }: Props) {
       </section>
       <div className="grid grid-cols-2 gap-3">
         <section className="card p-4">
-          <p className="text-xs text-muted">Stegbank denna vecka</p>
-          <p className="mt-1 text-xl font-extrabold tabular-nums">{season.stepBank > 0 ? '+' : ''}{season.stepBank.toLocaleString('sv-SE')} steg</p>
+          <p className="text-xs text-muted">Veckans stegsnitt</p>
+          <p className="mt-1 text-xl font-extrabold tabular-nums">{weekSteps.toLocaleString('sv-SE')} steg</p>
         </section>
         <button onClick={nav.openTraining} className="card p-4 text-left">
           <p className="text-xs text-muted">Extra träning</p>
           <p className="mt-1 text-xl font-extrabold tabular-nums">{extraSessions(data).length} pass</p>
         </button>
       </div>
-      <WeekSteps all={days} stepBank={season.stepBank} />
+      <WeekSteps all={days} />
       <Statistics stats={computeStats(data, today)} days={days} />
       <button onClick={exportReport} className="card flex h-13 w-full items-center justify-center gap-2 font-semibold">
         <Download size={18} strokeWidth={1.75} /> Exportera Månadsrapport (PNG)

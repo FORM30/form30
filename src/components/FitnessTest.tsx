@@ -10,9 +10,8 @@ import { signal, speak, stopSpeech, unlockAudio } from '../utils/audio';
 import { canVibrate } from '../utils/platform';
 import { useWakeLock } from '../utils/wakeLock';
 import { askConfirm, showSaved } from './overlays';
-import { PlayerStage, shell } from './PlayerStage';
+import { PlayerStage, shell, StageHeader } from './PlayerStage';
 import { Sheet } from './Sheet';
-import { SoundToggles } from './SoundToggles';
 
 const draftKey = (season: number, day: TestDay) => `form30:fystest:${season}:${day}`;
 
@@ -242,15 +241,8 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
   }
 
   const header = (
-    <div className="flex items-center justify-between gap-2">
-      <div className="min-w-0">
-        <p className="truncate font-bold">Fystest</p>
-        <p className="text-xs text-muted">
-          {stage === 'warmup' ? `Övning ${warmIndex + 1} av ${WARMUP.length}` : `Dag ${day} · ${place + 1} av ${TEST_ORDER.length}`}
-        </p>
-      </div>
-      <SoundToggles />
-    </div>
+    <StageHeader name={`Fystest · Dag ${day}`} place={stage === 'warmup' ? ['Uppvärmning', `Övning ${warmIndex + 1} av ${WARMUP.length}`]
+      : [`Övning ${place + 1} av ${TEST_ORDER.length}`]} />
   );
   const abortButton = (
     <button type="button" data-back onClick={abort} className="card flex h-14 flex-col items-center justify-center text-xs font-semibold">

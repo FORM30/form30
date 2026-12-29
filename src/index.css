@@ -107,7 +107,7 @@
   }
   .player > .player-media {
     container-type: size;
-    top: calc(env(safe-area-inset-top, 0px) + 66px);
+    top: calc(env(safe-area-inset-top, 0px) + 72px);
     bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   }
   .player > .player-clock { flex: 1; min-height: 0; display: flex; flex-direction: column; }

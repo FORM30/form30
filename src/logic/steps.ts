@@ -3,7 +3,7 @@ import { addDays, isoWeek } from './date';
 import { PROGRAM_DAYS } from './program';
 
 /**
- * Snitt av faktiska steg per dag och kalendervecka, utan tak och utan Stegbank.
+ * Snitt av faktiska steg per dag och kalendervecka, utan tak.
  * Dagens steg räknas först när de är sparade. Passerade dagar utan steg räknas som 0.
  */
 export function weeklyStepAverages(data: AppData, today: string): Record<string, number> {

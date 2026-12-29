@@ -1,6 +1,7 @@
 /* Den gemensamma visningen i träningspasset och fystestet: banderoll, animation och stor klocka. */
 import { ExerciseMedia } from './ExerciseMedia';
 import { Sentences } from './Sentences';
+import { SoundToggles } from './SoundToggles';
 
 export type StageKind = 'warmup' | 'prep' | 'work' | 'rest' | 'cooldown';
 
@@ -23,6 +24,19 @@ const SWAP = { text: 'BYT SIDA', layer: 'bg-green-600/15 text-green-700/75 dark:
 
 /** Täcker hela skärmen. Innehållet är högst 488 px brett. */
 export const shell = 'safe-top safe-bottom app-height fixed inset-x-0 top-0 z-40 flex flex-col bg-bg px-[max(16px,calc(50%-244px))]';
+
+/** Överst i spelaren: passets namn och, stort, var i passet man är. Raderna får plats bredvid tal och pip även på smala skärmar. */
+export function StageHeader({ name, place }: { name: string; place: string[] }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0 text-[clamp(18px,5.6vw,24px)] leading-[1.14] font-extrabold whitespace-nowrap tabular-nums tiny:text-lg tiny:leading-[19px] lying:text-lg lying:leading-[19px]">
+        <p className="truncate pb-0.5 text-xs leading-[14px] font-semibold text-muted tiny:pb-0 lying:pb-0">{name}</p>
+        {place.map((line) => <p key={line}>{line}</p>)}
+      </div>
+      <SoundToggles />
+    </div>
+  );
+}
 
 interface Props {
   kind: StageKind;

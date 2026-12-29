@@ -307,33 +307,43 @@ function sidePlank(t: number): Figure {
 
 /* ---------- Burpees ---------- */
 
-interface Key { at: number; hip: [number, number]; lean: number; hand: [number, number]; foot: [number, number]; tip: number; /** Halva avståndet mellan händerna. */ gap: number }
-const key = (at: number, hip: Key['hip'], lean: number, hand: Key['hand'], foot: Key['foot'], tip: number, gap = 9): Key =>
-  ({ at, hip, lean, hand, foot, tip, gap });
-/** Händerna möts över huvudet. */
-const CLAP = 1.5;
+interface Key { at: number; hip: [number, number]; lean: number; foot: [number, number]; tip: number }
+const key = (at: number, hip: Key['hip'], lean: number, foot: Key['foot'], tip: number): Key => ({ at, hip, lean, foot, tip });
 
-const GROUND: [number, number] = [HAND_X, HAND];
 const STAND_X = HAND_X - 27;
-const stand = (at: number) => key(at, [STAND_X, 57.8], 1, [STAND_X + 4, 57], [STAND_X, ANKLE], 100);
-const crouch = (at: number) => key(at, [STAND_X - 11, 25], 66, GROUND, [STAND_X, ANKLE + 3], 118);
-const hop = (at: number) => key(at, [HAND_X - 37, 36], 82, GROUND, [STAND_X - 32, 19], 150);
-const high = (at: number) => key(at, [HIGH.pelvis[0], HIGH.pelvis[1]], 70.6, GROUND, [0, PLANK_ANKLE], 165);
+const stand = (at: number) => key(at, [STAND_X, 57.8], 1, [STAND_X, ANKLE], 100);
+const crouch = (at: number) => key(at, [STAND_X - 11, 25], 66, [STAND_X, ANKLE + 3], 118);
+const hop = (at: number) => key(at, [HAND_X - 37, 36], 82, [STAND_X - 32, 19], 150);
+const high = (at: number) => key(at, [HIGH.pelvis[0], HIGH.pelvis[1]], 70.6, [0, PLANK_ANKLE], 165);
 const LOW = plankBody(15);
-const low = (at: number) => key(at, [LOW.pelvis[0], LOW.pelvis[1]], 87.4, GROUND, [0, PLANK_ANKLE], 165);
-/** Armarna förs ut och upp i en båge. */
-const armsUp = (at: number) => key(at, [STAND_X, 57.5], 2, [STAND_X + 14, 104], [STAND_X, ANKLE], 105, 38);
-const jump = (at: number) => key(at, [STAND_X, 80], 0, [STAND_X + 3, 153], [STAND_X, 26], 162, CLAP);
+const low = (at: number) => key(at, [LOW.pelvis[0], LOW.pelvis[1]], 87.4, [0, PLANK_ANKLE], 165);
+/** Upprätt, på väg upp i hoppet och efter landningen. */
+const upright = (at: number) => key(at, [STAND_X, 57.5], 2, [STAND_X, ANKLE], 105);
+const jump = (at: number) => key(at, [STAND_X, 80], 0, [STAND_X, 26], 162);
 
-const keyed = (keys: Key[]) => (t: number): Figure => {
+/** Tider för armarna: händerna når golvet, lämnar det igen och möts över huvudet. */
+interface Reach { down: number; up: number; clap: [number, number] }
+/** Händerna står i golvet mellan down och up. Däremellan svingar armarna framåt och upp till en klapp, och samma väg ner. */
+function burpeeArms(b: Body, t: number, { down, up, clap: [from, to] }: Reach): Pair<Limb<V>> {
+  const floor = smooth(0.4 * down, down, t) * (1 - smooth(up, up + 0.06, t));
+  // Armens riktning från axeln: 180 är nedåt, 90 framåt och 0 uppåt.
+  const angle = curve([0, down, up + 0.02, from, to], [178, 172, 172, 3, 3], t);
+  const gap = curve([0, down, up + 0.02, (up + from) / 2, from, to, (to + 1) / 2], [10, 9, 9, 13, 1.5, 1.5, 13], t);
+  return both((i, s) => {
+    // Nästan raka i svingen och helt sträckta i klappen.
+    const free = add(b.shoulders[i], dir(angle), lerp(37.3, 36, clamp(angle / 90)));
+    // Armbågen böjs åt armens baksida: bakåt när armen hänger, nedåt när den pekar framåt.
+    return armTo(b.shoulders[i], mix([free[0], free[1], gap * s], [HAND_X, HAND, 9 * s], floor), add(dir(angle + 90), [0, 0, 0.3 * s]));
+  });
+}
+
+const keyed = (keys: Key[], reach: Reach) => (t: number): Figure => {
   const times = keys.map((k) => k.at);
   const get = (pick: (k: Key) => number) => curve(times, keys.map(pick), t);
   const b = body([get((k) => k.hip[0]), get((k) => k.hip[1]), 0], dir(get((k) => k.lean)));
   const legs = both((i, s) => legTo(b.hips[i], [get((k) => k.foot[0]), get((k) => k.foot[1]), 7 * s], FORWARD));
   const tip = dir(get((k) => k.tip));
-  return figure(b,
-    both((i, s) => armTo(b.shoulders[i], [get((k) => k.hand[0]), get((k) => k.hand[1]), get((k) => k.gap) * s], BACK)),
-    legs, both((i) => toe(legs[i][2], tip)));
+  return figure(b, burpeeArms(b, t, reach), legs, both((i) => toe(legs[i][2], tip)));
 };
 
 /* ---------- Sittande och liggande ---------- */
@@ -506,7 +516,7 @@ function stepBurpee(t: number): Figure {
   const times = [0, 0.04, 0.17, 0.31, 0.4, 0.47, 0.56, 0.7, 0.81, 0.88, 0.92];
   const pick = (values: number[]) => curve(times, values, t);
   const x = STAND_X;
-  const rise = 5 * smooth(0.8, 0.87, t) * (1 - smooth(0.93, 1, t));
+  const rise = 5 * smooth(0.79, 0.86, t) * (1 - smooth(0.9, 0.98, t));
   const b = body([
     pick([x, x, x - 11, HAND_X - 36, HIGH.pelvis[0], HIGH.pelvis[0], HAND_X - 36, x - 11, x, x, x]),
     pick([57.8, 57.8, 25, 30, HIGH.pelvis[1], HIGH.pelvis[1], 30, 25, 57.8, 57.8, 57.8]) + rise, 0,
@@ -518,13 +528,7 @@ function stepBurpee(t: number): Figure {
     const heel = smooth(0.07, 0.17, t) * (1 - smooth(0.7, 0.8, t));
     return legTo(b.hips[i], [lerp(x, 0, u), lerp(ANKLE + 3 * heel, PLANK_ANKLE, u) + 7 * Math.sin(Math.PI * u) + rise, 7 * s], FORWARD);
   });
-  const hand = [
-    pick([x + 4, x + 4, HAND_X, HAND_X, HAND_X, HAND_X, HAND_X, HAND_X, x + 14, x + 3, x + 3]),
-    pick([57, 57, HAND, HAND, HAND, HAND, HAND, HAND, 104, 137, 137]) + rise,
-    pick([9, 9, 9, 9, 9, 9, 9, 9, 38, CLAP, CLAP]),
-  ];
-  return figure(b,
-    both((i, s) => armTo(b.shoulders[i], [hand[0], hand[1], hand[2] * s], BACK)), legs,
+  return figure(b, burpeeArms(b, t, { down: 0.17, up: 0.7, clap: [0.86, 0.885] }), legs,
     both((i) => {
       const u = clamp((x - legs[i][2][0]) / x);
       return toe(legs[i][2], dir(lerp(lerp(100, 118, smooth(0.07, 0.17, t) * (1 - smooth(0.7, 0.8, t))) + 5 * rise, 165, u)));
@@ -634,11 +638,13 @@ export const MOVES: Record<string, Move> = {
   plankhopp: { yaw: 48, pitch: 34, at: plankJack },
   'halva-burpees': {
     yaw: -40, pitch: 12,
-    at: keyed([stand(0), crouch(0.17), hop(0.24), high(0.32), high(0.42), hop(0.49), crouch(0.57), armsUp(0.7), jump(0.79), jump(0.83), armsUp(0.92)]),
+    at: keyed([stand(0), crouch(0.17), hop(0.24), high(0.32), high(0.42), hop(0.49), crouch(0.57), upright(0.7), jump(0.79), jump(0.83), upright(0.92)],
+      { down: 0.17, up: 0.57, clap: [0.79, 0.83] }),
   },
   'hela-burpees': {
     yaw: -40, pitch: 12,
-    at: keyed([stand(0), crouch(0.12), hop(0.17), high(0.23), low(0.34), high(0.45), hop(0.5), crouch(0.57), armsUp(0.7), jump(0.79), jump(0.83), armsUp(0.92)]),
+    at: keyed([stand(0), crouch(0.12), hop(0.17), high(0.23), low(0.34), high(0.45), hop(0.5), crouch(0.57), upright(0.7), jump(0.79), jump(0.83), upright(0.92)],
+      { down: 0.12, up: 0.57, clap: [0.79, 0.83] }),
   },
   knaboj: { yaw: -28, pitch: 8, at: squat },
   knabojshopp: { yaw: -28, pitch: 8, at: squatJump },

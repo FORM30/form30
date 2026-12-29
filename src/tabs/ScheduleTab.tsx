@@ -3,7 +3,7 @@ import { Dumbbell, Thermometer, Trash2 } from 'lucide-react';
 import type { AppData, TestDay } from '../types';
 import type { Nav } from '../nav';
 import { actions, earliestStart } from '../state/store';
-import { canRecord, LATE_DAYS, LATE_POINTS, MAX_STEP_POINTS, pointsForPass, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
+import { canRecord, LATE_DAYS, MAX_STEP_POINTS, pointsForPass, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
 import { getWorkout, isFitnessDay, isTestDay, PROGRAM_DAYS, testDays } from '../logic/program';
 import { addDays, calendarDates, formatDate, formatMonth, periodTitle } from '../logic/date';
 import { Frame } from '../components/Frame';
@@ -175,21 +175,23 @@ function DayCard({ data, season, day, nav }: Props & { day: DayState }) {
     else actions.removePass(day.date);
   };
   const what = fitness ? 'fystestet' : 'passet';
+  /** Det passet ger om det tas igen idag och imorgon. */
+  const [now, next] = [0, 1].map((wait) => pointsForPass(season.today + wait - day.day));
   const status = day.sick ? 'Sjukdag' : isToday ? 'Idag' : late ? 'Kan tas igen' : reached ? 'Ej genomfört' : 'Kommande';
   const text = day.done === 'reserve' ? 'Täckt med ett reservpass.'
-    : day.late ? `Taget igen i efterhand. Gav ${LATE_POINTS} p.`
-    : late ? `Kan tas igen till och med ${formatDate(addDays(day.date, LATE_DAYS))}. Ger ${LATE_POINTS} p.`
+    : day.late ? `Taget igen i efterhand. Gav ${day.passPoints} p.`
+    : late ? `Kan tas igen till och med ${formatDate(addDays(day.date, LATE_DAYS))}. Ger ${now} p idag${next ? ` och ${next} p imorgon` : ''}.`
     : undefined;
 
   return (
     <>
       <Frame eyebrow={`Dag ${day.day} · ${formatDate(day.date)}`} done={!!day.done} status={status} topic={fitness ? 'test' : 'pass'}
-        title={fitness ? 'Fystest' : workout.name} text={text} facts={fitness ? testFacts(day.done ? day.passPoints : pointsForPass(season.today - day.day)) : workoutFacts(workout)}>
+        title={fitness ? 'Fystest' : workout.name} text={text} facts={fitness ? testFacts(day.done ? day.passPoints : now) : workoutFacts(workout)}>
         <button onClick={() => (tested ? nav.openTest(day.day as TestDay) : nav.openPass(day.date))}
           className={`${button} ${possible && !tested ? 'bg-accent text-white' : 'bg-field'}`}>
           {tested ? 'Visa resultat'
             : early ? `Tidigarelägg ${what}`
-            : late ? `Ta igen ${what} · ${LATE_POINTS} p`
+            : late ? `Ta igen ${what} · ${now} p`
             : isToday && !day.done ? `Öppna dagens ${fitness ? 'fystest' : 'pass'}`
             : `Öppna ${what}`}
         </button>
@@ -214,6 +216,7 @@ function DayCard({ data, season, day, nav }: Props & { day: DayState }) {
 
 /** Stegen har ett eget kort, som under Träna. Här gäller det den valda dagen. */
 function StepsCard({ day, logged, today }: { day: DayState; logged?: number; today: boolean }) {
+  const counted = Math.min(day.steps, STEP_GOAL);
   return (
     <section className="card p-5 short:p-4 tiny:p-3.5">
       <div className="flex items-center justify-between">
@@ -224,14 +227,11 @@ function StepsCard({ day, logged, today }: { day: DayState; logged?: number; tod
         </div>
       </div>
       <StepsForm day={day} logged={logged} />
-      <div role="progressbar" aria-label="Steg mot dagens mål" aria-valuemin={0} aria-valuemax={STEP_GOAL} aria-valuenow={day.counted}
+      <div role="progressbar" aria-label="Steg mot dagens mål" aria-valuemin={0} aria-valuemax={STEP_GOAL} aria-valuenow={counted}
         className="mt-3 h-1.5 overflow-hidden rounded-full bg-field">
-        <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(day.counted / STEP_GOAL) * 100}%` }} />
+        <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(counted / STEP_GOAL) * 100}%` }} />
       </div>
-      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
-        <p>{day.fromBank > 0 && `${day.fromBank.toLocaleString('sv-SE')} steg från Stegbanken`}</p>
-        <p className="shrink-0 whitespace-nowrap">Dagen totalt <b className="text-ink">{day.points} p</b></p>
-      </div>
+      <p className="mt-1.5 text-right text-xs text-muted tabular-nums">Dagen totalt <b className="text-ink">{day.points} p</b></p>
     </section>
   );
 }

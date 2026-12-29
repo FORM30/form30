@@ -12,8 +12,7 @@ import { clearFinished, clearRunning, readRunning, saveFinished, saveRunning } f
 import { canVibrate } from '../utils/platform';
 import { useWakeLock } from '../utils/wakeLock';
 import { Cooldown } from './Cooldown';
-import { PlayerStage, shell } from './PlayerStage';
-import { SoundToggles } from './SoundToggles';
+import { PlayerStage, shell, StageHeader } from './PlayerStage';
 import { askConfirm, showSaved } from './overlays';
 import { usePhaseTimer } from './usePhaseTimer';
 
@@ -155,16 +154,8 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
 
   return (
     <div role="dialog" aria-modal="true" aria-label={workout.name} className={`${shell} player gap-2.5`} style={{ background: 'var(--bg)' }}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate font-bold">{workout.name}</p>
-          <p className="text-xs text-muted">
-            {phase.kind === 'warmup' ? `Uppvärmning ${phase.index + 1} av ${WARMUP.length}`
-              : `Varv ${phase.round} av ${workout.structure.rounds} · Övning ${phase.index + 1} av ${workout.structure.count}`}
-          </p>
-        </div>
-        <SoundToggles />
-      </div>
+      <StageHeader name={workout.name} place={phase.kind === 'warmup' ? ['Uppvärmning', `Övning ${phase.index + 1} av ${WARMUP.length}`]
+        : [`Varv ${phase.round} av ${workout.structure.rounds}`, `Övning ${phase.index + 1} av ${workout.structure.count}`]} />
 
       <PlayerStage kind={phase.kind === 'roundRest' ? 'rest' : phase.kind} exercise={exercise.id} name={exercise.name}
         calm={workout.calm} swap={half > 0 && seconds <= half && seconds > half - 4}

@@ -2,9 +2,9 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ACTIVITIES, EXTRA_NAME, standardMinutes } from '../data/activities';
-import { formatDate } from '../logic/date';
+import { formatDate, todayKey } from '../logic/date';
 import { getExtraWorkout, structureLabel } from '../logic/program';
-import { extraSessions } from '../logic/stats';
+import { extraSessions, locate } from '../logic/stats';
 import { actions, useAppData } from '../state/store';
 import type { ActivityOption, LoggedActivity } from '../types';
 import { askConfirm, showSaved } from './overlays';
@@ -14,6 +14,7 @@ const action = 'flex h-11 shrink-0 items-center gap-1.5 rounded-2xl px-3 text-sm
 
 export function TrainingSheet({ onClose, onOpenExtra }: { onClose(): void; onOpenExtra(): void }) {
   const data = useAppData();
+  const today = locate(data, todayKey());
   // Det som täckte en dag under tiden med Passbank hör till den dagen och raderas där.
   const used = new Set(Object.values(data.days).map((d) => d.pass?.reserve?.id));
   const logged = extraSessions(data).filter((s) => !used.has(s.id)).reverse();
@@ -54,7 +55,7 @@ export function TrainingSheet({ onClose, onOpenExtra }: { onClose(): void; onOpe
         <li className="flex items-center justify-between gap-3 p-3 pl-4">
           <div className="min-w-0">
             <p className="font-semibold">{EXTRA_NAME} {standardMinutes(data.mode)} min</p>
-            <p className="text-xs text-muted">{structureLabel(getExtraWorkout(data.mode))}</p>
+            <p className="text-xs text-muted">{structureLabel(getExtraWorkout(data.mode, today.day, today.season))}</p>
           </div>
           <button onClick={onOpenExtra} className={`${action} bg-accent text-white`}>Öppna</button>
         </li>

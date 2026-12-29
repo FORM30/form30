@@ -53,7 +53,7 @@ const all: [Mode, number, Workout][] = (['vuxen', 'barn'] as Mode[]).flatMap((mo
   ...Array.from({ length: 30 }, (_, i) => i + 1)
     .filter((day) => !isFitnessDay(mode, day))
     .map((day): [Mode, number, Workout] => [mode, day, getWorkout(mode, day)]),
-  [mode, 0, getExtraWorkout(mode)] as [Mode, number, Workout],
+  ...[1, 8, 15].map((day): [Mode, number, Workout] => [mode, 0, getExtraWorkout(mode, day)]),
 ]);
 
 /** Övningarnas tydliga muskelgrupper. Halva burpees tar på hela kroppen och jämförs bara med andra sådana. */
@@ -88,13 +88,27 @@ describe('passupplägg', () => {
   it('är exakt 900 s för vuxen och 600 s för barn', () => {
     for (const [mode, , w] of all) expect(totalSeconds(w)).toBe(mode === 'vuxen' ? 900 : 600);
   });
-  it('följer veckornas tider', () => {
-    expect(structureLabel(getWorkout('vuxen', 2))).toBe('3 varv × 5 övningar · 40s / 20s · 15:00');
-    expect(structureLabel(getWorkout('vuxen', 8))).toBe('2 varv × 7 övningar · 45s / 20s · 15:00');
-    expect(structureLabel(getWorkout('vuxen', 16))).toBe('2 varv × 7 övningar · 50s / 15s · 15:00');
-    expect(structureLabel(getWorkout('vuxen', 23))).toBe('4 varv × 4 övningar · 45s / 10s · 15:00');
-    expect(structureLabel(getWorkout('barn', 15))).toBe('2 varv × 5 övningar · 40s / 20s · 10:00');
-    expect(structureLabel(getWorkout('barn', 16))).toBe('2 varv × 6 övningar · 35s / 15s · 10:00');
+  it('kör 30/30 i vecka 1, 35/25 i vecka 2 och därefter 40/20, även i senare säsonger', () => {
+    const times = (w: Workout) => structureLabel(w);
+    const adult = (work: number, rest: number) => `3 varv × 5 övningar · ${work}s / ${rest}s · 15:00`;
+    const child = (work: number, rest: number) => `2 varv × 5 övningar · ${work}s / ${rest}s · 10:00`;
+    expect([2, 6, 8, 13, 16, 21, 23, 28].map((day) => times(getWorkout('vuxen', day)))).toEqual(
+      [adult(30, 30), adult(30, 30), adult(35, 25), adult(35, 25), adult(40, 20), adult(40, 20), adult(40, 20), adult(40, 20)]);
+    expect([1, 6, 8, 13, 15, 30].map((day) => times(getWorkout('barn', day)))).toEqual(
+      [child(30, 30), child(30, 30), child(35, 25), child(35, 25), child(40, 20), child(40, 20)]);
+    expect([times(getWorkout('vuxen', 2, 2)), times(getWorkout('barn', 1, 2))]).toEqual([adult(40, 20), child(40, 20)]);
+    // Extra pass följer veckan. Före start gäller vecka 1.
+    expect([0, 7, 8, 15].map((day) => times(getExtraWorkout('vuxen', day)))).toEqual([adult(30, 30), adult(30, 30), adult(35, 25), adult(40, 20)]);
+    expect(times(getExtraWorkout('vuxen', 2, 2))).toBe(adult(40, 20));
+  });
+  it('räknar varvvilan i hela sekunder och aldrig kortare än den vanliga vilan', () => {
+    const pauses = (w: Workout) => buildPhases(w).filter((p) => p.kind === 'roundRest').map((p) => p.seconds);
+    expect([2, 8, 16].map((day) => pauses(getWorkout('vuxen', day)))).toEqual([[45, 45], [38, 37], [30, 30]]);
+    expect([1, 8, 16].map((day) => pauses(getWorkout('barn', day)))).toEqual([[60], [50], [40]]);
+    for (const [mode, day, w] of all) {
+      if (!w.calm) expect(w.structure.work + w.structure.rest, `${mode} dag ${day}`).toBe(60);
+      expect(buildPhases(w).every((p) => Number.isInteger(p.seconds)), `${mode} dag ${day}`).toBe(true);
+    }
   });
   it('har rätt antal övningar och alternerar belastning, även över varvgränsen', () => {
     for (const [mode, day, w] of all) {
@@ -107,7 +121,7 @@ describe('passupplägg', () => {
   });
   it('har aldrig två övningar för samma muskelgrupp i rad', () => {
     for (const [mode, day, w] of all) if (!w.calm) expect(shared(w.exercises), `${mode} dag ${day}`).toEqual([]);
-    for (const mode of ['vuxen', 'barn'] as Mode[]) expect(shared(getExtraWorkout(mode).exercises), mode).toEqual([]);
+    for (const mode of ['vuxen', 'barn'] as Mode[]) expect(shared(getExtraWorkout(mode, 1).exercises), mode).toEqual([]);
   });
   it('har lugna dagar, två av dem dagen före ett fystest', () => {
     for (const mode of ['vuxen', 'barn'] as Mode[]) {
@@ -141,8 +155,8 @@ describe('passupplägg', () => {
     expect([testDays('vuxen', 1), testDays('vuxen', 2), testDays('barn', 1)]).toEqual([[1, 15, 30], [15, 30], []]);
     expect(getWorkout('vuxen', 1, 2)).toMatchObject({ calm: true });
     expect(totalSeconds(getWorkout('vuxen', 1, 2))).toBe(900);
-    expect(getWorkout('barn', 1, 2)).toEqual(getWorkout('barn', 1));
-    expect(getWorkout('vuxen', 2, 2)).toEqual(getWorkout('vuxen', 2));
+    expect(getWorkout('barn', 1, 2).exercises).toEqual(getWorkout('barn', 1).exercises);
+    expect(getWorkout('vuxen', 2, 2).exercises).toEqual(getWorkout('vuxen', 2).exercises);
   });
   it('har ingen vila efter sista övningen', () => {
     expect(buildPhases(getWorkout('vuxen', 2)).at(-1)!.kind).toBe('work');
@@ -182,33 +196,26 @@ describe('timer', () => {
   });
 });
 
-describe('poäng och stegbank', () => {
+describe('poäng', () => {
   it('ger 5 p per helt tusental steg, avrundat nedåt, med tak vid 10 000', () => {
     const s = computeSeason(data({ days: steps([5000]) }), start);
     expect(s.days[0].stepPoints).toBe(25);
     expect([0, 999, 1000, 4999, 7900, 9999, 10_000, 30_000].map(stepPoints)).toEqual([0, 0, 5, 20, 35, 45, 50, 50]);
     expect(computeSeason(data({ days: steps([20000]) }), start).days[0].stepPoints).toBe(50);
   });
-  it('fyller svagare dagar inom samma vecka men inte nästa', () => {
-    const list = [3000, 14000, 0, 0, 0, 0, 12000, 1000];
-    const s = computeSeason(data({ days: steps(list) }), addDays(start, 7));
-    // Överskott vecka 1: 4 000 + 2 000 = 6 000
-    expect(s.days.slice(0, 8).map((d) => d.counted)).toEqual([9000, 10000, 0, 0, 0, 0, 10000, 1000]);
-    expect(s.stepBank).toBe(0);
+  it('räknar stegen för varje dag för sig, utan att flytta överskott', () => {
+    const s = computeSeason(data({ days: steps([3000, 14000, 0, 9900, 0, 0, 25000, 1000]) }), addDays(start, 7));
+    expect(s.days.slice(0, 8).map((d) => d.stepPoints)).toEqual([15, 50, 0, 45, 0, 0, 50, 5]);
+    expect(s.points).toBe(165);
+    // Alla steg ligger kvar och räknas i snittet.
+    expect(s.days[1].steps).toBe(14000);
   });
-  it('lägger Stegbankens steg där de räcker längst', () => {
-    // Överskott 700: 100 till 9 900, 300 till 7 700 och 300 till 6 700. Inget flyttas utan att ge poäng.
-    const days = computeSeason(data({ days: steps([10700, 9900, 7700, 6700, 5000]) }), addDays(start, 4));
-    expect(days.days.slice(0, 5).map((d) => d.counted)).toEqual([10000, 10000, 8000, 7000, 5000]);
-    expect(days.stepBank).toBe(0);
-    const left = computeSeason(data({ days: steps([10400, 5500]) }), addDays(start, 1));
-    expect(left.days[1]).toMatchObject({ counted: 5500, fromBank: 0 });
-    expect(left.stepBank).toBe(400);
-  });
-  it('fyller aldrig framtida dagar', () => {
-    const s = computeSeason(data({ days: steps([20000]) }), start);
-    expect(s.days[1].points).toBe(0);
-    expect(s.stepBank).toBe(10000);
+  it('låter fler steg avgöra i topplistan när poängen är lika', () => {
+    const row = (name: string, count: number) => sync.buildRow(data({ name, days: steps([count]) }), name, start);
+    const rows = [row('Anna', 10_000), row('Bo', 16_000), row('Cia', 4_000)];
+    expect(rows.map((r) => r.points)).toEqual([50, 50, 20]);
+    const names = (metric: 'Poäng' | 'Steg') => rank(rows, metric, '2027-W01').map((r) => r.row.name);
+    expect([names('Poäng'), names('Steg')]).toEqual([['Bo', 'Anna', 'Cia'], ['Bo', 'Anna', 'Cia']]);
   });
   it('ger högst 150 p per dag', () => {
     const d = steps([11000]);
@@ -231,16 +238,16 @@ describe('streak, missade pass och extra träning', () => {
     expect(computeSeason(data({ days }), addDays(start, 3)).streak).toBe(2);
     expect(computeSeason(data({ days }), addDays(start, 4)).streak).toBe(0);
   });
-  it('ger den som sköter sig ledningen: 100 p i tid, 80 p inom två dagar och inget efter det', () => {
+  it('ger den som sköter sig ledningen: 100 p i tid, 90 p dagen efter, 80 p två dagar efter och sedan inget', () => {
     const steps = 8000;
     const week = (late: (number | null)[]) => computeSeason(data({ mode: 'barn', days: Object.fromEntries(late.map((n, i) => [
       addDays(start, i + 1), { steps, ...(n !== null && { pass: { kind: 'pass' as const, mode: 'barn' as const, at: '', ...(n > 0 && { late: n }) } }) },
     ])) }), addDays(start, 7));
     const [onTime, madeUp, skipped] = [[0, 0, 0, 0, 0, 0, 0], [0, 1, 0, 2, 0, 0, 0], [0, null, 0, null, 0, 0, 0]].map(week);
-    expect([onTime.points, madeUp.points, skipped.points]).toEqual([980, 940, 780]);
+    expect([onTime.points, madeUp.points, skipped.points]).toEqual([980, 950, 780]);
     expect([onTime.streak, madeUp.streak, skipped.streak]).toEqual([7, 7, 3]);
-    expect(madeUp.days[2]).toMatchObject({ done: 'pass', late: true, points: 120 });
-    expect([0, 1, 2, 3].map(pointsForPass)).toEqual([100, 80, 80, 0]);
+    expect(madeUp.days[2]).toMatchObject({ done: 'pass', late: true, points: 130 });
+    expect([undefined, 0, 1, 2, 3, 30].map(pointsForPass)).toEqual([100, 100, 90, 80, 0, 0]);
   });
   it('visar vilka missade dagar som kan tas igen och räddar streaken när det görs', () => {
     const a = lib.actions;
@@ -287,7 +294,7 @@ describe('streak, missade pass och extra träning', () => {
     expect(missedDays(lib.getData(), today).map((d) => locate(lib.getData(), d.date))).toEqual([29, 30].map((day) => ({ season: 1, startDate: first, day })));
     a.completePass(addDays(first, 28), 'vuxen', 2);
     a.saveFitness(30, [1, 2, 3, 4, 5, 6], 1, 1);
-    expect(lib.getData().history[0]).toMatchObject({ points: 260, passes: 3, fitness: { 30: { late: 1 } } });
+    expect(lib.getData().history[0]).toMatchObject({ points: 270, passes: 3, fitness: { 30: { late: 1 } } });
     expect(lib.getData().fitness).toEqual({});
     expect(missedDays(lib.getData(), today)).toEqual([]);
     expect(locate(lib.getData(), today)).toEqual({ season: 2, startDate: today, day: 1 });
@@ -329,7 +336,7 @@ describe('streak, missade pass och extra träning', () => {
     a.continueSeason(addDays(first, 95));
     expect(lib.getData()).toMatchObject({ season: 4, startDate: addDays(first, 90) });
   });
-  it('låter streaken och veckans Stegbank fortsätta när en ny säsong börjar mitt i veckan', () => {
+  it('låter streaken fortsätta när en ny säsong börjar mitt i veckan', () => {
     const done = { pass: { kind: 'pass' as const, mode: 'barn' as const, at: '' } };
     // Dag 30 är tisdag den 2 februari. Säsong 2 börjar på onsdagen.
     const days: AppData['days'] = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [addDays(start, i), { ...done, steps: 10_000 }]));
@@ -342,8 +349,8 @@ describe('streak, missade pass och extra träning', () => {
     // Dagens pass återstår: streaken från förra säsongen lever.
     const morning = computeSeason(next, addDays(start, 30));
     expect([morning.streak, morning.streakDate]).toEqual([30, addDays(start, 29)]);
-    // 2 500 steg från måndagen fyller på onsdagen, och 500 ligger kvar.
-    expect([morning.days[0].counted, morning.days[0].fromBank, morning.stepBank]).toEqual([9000, 2000, 500]);
+    // Måndagens överskott följer inte med till onsdagen.
+    expect(morning.days[0].stepPoints).toBe(35);
     lib.actions.completePass(addDays(start, 30), 'barn');
     expect(computeSeason(lib.getData(), addDays(start, 30)).streak).toBe(31);
     // En missad dag efter bytet bryter som vanligt.
@@ -632,7 +639,7 @@ describe('steglista', () => {
     expect(isoWeek('2026-12-28')).toMatchObject({ id: '2026-W53', week: 53 });
     expect(isoWeek('2027-01-04')).toMatchObject({ id: '2027-W01', week: 1 });
   });
-  it('tar snittet av faktiska steg utan tak och utan Stegbank', () => {
+  it('tar snittet av faktiska steg utan tak', () => {
     const d = data({ days: steps([14000, 0, 4000, 0, 0, 0, 0, 9000]) });
     expect(weeklyStepAverages(d, addDays(start, 7))).toEqual({ '2027-W01': 2571, '2027-W02': 9000 });
   });
@@ -664,6 +671,24 @@ describe('animationer', () => {
   });
 });
 
+describe('burpees', () => {
+  it('har nästan raka armar när händerna inte är i golvet, och händerna möts över huvudet', () => {
+    for (const id of ['halva-burpees', 'hela-burpees', 'latt-halva-burpees', 'latt-hela-burpees']) {
+      let highest = 0;
+      for (let phase = 0; phase < 1; phase += 0.005) {
+        const { arms, head } = MOVES[id].at(phase);
+        for (const [shoulder, , hand] of arms) {
+          if (hand[1] < 12) continue;
+          // En vikt arm såg avbruten ut när figuren reste sig.
+          expect(size(sub(hand, shoulder)), `${id} ${phase.toFixed(3)}`).toBeGreaterThan(34);
+          highest = Math.max(highest, hand[1] - head[1]);
+        }
+      }
+      expect(highest, id).toBeGreaterThan(20);
+    }
+  });
+});
+
 describe('pass i förväg och Säsong 2', () => {
   const pass = { pass: { kind: 'pass' as const, mode: 'vuxen' as const, at: '' } };
   it('kan göras på dagen och upp till två dagar före eller efter', () => {
@@ -679,13 +704,6 @@ describe('pass i förväg och Säsong 2', () => {
   it('visar nästa säsong från dag 21', () => {
     expect(computeSeason(data(), addDays(start, 19)).nextSeasonVisible).toBe(false);
     expect(computeSeason(data(), addDays(start, 20)).nextSeasonVisible).toBe(true);
-  });
-  it('håller Stegbanken inom måndag till söndag även när omgången börjar mitt i veckan', () => {
-    const friday = '2027-01-08';
-    const days = Object.fromEntries([12000, 0, 6000, 3000].map((n, i) => [addDays(friday, i), { steps: n }]));
-    const s = computeSeason(data({ startDate: friday, days }), addDays(friday, 3));
-    expect(s.days.slice(0, 4).map((d) => d.counted)).toEqual([10000, 2000, 6000, 3000]);
-    expect(s.days.slice(0, 4).map((d) => d.fromBank)).toEqual([0, 2000, 0, 0]);
   });
 });
 

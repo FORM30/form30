@@ -1,5 +1,5 @@
 import type { AppData } from '../types';
-import { addDays, diffDays, isoWeek } from './date';
+import { addDays, diffDays } from './date';
 import { PROGRAM_DAYS, isTestDay } from './program';
 
 export const STEP_GOAL = 10_000;
@@ -11,9 +11,8 @@ export const MAX_DAY_POINTS = PASS_POINTS + MAX_STEP_POINTS;
 export const ADVANCE_DAYS = 2;
 /** Så många dagar i efterhand kan ett missat pass tas igen, för färre poäng än i tid. */
 export const LATE_DAYS = 2;
-export const LATE_POINTS = 80;
-/** late: dagar efter passets egen dag. */
-export const pointsForPass = (late = 0): number => (late <= 0 ? PASS_POINTS : late <= LATE_DAYS ? LATE_POINTS : 0);
+/** late: dagar efter passets egen dag. 100 p i tid, 90 p dagen efter och 80 p två dagar efter. */
+export const pointsForPass = (late = 0): number => (late > LATE_DAYS ? 0 : PASS_POINTS - 10 * Math.max(0, late));
 export const NEXT_SEASON_DAY = 21;
 
 /** Passet räknas om det görs högst två dagar före eller efter sin dag. */
@@ -25,10 +24,6 @@ export interface DayState {
   day: number;
   date: string;
   steps: number;
-  /** Steg efter påfyllnad från Stegbanken, högst 10 000. */
-  counted: number;
-  /** Steg som har fyllts på från Stegbanken. */
-  fromBank: number;
   stepPoints: number;
   passPoints: number;
   points: number;
@@ -47,17 +42,15 @@ export interface SeasonState {
   streak: number;
   /** Datum för den senaste dag som håller streaken vid liv. */
   streakDate: string | null;
-  /** Outnyttjade steg i innevarande veckas Stegbank. */
-  stepBank: number;
   /** Nästa säsong visas från och med dag 21. Den börjar av sig själv efter dag 30. */
   nextSeasonVisible: boolean;
 }
 
 export const dayNumber = (startDate: string, date: string): number => diffDays(startDate, date) + 1;
 
-/** 5 p för varje hela 1 000 steg, högst 50 p. */
-export const stepPoints = (counted: number): number =>
-  Math.floor(Math.min(counted, STEP_GOAL) / 1000) * (MAX_STEP_POINTS / (STEP_GOAL / 1000));
+/** 5 p för varje hela 1 000 steg, högst 50 p. Varje dag räknas för sig. */
+export const stepPoints = (steps: number): number =>
+  Math.floor(Math.min(steps, STEP_GOAL) / 1000) * (MAX_STEP_POINTS / (STEP_GOAL / 1000));
 
 /** Avslutade säsonger som redan är uträknade, så länge samma dagar och samma historik gäller. Annars räknas varje säsong om för varje senare säsong. */
 let known: { days: AppData['days']; history: AppData['history']; seasons: Map<string, SeasonState | null> } | null = null;
@@ -87,46 +80,18 @@ export function computeSeason(data: AppData, todayDate: string): SeasonState {
     const late = (tested ? test.late : log?.pass?.late) ?? 0;
     const done: DoneKind | null = tested ? 'test' : log?.pass ? log.pass.kind : null;
     const steps = day <= today ? log?.steps ?? 0 : 0;
+    const walked = stepPoints(steps);
+    const passPoints = done ? pointsForPass(late) : 0;
     return {
       day, date, steps,
-      counted: Math.min(steps, STEP_GOAL),
-      fromBank: 0,
-      stepPoints: 0,
-      passPoints: done ? pointsForPass(late) : 0,
-      points: 0,
+      stepPoints: walked,
+      passPoints,
+      points: walked + passPoints,
       done,
       late: !!done && late > 0,
       sick: !done && !!log?.sick,
     };
   });
-
-  let stepBank = 0;
-  // Stegbanken följer kalenderveckan, måndag till söndag.
-  const currentWeek = isoWeek(todayDate).id;
-  const passed = days.filter((d) => d.day <= today);
-  for (const id of new Set(passed.map((d) => isoWeek(d.date).id))) {
-    const week = passed.filter((d) => isoWeek(d.date).id === id);
-    // Bytte säsongen mitt i veckan följer överskottet från veckans första dagar med.
-    let surplus = week.reduce((sum, d) => sum + Math.max(0, d.steps - STEP_GOAL), 0)
-      + (id === isoWeek(data.startDate).id ? previous?.stepBank ?? 0 : 0);
-    // Poängen räknas per helt tusental. Stegen läggs därför där det är närmast till nästa
-    // tusental, så att de aldrig flyttas utan att ge poäng.
-    for (;;) {
-      const need = (d: DayState) => 1000 - (d.counted % 1000);
-      const next = week.filter((d) => d.counted < STEP_GOAL).sort((a, b) => need(a) - need(b) || a.day - b.day)[0];
-      if (!next || need(next) > surplus) break;
-      const fill = need(next);
-      next.counted += fill;
-      next.fromBank += fill;
-      surplus -= fill;
-    }
-    if (id === currentWeek) stepBank = surplus;
-  }
-
-  for (const d of days) {
-    d.stepPoints = stepPoints(d.counted);
-    d.points = d.stepPoints + d.passPoints;
-  }
 
   let streak = 0;
   let streakDate: string | null = null;
@@ -158,7 +123,6 @@ export function computeSeason(data: AppData, todayDate: string): SeasonState {
     passes: days.filter((d) => d.done).length,
     streak,
     streakDate,
-    stepBank,
     nextSeasonVisible: today >= NEXT_SEASON_DAY,
   };
 }

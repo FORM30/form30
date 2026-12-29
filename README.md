@@ -167,8 +167,8 @@ appen sparas.
 
 ## Säsongsbyte
 
-Efter dag 30 börjar nästa säsong av sig själv och inget nollställs. Streaken och veckans
-Stegbank fortsätter över bytet (`previousSeason` i `src/logic/scoring.ts`).
+Efter dag 30 börjar nästa säsong av sig själv och inget nollställs. Streaken fortsätter över bytet
+(`previousSeason` i `src/logic/scoring.ts`).
 
 ## Börja om själv
 
@@ -291,17 +291,21 @@ får en notis om de är påslagna, och ser annars hejaropet nästa gång appen �
 | `src/tabs/` | En fil per flik |
 | `src/components/` | Träningsspelare, fystest, bibliotek, extra träning, media |
 | `src/data/` | Övningar, fystest, FAQ |
-| `src/logic/` | Passupplägg, timer, poäng, stegbank |
+| `src/logic/` | Passupplägg, timer, poäng, topplista |
 | `src/state/` | Lagring i localStorage |
 | `src/sync/` | Konto, topplista och synk |
 | `supabase/` | Databasschema |
 
 ## Tolkningar där kravlistan inte gav besked
 
-- Varje helt tusental steg ger 5 p, högst 50 p vid 10 000 steg (`stepPoints`).
-- Stegbankens veckor är kalenderveckor, måndag till söndag. Överskottet läggs där det är
-  närmast till nästa hela tusental, även dagar utan registrerade steg.
-- Ett missat pass eller fystest kan tas igen i två dagar (`LATE_DAYS`) för 80 p (`LATE_POINTS`).
+- Varje helt tusental steg ger 5 p, högst 50 p vid 10 000 steg (`stepPoints`). Varje dag räknas för sig.
+  Den tidigare Stegbanken är borttagen. Alla steg räknas i topplistans snitt och när två har lika poäng.
+- Arbete och vila är alltid en minut tillsammans: 30/30 dag 1–7, 35/25 dag 8–14 och 40/20 från dag 15 och i
+  senare säsonger (`workSeconds` i `src/logic/program.ts`). Vuxen kör 3 varv och barn 2, med 5 övningar. Vilan
+  mellan varven räknas ut så att passet blir exakt 15 eller 10 minuter. Lugna pass har egna tider.
+- Animationernas takt (`tempo` i `src/data/exercises.ts`) är normal träningstakt, till exempel 26 knäböj per minut.
+- Ett missat pass eller fystest kan tas igen i två dagar (`LATE_DAYS`): 90 p dagen efter och 80 p två dagar
+  efter (`pointsForPass`).
   Antalet dagar för sent sparas i `late` när passet startas, så att ett pass över midnatt räknas i tid.
   Dag 29 och 30 kan tas igen även när nästa säsong har börjat.
 - Extra träning (Extra pass, powerwalk, cykling, löpning och egna) ger inga poäng och ersätter
@@ -309,7 +313,7 @@ får en notis om de är påslagna, och ser annars hejaropet nästa gång appen �
   telefoner med en äldre version och visas som extra träning.
 - Topplistan visar topp 10 och den egna platsen. Vid lika avgör stegen (`src/logic/ranking.ts`).
 - Dag 7, 14, 22 och 29 är återhämtning (`RECOVERY_DAYS`). De är lika långa som andra pass.
-- I vuxenlägets vecka 3 och 4 har hälften av passen hårda hopp. Det testas i `tests/`.
+- I vuxenlägets vecka 3 och 4 har högst hälften av passen hårda hopp. Det testas i `tests/`.
 - Från säsong 2 är dag 1 ett lugnt pass för vuxna, eftersom testet på dag 30 gjordes dagen innan.
   Det senaste resultatet visas som startvärde (`withBaseline` i `src/logic/fitness.ts`).
 - Steg kan fyllas i för alla passerade dagar i säsongen under Schema, och för gårdagen under

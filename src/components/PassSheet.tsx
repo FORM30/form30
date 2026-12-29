@@ -1,8 +1,8 @@
 /* Översikten före start: Starta och valen överst, sedan information. Alla pass och fystest öppnas här, även kommande dagar. */
 import { useState } from 'react';
-import { Check, Hash, Hourglass, Info, Play, Timer, type LucideIcon } from 'lucide-react';
+import { Hash, Hourglass, Info, Play, Timer, type LucideIcon } from 'lucide-react';
 import type { Mode } from '../types';
-import { ADVANCE_DAYS, canRecord, LATE_DAYS, LATE_POINTS, PASS_POINTS, pointsForPass, type DayState } from '../logic/scoring';
+import { ADVANCE_DAYS, canRecord, LATE_DAYS, PASS_POINTS, pointsForPass, type DayState } from '../logic/scoring';
 import { unlockAudio } from '../utils/audio';
 import { getExtraWorkout, getWorkout, isFitnessDay, totalSeconds, WARMUP_SECONDS, type Workout } from '../logic/program';
 import { EXTRA_NAME } from '../data/activities';
@@ -12,6 +12,7 @@ import { KINDS, MOMENTS, TEST_MINUTES, TEST_ORDER } from '../data/fitness';
 import { actions, useAppData } from '../state/store';
 import { ExerciseModal } from './ExerciseLibrary';
 import { Facts, type Fact } from './Facts';
+import { Done } from './Frame';
 import { HealthNotice } from './HealthNotice';
 import { Sentences } from './Sentences';
 import { Sheet } from './Sheet';
@@ -44,7 +45,7 @@ export function PassSheet({ day, season, mode, today, onStart, onClose }: Props)
   const [selected, setSelected] = useState<Exercise | null>(null);
   const { warmup, easier, seenHealth } = useAppData();
   const fitness = !!day && isFitnessDay(mode, day.day, season);
-  const workout = day ? getWorkout(mode, day.day, season) : getExtraWorkout(mode);
+  const workout = day ? getWorkout(mode, day.day, season) : getExtraWorkout(mode, today, season);
   const rows = fitness
     ? TEST_ORDER.map((i) => MOMENTS[i]).map((m) => ({ id: m.exercise, name: m.name, note: KINDS[m.kind].note }))
     : workout.exercises.map((id) => ({ id, name: BY_ID[chosen(id, easier)].name, note: null }));
@@ -57,7 +58,7 @@ export function PassSheet({ day, season, mode, today, onStart, onClose }: Props)
   /** Ett missat fystest kan göras senare för resultatets skull. Ett kommande kan göras tidigast två dagar i förväg. */
   const startable = !fitness || (!day.done && day.day <= today + ADVANCE_DAYS);
   const note = !day ? 'Räknas som extra träning. Ger inga poäng.'
-    : late ? `Räknas på dag ${day.day}, ${formatDate(day.date)}. Ger ${LATE_POINTS} p i efterhand.`
+    : late ? `Räknas på dag ${day.day}, ${formatDate(day.date)}. Ger ${pointsForPass(today - day.day)} p i efterhand.`
     : fitness ? (counts || day.done ? null : startable ? `Det har gått mer än ${LATE_DAYS} dagar. Resultatet sparas, men ger inga poäng.` : 'Fystestet kan göras tidigast två dagar i förväg.')
     : counts ? (day.day === today ? (workout.calm ? 'Lugn rörlighet. Ger 100 p som andra pass.' : 'Du väljer efteråt om det ska sparas.') : `Räknas på dag ${day.day}, ${formatDate(day.date)}.`)
     : day.done ? 'Dagen är redan klar. Körs passet igen räknas det som extra träning, utan poäng.'
@@ -94,11 +95,7 @@ export function PassSheet({ day, season, mode, today, onStart, onClose }: Props)
 
         <div className={`mb-2 flex items-center justify-between gap-2 ${startable ? 'mt-6' : ''}`}>
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-muted"><Info size={16} strokeWidth={1.75} /> Info om {fitness ? 'fystestet' : 'passet'}</h3>
-          {day?.done && (
-            <p className="flex shrink-0 items-center gap-1 rounded-full bg-green-600/12 px-2.5 py-1 text-xs font-semibold text-green-700 dark:text-green-400">
-              <Check size={14} strokeWidth={2.25} /> Genomfört
-            </p>
-          )}
+          {day?.done && <Done />}
         </div>
         <section className="card px-4 pt-1 pb-4">
           <Facts items={fitness ? testFacts(day.done ? day.passPoints : pointsForPass(today - day.day)) : workoutFacts(workout)} />

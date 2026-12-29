@@ -4,6 +4,13 @@ import { Facts, type Fact } from './Facts';
 import { together } from '../utils/text';
 import { InfoButton } from './InfoButton';
 
+/** Dagens pass eller fystest är genomfört. */
+export const Done = () => (
+  <p className="flex shrink-0 items-center gap-1 rounded-full bg-green-700 py-1 pr-3 pl-2.5 text-sm leading-5 font-bold text-white">
+    <Check size={16} strokeWidth={2.75} /> Genomfört
+  </p>
+);
+
 /** Kortet för en dags pass eller fystest. Samma under Träna och Schema. */
 export function Frame({ eyebrow, done, status, topic, title, text, facts, children }: {
   eyebrow: string; done?: boolean; status?: string; topic?: 'pass' | 'test'; title: string; text?: string; facts?: Fact[]; children: ReactNode;
@@ -13,11 +20,7 @@ export function Frame({ eyebrow, done, status, topic, title, text, facts, childr
       <div className="flex h-6 items-center justify-between">
         <p className="text-sm font-bold text-accent-text">{eyebrow}</p>
         <div className="flex items-center gap-2">
-          {done ? (
-            <p className="flex items-center gap-1 rounded-full bg-green-600/12 px-2.5 py-1 text-xs font-semibold text-green-700 dark:text-green-400">
-              <Check size={14} strokeWidth={2.25} /> Genomfört
-            </p>
-          ) : status && <p className="rounded-full bg-field px-2.5 py-1 text-xs font-semibold">{status}</p>}
+          {done ? <Done /> : status && <p className="rounded-full bg-field px-2.5 py-1 text-xs font-semibold">{status}</p>}
           {topic && <InfoButton topic={topic} />}
         </div>
       </div>

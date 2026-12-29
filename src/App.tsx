@@ -169,7 +169,7 @@ export function App() {
       setTest({ day: at.day, season: at.season, late, start: warmup ? 'uppvarmning' : 'direkt' });
       return;
     }
-    const workout = extra ? getExtraWorkout(mode) : getWorkout(mode, at.day, at.season);
+    const workout = (extra ? getExtraWorkout : getWorkout)(mode, at.day, at.season);
     // Ett pass som inte kan räknas på sin egen dag blir extra träning i stället.
     const target = !extra && !at.state?.done && canRecord(at.day, at.today) ? 'day' : 'extra';
     setSession({ id: Date.now(), target, workout, mode, date, day: at.day, late });

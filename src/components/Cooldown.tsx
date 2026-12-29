@@ -7,8 +7,7 @@ import { useAppData } from '../state/store';
 import { signal, unlockAudio } from '../utils/audio';
 import { useWakeLock } from '../utils/wakeLock';
 import { showMessage } from './overlays';
-import { PlayerStage, shell } from './PlayerStage';
-import { SoundToggles } from './SoundToggles';
+import { PlayerStage, shell, StageHeader } from './PlayerStage';
 import { usePhaseTimer } from './usePhaseTimer';
 
 export function Cooldown({ onClose }: { onClose(): void }) {
@@ -37,13 +36,7 @@ export function Cooldown({ onClose }: { onClose(): void }) {
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Nedvarvning" className={`${shell} player gap-2.5`}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate font-bold">Nedvarvning</p>
-          <p className="text-xs text-muted">Övning {phase.index + 1} av {COOLDOWN.length}</p>
-        </div>
-        <SoundToggles />
-      </div>
+      <StageHeader name="Nedvarvning" place={[`Övning ${phase.index + 1} av ${COOLDOWN.length}`]} />
       <PlayerStage kind="cooldown" exercise={exercise.id} name={exercise.name} swap={half > 0 && seconds <= half && seconds > half - 4}
         playing={running} time={String(seconds)} left={seconds} progress={1 - state.remaining / (phase.seconds * 1000)} />
       <div className="grid grid-cols-[1fr_1.6fr_1fr] gap-2">

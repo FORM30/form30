@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react';
 import type { AppData } from '../types';
 import type { Nav } from '../nav';
 import { actions, restoreCount } from '../state/store';
-import { ADVANCE_DAYS, LATE_POINTS, MAX_DAY_POINTS, MAX_STEP_POINTS, PASS_POINTS, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
+import { ADVANCE_DAYS, MAX_DAY_POINTS, MAX_STEP_POINTS, PASS_POINTS, pointsForPass, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
 import { getWorkout, isFitnessDay, PROGRAM_DAYS } from '../logic/program';
-import { addDays, formatDate, todayKey } from '../logic/date';
+import { addDays, diffDays, formatDate, todayKey } from '../logic/date';
 import { TEST_MINUTES } from '../data/fitness';
 import { missedDays, timeline } from '../logic/stats';
 import { Frame } from '../components/Frame';
@@ -84,9 +84,9 @@ function TodayCard({ data, season, nav }: Props) {
   const [missed] = missedDays(data, day.date);
   /** Det äldsta passet som kan tas igen. Bredvid dagens pass, så att allt får plats utan rullning. */
   const catchUp = missed && (
-    <button className={`${day.done ? primary : `${secondary} h-13 short:h-12`} flex-col gap-0! leading-tight`} onClick={() => nav.openPass(missed.date)}>
+    <button className={`${day.done ? `${primary} text-sm` : `${secondary} h-13 short:h-12`} flex-col gap-0! leading-tight whitespace-nowrap max-[359px]:text-[13px]`} onClick={() => nav.openPass(missed.date)}>
       <span>Ta igen {formatDate(missed.date)}</span>
-      <span className="text-xs font-medium opacity-80">{LATE_POINTS} p</span>
+      <span className="text-xs font-medium opacity-80">{pointsForPass(diffDays(missed.date, day.date))} p</span>
     </button>
   );
   const row = missed ? 'grid grid-cols-[1.25fr_1fr] gap-2' : '';
@@ -127,7 +127,7 @@ function StepsCard({ data, season }: { data: AppData; season: SeasonState }) {
   const missing = !!before && data.days[before.date]?.steps === undefined;
   const yesterday = missing && back;
   const day = yesterday ? before : today;
-  const fromBank = day ? day.counted - Math.min(day.steps, STEP_GOAL) : 0;
+  const counted = Math.min(day?.steps ?? 0, STEP_GOAL);
 
   return (
     <section className="card p-5 short:p-4 tiny:p-3.5">
@@ -139,19 +139,16 @@ function StepsCard({ data, season }: { data: AppData; season: SeasonState }) {
         </div>
       </div>
       <StepsForm key={day?.date} day={day} focus={yesterday} />
-      <div role="progressbar" aria-label="Steg mot dagens mål" aria-valuemin={0} aria-valuemax={STEP_GOAL} aria-valuenow={day?.counted ?? 0}
+      <div role="progressbar" aria-label="Steg mot dagens mål" aria-valuemin={0} aria-valuemax={STEP_GOAL} aria-valuenow={counted}
         className="mt-3 h-1.5 overflow-hidden rounded-full bg-field short:mt-2.5 tiny:hidden">
-        <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${((day?.counted ?? 0) / STEP_GOAL) * 100}%` }} />
+        <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(counted / STEP_GOAL) * 100}%` }} />
       </div>
-      {(fromBank > 0 || missing) && (
+      {missing && (
         /* På de allra lägsta skärmarna får raden inte plats utan rullning. Där används Schema. */
-        <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted tabular-nums tiny:mt-1 [@media(max-height:560px)]:hidden">
-          <p>{fromBank > 0 && `${fromBank.toLocaleString('sv-SE')} steg från Stegbanken`}</p>
-          {missing && (
-            <button type="button" onClick={() => setBack(!back)} className="-my-2.5 py-2.5 font-semibold text-ink underline underline-offset-4">
-              {yesterday ? 'Tillbaka till idag' : 'Fyll i gårdagens steg'}
-            </button>
-          )}
+        <div className="mt-1.5 flex justify-end text-xs tiny:mt-1 [@media(max-height:560px)]:hidden">
+          <button type="button" onClick={() => setBack(!back)} className="-my-2.5 py-2.5 font-semibold text-ink underline underline-offset-4">
+            {yesterday ? 'Tillbaka till idag' : 'Fyll i gårdagens steg'}
+          </button>
         </div>
       )}
     </section>
