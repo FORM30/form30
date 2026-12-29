@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowDown, Check, Download, Ellipsis, EllipsisVertical, ExternalLink, LoaderCircle, Share, SquarePlus, type LucideIcon } from 'lucide-react';
 import { useAppData } from '../state/store';
-import { APP_LINK, failedToOpen, homeScreen, insideApp, install, isApple, isChrome, isPhone, safariVersion, stayInBrowser, useInstall } from '../utils/platform';
+import { APP_LINK, failedToOpen, HAVE_APP, homeScreen, insideApp, install, isApple, isChrome, isPhone, OLD_NAME, safariVersion, stayInBrowser, useInstall } from '../utils/platform';
 import { OutsideButton, OutsideHelp } from './OpenOutside';
 import { askConfirm } from './overlays';
 import { Sheet } from './Sheet';
@@ -62,7 +62,7 @@ function useView(): View {
     return {
       title: 'Lägg till appen på hemskärmen', intro,
       steps: [...APPLE, { text: 'Öppna Fysstark från hemskärmen.', help: user ? `Logga in som ${user}, så följer allt med.` : 'Där skapar du ditt konto eller loggar in.' }],
-      note: user ? 'Har du glömt lösenordet? Fortsätt här i webbläsaren. Koden för att välja ett nytt finns under Profil, Konto.' : 'Har du redan appen? Öppna Fysstark från hemskärmen.',
+      note: user ? 'Har du glömt lösenordet? Fortsätt här i webbläsaren. Koden för att välja ett nytt finns under Profil, Konto.' : HAVE_APP,
     };
   }
   // På Android delar appen lagring med webbläsaren som den installeras från.
@@ -72,14 +72,14 @@ function useView(): View {
     return {
       title: 'Öppna appen från startskärmen', text: 'Webbläsaren kunde inte öppna den åt dig.',
       steps: [
-        { text: 'Gå till startskärmen och tryck på Fysstark.', help: FIND },
+        { text: 'Gå till startskärmen och tryck på Fysstark.', help: `${FIND} ${OLD_NAME}` },
         { text: 'Går det inte?', help: 'Tryck på de tre prickarna i Chrome och välj Öppna Fysstark. Är appen nyss installerad kan den behöva en minut till.', icon: EllipsisVertical },
       ],
     };
   }
   const nextTime = `Nästa gång öppnar du den från startskärmen. ${FIND}`;
   if (installed === 'redan') {
-    return { title: 'Appen finns på telefonen', text: 'Öppna den i stället för webbsidan.', steps: [{ text: 'Tryck på Öppna Fysstark.', help: nextTime, state: 'nu' }], button: open };
+    return { title: 'Appen finns på telefonen', text: 'Öppna den i stället för webbsidan.', steps: [{ text: 'Tryck på Öppna Fysstark.', help: `${nextTime} ${OLD_NAME}`, state: 'nu' }], button: open };
   }
   if (installed) {
     return {

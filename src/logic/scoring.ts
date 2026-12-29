@@ -59,10 +59,18 @@ export const dayNumber = (startDate: string, date: string): number => diffDays(s
 export const stepPoints = (counted: number): number =>
   Math.floor(Math.min(counted, STEP_GOAL) / 1000) * (MAX_STEP_POINTS / (STEP_GOAL / 1000));
 
+/** Avslutade säsonger som redan är uträknade, så länge samma dagar och samma historik gäller. Annars räknas varje säsong om för varje senare säsong. */
+let known: { days: AppData['days']; history: AppData['history']; seasons: Map<string, SeasonState | null> } | null = null;
+
 /** Säsongen som slutade dagen före den här. Omgångarna följer direkt på varandra. */
 function previousSeason(data: AppData): SeasonState | null {
-  const before = data.history.find((h) => addDays(h.startDate, PROGRAM_DAYS) === data.startDate);
-  return before ? computeSeason({ ...data, startDate: before.startDate, fitness: before.fitness ?? {} }, data.startDate) : null;
+  if (known?.days !== data.days || known.history !== data.history) known = { days: data.days, history: data.history, seasons: new Map() };
+  const { seasons } = known;
+  if (!seasons.has(data.startDate)) {
+    const before = data.history.find((h) => addDays(h.startDate, PROGRAM_DAYS) === data.startDate);
+    seasons.set(data.startDate, before ? computeSeason({ ...data, startDate: before.startDate, fitness: before.fitness ?? {} }, data.startDate) : null);
+  }
+  return seasons.get(data.startDate) ?? null;
 }
 
 export function computeSeason(data: AppData, todayDate: string): SeasonState {

@@ -15,6 +15,7 @@ import { drawCode } from '../utils/codeImage';
 import { canVibrate, insideApp, isApple } from '../utils/platform';
 import { disablePush, enablePush, pushSupport, savePush, type PushSupport } from '../utils/push';
 import { askConfirm, showMessage } from './overlays';
+import { PasswordInput } from './PasswordInput';
 import { Sheet } from './Sheet';
 import { UsageSheet } from './UsageSheet';
 
@@ -360,9 +361,10 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
 
           <form onSubmit={changePassword} className="card mt-3 p-4">
             <label htmlFor="new-password" className="font-bold">Byt lösenord</label>
+            <p className="mt-1 text-sm text-muted">Det nuvarande går inte att visa. Har du glömt det väljer du ett nytt här.</p>
             <input type="text" autoComplete="username" value={account.user} readOnly hidden />
-            <input id="new-password" type="password" autoComplete="new-password" placeholder="Nytt lösenord, minst 8 tecken" value={password}
-              onChange={(e) => setNew(e.target.value)} className={`${input} mt-2`} />
+            <PasswordInput id="new-password" autoComplete="new-password" placeholder="Nytt lösenord, minst 8 tecken" value={password} hide={working}
+              onChange={(e) => setNew(e.target.value)} className="mt-3" box={input} />
             <button disabled={!password || working} className={`${wide} mt-2 bg-ink text-bg`}>Byt lösenord</button>
           </form>
         </>

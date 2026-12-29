@@ -4,6 +4,7 @@ import { addDays, diffDays, todayKey } from '../logic/date';
 import { PROGRAM_DAYS } from '../logic/program';
 import { computeSeason } from '../logic/scoring';
 import { merge } from '../logic/merge';
+import { withTypedUser } from '../logic/account';
 
 export const STORAGE_KEY = 'form30:v1';
 
@@ -80,7 +81,7 @@ export function read(raw: string): AppData {
   });
   const next = { ...empty, ...Object.fromEntries(found) } as AppData;
   const whole = <T,>(list: Record<string, T>) => Object.fromEntries(Object.entries(list).filter(([, value]) => value)) as Record<string, T>;
-  return { ...next, days: whole(next.days), body: whole(next.body), startDate: Number.isNaN(diffDays(next.startDate, empty.startDate)) ? empty.startDate : next.startDate };
+  return withTypedUser({ ...next, days: whole(next.days), body: whole(next.body), startDate: Number.isNaN(diffDays(next.startDate, empty.startDate)) ? empty.startDate : next.startDate });
 }
 
 function load(): AppData {
@@ -198,14 +199,14 @@ export const actions = {
   markReminderSeen: () => update((d) => ({ ...d, seenReminder: true })),
   markWelcomeSeen: () => update((d) => ({ ...d, seenWelcome: true })),
   /** Utan konto visas välkomstguiden igen. */
-  setAccount: (account: Account | null) => update((d) => ({ ...d, account, seenWelcome: !!account && d.seenWelcome })),
+  setAccount: (account: Account | null) => update((d) => withTypedUser({ ...d, account, seenWelcome: !!account && d.seenWelcome })),
   markSaved: (rev: number) => update((d) => (d.account ? { ...d, account: { ...d.account, rev, savedAt: new Date().toISOString() } } : d)),
   /** Byter ut allt mot en kopia. Notiser måste slås på igen på en ny telefon. */
   restore: (copy: Partial<AppData>, account: Account | null) => {
     restored++;
     update(() => {
       const next = { ...defaultData(), ...copy, account };
-      return { ...next, push: { ...defaultData().push, ...copy.push, on: false } };
+      return withTypedUser({ ...next, push: { ...defaultData().push, ...copy.push, on: false } });
     });
     actions.continueSeason(todayKey());
   },

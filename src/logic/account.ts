@@ -2,11 +2,22 @@
  * Lösenordet lämnar aldrig telefonen. Ur det räknas två nycklar fram: en som visar för
  * databasen att man är rätt person, och en som låser upp kontots återställningskod.
  */
+import type { AppData } from '../types';
+
 export const MIN_PASSWORD = 8;
 const ITERATIONS = 600_000;
 
+/** Användarnamnet som det skrevs, utan extra mellanslag. */
+export const typedName = (name: string): string => name.normalize('NFC').trim().replace(/\s+/g, ' ');
 /** Stora och små bokstäver spelar ingen roll vid inloggning. */
-export const loginName = (name: string): string => name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+export const loginName = (name: string): string => typedName(name).toLowerCase();
+/** Kontot får samma stora och små bokstäver som namnet i topplistan, om det är samma namn. Äldre versioner sparade bara små. */
+export function withTypedUser(d: AppData): AppData {
+  const { name, account } = d;
+  // Är någon av uppgifterna trasig ändras inget.
+  if (typeof name !== 'string' || typeof account?.user !== 'string' || loginName(name) !== loginName(account.user)) return d;
+  return { ...d, account: { ...account, user: typedName(name) } };
+}
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 export const newSalt = (): string => hex(crypto.getRandomValues(new Uint8Array(16)));

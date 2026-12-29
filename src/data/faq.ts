@@ -105,7 +105,7 @@ export const FAQ: FaqItem[] = [
     '**Ny telefon eller rensad webbläsare:** öppna länken och logga in. Då hämtas allt.',
     'Du kan vara inloggad på **flera enheter** samtidigt. Ändringarna slås ihop.',
     '**Glömt lösenordet?** Välj ett nytt med din **återställningskod**. Den visas när kontot skapas, går att spara som bild och finns under Profil, Konto. Är du inloggad på en annan enhet kan du byta lösenord där.',
-    'Uppgifterna **krypteras** i telefonen innan de skickas. Ingen annan kan läsa vikt, midjemått, längd, ålder eller fystest. Den som ansvarar för gruppen ser hur ofta appen används och kan radera ett konto, men inte läsa det.',
+    'Uppgifterna **krypteras** i telefonen innan de skickas. Ingen annan kan läsa vikt, midjemått, längd, ålder eller fystest. Den som ansvarar för gruppen ser när du senast använde appen och hur ofta, och kan radera ett konto, men inte läsa det.',
     'Topplistan får bara namn, poäng, pass, streak, steg, antal utmärkelser och bidrag till veckomålet.',
     'Nya versioner av appen hämtas av sig själva. Dina uppgifter påverkas inte och länken är alltid densamma.',
   ] },

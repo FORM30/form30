@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { AppData } from '../types';
 import { actions, getData, subscribe } from '../state/store';
 import { decrypt, encrypt, newCode, parse, serialize, storageKey } from '../logic/backup';
-import { derive, loginName, newSalt } from '../logic/account';
+import { derive, loginName, newSalt, typedName } from '../logic/account';
 import { same } from '../logic/merge';
 import { showInfo } from '../components/overlays';
 import { clearDrafts, clearFeedbackDraft } from '../utils/drafts';
@@ -176,7 +176,7 @@ export async function login(name: string, password: string): Promise<LoginResult
     if (!salt) return 'saknas';
     const { proof, key } = await derive(password, salt);
     const reply = await rpc<{ status: 'klar' | 'losenord' | 'last'; wrapped?: string }>('form30_account_login', { p_user: user, p_proof: proof });
-    return reply.wrapped ? await open(user, await decrypt(reply.wrapped, key)) : reply.status;
+    return reply.wrapped ? await open(typedName(name), await decrypt(reply.wrapped, key)) : reply.status;
   } catch {
     return 'fel';
   }

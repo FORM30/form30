@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { EXERCISES, BY_ID, CALM, EASIER, easierId, WARMUP } from '../src/data/exercises';
 import { INFO } from '../src/data/info';
@@ -24,7 +24,7 @@ import { earnedMedals } from '../src/data/medals';
 import { bmi, bodyLogVisible, bodySeries, parseNumber, scale } from '../src/logic/body';
 import { diplomaData, finishedSeasons } from '../src/logic/diploma';
 import { decrypt, encrypt, formatCode, newCode, parse, readCode, serialize, storageKey } from '../src/logic/backup';
-import { checkSignup, derive, loginName } from '../src/logic/account';
+import { checkSignup, derive, loginName, typedName } from '../src/logic/account';
 import { merge, same } from '../src/logic/merge';
 import { groupUsage, moment, weekUsage, type Usage } from '../src/logic/usage';
 import * as timer from '../src/logic/timer';
@@ -514,7 +514,12 @@ describe('surfplatta, genvägar och delad länk', () => {
     expect(apps[0].url).toBe('https://form30.github.io/form30/manifest.webmanifest');
     expect(file('index.html')).toContain('<title>Fysstark</title>');
     expect(file('index.html')).not.toContain('FORM 30');
-    expect(JSON.stringify(FAQ)).not.toContain('FORM 30');
+    // Även ordlogotypen, som är delad i två färger. Bara upplysningen om det gamla namnet och gruppens kod får stå kvar.
+    const sources = readdirSync(new URL('../src', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(ts|tsx|css)$/.test(f));
+    const left = sources.flatMap((f) => file(`src/${f}`).split('\n').filter((line) => /\bFORM(\b|\d)/.test(line)).map((line) => `${f}: ${line.trim()}`));
+    expect(left.map((l) => l.split(':')[0]).sort()).toEqual(['config/database.ts', 'sync/feedback.ts', 'utils/platform.ts']);
+    expect(sources.filter((f) => file(`src/${f}`).includes('Fys<span className="text-accent">stark</span>')).sort())
+      .toEqual(['components/Install.tsx', 'components/OpenOutside.tsx', 'components/TopBar.tsx', 'components/Welcome.tsx']);
     expect(file('src/state/store.ts')).toContain("'form30:v1'");
     expect(file('public/sw.js')).toContain('`form30-${VERSION}`');
   });
@@ -934,6 +939,28 @@ describe('konto och synk mellan enheter', () => {
     expect(checkSignup('Anna', 'langtlosen')).toBeNull();
     expect([checkSignup('A', 'langtlosen'), checkSignup('Anna', 'kort'), checkSignup('Annabella', 'annabella')].every(Boolean)).toBe(true);
   });
+  it('visar kontot med stora och små bokstäver som de skrevs, även när en äldre version sparade det med små', () => {
+    expect(typedName('  MJ   get fit ')).toBe('MJ get fit');
+    const account = { user: 'mj get fit', code: 'K', rev: 1, savedAt: '' };
+    const user = (d: object) => lib.read(JSON.stringify({ ...lib.defaultData(), account, ...d })).account?.user;
+    expect(user({ name: 'MJ get fit' })).toBe('MJ get fit');
+    // Ett annat namn i topplistan påverkar inte kontot.
+    expect(user({ name: 'Maja' })).toBe('mj get fit');
+    // En trasig uppgift om kontot får aldrig göra att resten går förlorat.
+    for (const broken of [5, {}, { user: 7 }, []]) expect(lib.read(JSON.stringify({ ...lib.defaultData(), name: 'Maja', account: broken }))).toMatchObject({ name: 'Maja' });
+    const a = lib.actions;
+    a.clearDevice();
+    a.setName('Åsa Berg');
+    a.setAccount({ ...account, user: 'åsa berg' });
+    expect(lib.getData().account?.user).toBe('Åsa Berg');
+    // Byts namnet i topplistan ligger kontots namn kvar.
+    a.setName('Åsa B');
+    expect(lib.getData().account?.user).toBe('Åsa Berg');
+    // Inloggning på en ny telefon med små bokstäver.
+    a.restore({ name: 'Åsa Berg' }, { ...account, user: 'åsa berg' });
+    expect(lib.getData().account?.user).toBe('Åsa Berg');
+    a.clearDevice();
+  });
   it('byter identitet vid utloggning och behåller enhetens egna val vid synk', () => {
     const a = lib.actions;
     a.clearDevice();
@@ -963,7 +990,7 @@ describe('konto och synk mellan enheter', () => {
     const later = addDays(todayKey(), 5);
     a.applyRound(1, later);
     const fresh = lib.getData();
-    expect(fresh).toMatchObject({ name: 'Anna', voice: false, easier: ['armhavningar'], startDate: later, round: 1, days: {}, fitness: {}, activities: [], seenWelcome: true, deviceId: old.deviceId, account: { user: 'anna' } });
+    expect(fresh).toMatchObject({ name: 'Anna', voice: false, easier: ['armhavningar'], startDate: later, round: 1, days: {}, fitness: {}, activities: [], seenWelcome: true, deviceId: old.deviceId, account: { user: 'Anna' } });
     // En annan telefon med gamla uppgifter får inte fylla på dem igen, och den nya vinner åt andra hållet.
     a.mergeCloud(parse(serialize(logged)), parse(serialize(logged))!, 9);
     expect(lib.getData()).toMatchObject({ days: {}, round: 1, account: { rev: 9 } });
@@ -1061,7 +1088,7 @@ describe('två fönster på samma telefon', () => {
     let told = 0;
     tab.subscribe(() => { told++; });
     tab.actions.markWelcomeSeen();
-    expect(tab.getData()).toMatchObject({ name: 'Anna', seenWelcome: true, account: { user: 'anna' }, days: { [today]: { steps: 8000 } } });
+    expect(tab.getData()).toMatchObject({ name: 'Anna', seenWelcome: true, account: { user: 'Anna' }, days: { [today]: { steps: 8000 } } });
     app.actions.completePass(today, 'vuxen');
     tab.actions.markMedals(['a']);
     app.actions.removeOption('finns inte');

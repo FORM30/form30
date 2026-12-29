@@ -11,13 +11,15 @@ import { homeScreen, isInstalled, PREVIEW } from '../utils/platform';
 import { ExerciseMedia } from './ExerciseMedia';
 import { InfoButton } from './InfoButton';
 import { InstallSteps } from './Install';
+import { PasswordInput } from './PasswordInput';
 import { RecoveryCode } from './Settings';
 
 type Step = 'start' | 'hemskarm' | 'konto' | 'loggain' | 'glomt' | 'kod' | 'upplagg' | 'flikar';
 
 const primary = 'flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent font-bold text-white disabled:opacity-40';
 const quiet = 'mt-1 h-11 w-full text-sm font-semibold text-muted';
-const field = 'mt-1 h-13 w-full rounded-2xl border border-line bg-card px-4';
+const box = 'h-13 w-full rounded-2xl border border-line bg-card px-4';
+const field = `mt-1 ${box}`;
 
 const ERRORS: Record<Exclude<SignupResult | LoginResult, 'klar'>, string> = {
   upptaget: 'Användarnamnet är upptaget. Välj ett annat, eller logga in om det är ditt.',
@@ -147,9 +149,11 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
     </div>
   );
   const passwordField = (label: string, kind: 'new-password' | 'current-password') => (
-    <label className="block text-sm font-semibold">{label}
-      <input name="password" type="password" autoComplete={kind} value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} className={field} />
-    </label>
+    <div className="text-sm font-semibold">
+      <label htmlFor="password" className="block">{label}</label>
+      <PasswordInput id="password" name="password" autoComplete={kind} value={password} hide={working} onChange={(e) => { setPassword(e.target.value); setError(''); }}
+        className="mt-1" box={box} />
+    </div>
   );
   const submit = (label: string, ready: boolean) => (
     <button type="submit" form="form" disabled={working || !ready} className={primary}>

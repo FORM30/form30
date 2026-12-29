@@ -72,8 +72,12 @@ developers.facebook.com/tools/debug med Scrape Again. Texten i inbjudan står i 
 Ikonen ritas i `public/icon.svg`. `icon-192.png`, `icon-512.png` och `apple-touch-icon.png` (180) är samma bild.
 `public/icon-rund.svg` och `icon-rund-512.png` är varianten för startskärmen på Android, som beskär kanterna. Där ska
 allt viktigt ligga inom en cirkel på 80 % av bredden. Byts bilden ska siffran efter `?` i båda manifesten och i
-`index.html` höjas, annars märker telefonerna inte ändringen. Android frågar innan ikonen byts.
-På iPhone byts den först när appen läggs till på nytt.
+`index.html` höjas, annars märker telefonerna inte ändringen.
+
+Byts namnet eller ikonen visar Android en ruta med knapparna OK och Avinstallera app, oftast inom något dygn.
+Förvarna gruppen, så att ingen avinstallerar av misstag. Bytet sker sedan när telefonen laddas på wifi. På iPhone
+byts de först när appen läggs till på nytt. `OLD_NAME` i `src/utils/platform.ts` talar om det gamla namnet för den
+som letar efter ikonen. Ta bort den när alla har fått den nya.
 
 ## Genvägar på ikonen
 
@@ -195,6 +199,10 @@ Man loggar in med användarnamn och lösenord. Lösenordet lämnar aldrig telefo
 räknas ett bevis för databasen och en nyckel som låser upp kontots återställningskod
 (PBKDF2, `src/logic/account.ts`). Koden krypterar alla uppgifter (AES-GCM) innan de skickas.
 Ingen, inte heller den som sköter databasen, kan läsa dem eller återskapa en kod.
+
+Användarnamnet visas som det skrevs, men databasen har det med små bokstäver (`loginName`), så att det inte spelar
+någon roll vid inloggning. Ögat i lösenordsfälten (`PasswordInput.tsx`) visar bara det man skriver just då. Lösenordet
+sparas ingenstans. Den som är inloggad kan alltid välja ett nytt under Profil, Konto.
 
 Telefonen sparar alltid lokalt först. Varje kopia har ett versionsnummer. Har en annan enhet
 hunnit före hämtas den versionen, ändringarna slås ihop (`src/logic/merge.ts`) och sparas igen.
