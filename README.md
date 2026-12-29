@@ -1,6 +1,9 @@
-# FORM 30
+# Fysstark
 
 30 dagar · Kroppsvikt & Förbränning. React, TypeScript, Tailwind och Vite.
+
+Appen hette FORM 30 till och med den 29 december 2026. Adressen, repot, databasen och det som sparas i telefonen
+heter fortfarande `form30`. Byt inte det, då förlorar deltagarna sina uppgifter och installerade appar slutar fungera.
 
 ## Kom igång
 
@@ -36,7 +39,7 @@ projektet startas igen på supabase.com. Appen fungerar under tiden och synkar e
 
 ## Från länken till appen
 
-FORM 30 är en webbapp som installeras från webbläsaren. Messenger, Facebook och andra appar öppnar
+Fysstark är en webbapp som installeras från webbläsaren. Messenger, Facebook och andra appar öppnar
 länkar i en egen webbläsare. Därifrån går det inte att installera, och det som sparas stannar där.
 `hostApp` i `src/utils/platform.ts` känner igen dem och `OpenOutside.tsx` visar vägen ut innan man har
 börjat. Knappen öppnar Chrome (`intent://`) eller Safari (`x-safari-https://`). Meta kan när som helst
@@ -49,7 +52,7 @@ sidan på nytt.
 
 Chrome och Samsungs webbläsare har en egen knapp för att installera, övriga får steg att följa. Chrome säger
 till redan när installationen börjar. Därför frågar `followInstall` i `platform.ts` telefonen varje sekund
-tills appen finns, och först då byts knappen till "Öppna FORM 30". Ingen webbsida kan starta en app utan ett
+tills appen finns, och först då byts knappen till "Öppna Fysstark". Ingen webbsida kan starta en app utan ett
 tryck. Länken öppnas i ett nytt fönster och utan avsändare (`noreferrer`), annars behåller Chrome den i
 webbläsaren. Laddas `?oppna` ändå i webbläsaren gick det inte att öppna appen, och då visas hur man gör själv.
 
@@ -60,15 +63,16 @@ Android delar appen lagring med webbläsaren den installerades från. `adopt` i 
 
 När länken delas visas en bild och en kort text. De står i `index.html` (`og:`) och bilden är
 `public/media/dela.png`, 1200 × 630. Messenger och Facebook sparar förhandsvisningen per adress. "Bjud in"
-under Deltagare delar därför `?inbjudan`, som öppnar samma app men alltid får den nya bilden. Ange inte
+under Deltagare delar därför `?fysstark`, som öppnar samma app men alltid får den nya bilden. Ange inte
 `og:url`, för då används den sparade. Har bilden bytts kan den gamla rensas på
 developers.facebook.com/tools/debug med Scrape Again. Texten i inbjudan står i `src/utils/invite.ts`.
 
 ## Appikonen
 
 Ikonen ritas i `public/icon.svg`. `icon-192.png`, `icon-512.png` och `apple-touch-icon.png` (180) är samma bild.
-Allt viktigt ska ligga inom en cirkel på 80 % av bredden, för Android beskär kanterna. Byts bilden ska siffran
-efter `?` i båda manifesten höjas, annars märker telefonerna inte ändringen. Android frågar innan ikonen byts.
+`public/icon-rund.svg` och `icon-rund-512.png` är varianten för startskärmen på Android, som beskär kanterna. Där ska
+allt viktigt ligga inom en cirkel på 80 % av bredden. Byts bilden ska siffran efter `?` i båda manifesten och i
+`index.html` höjas, annars märker telefonerna inte ändringen. Android frågar innan ikonen byts.
 På iPhone byts den först när appen läggs till på nytt.
 
 ## Genvägar på ikonen

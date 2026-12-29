@@ -159,7 +159,7 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
 
   const view: Record<Step, { title: string; text: string; body: ReactNode; footer: ReactNode }> = {
     start: {
-      title: 'Välkommen till FORM 30', text: '30 dagar med korta pass hemma.',
+      title: 'Välkommen till Fysstark', text: '30 dagar med korta pass hemma.',
       body: (
         <>
           <div aria-hidden className="card mb-3 h-[clamp(130px,26dvh,250px)] overflow-hidden"><ExerciseMedia id="krysshopp" playing /></div>
@@ -174,7 +174,7 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
       ),
     },
     hemskarm: {
-      title: `Lägg FORM 30 på ${homeScreen}`, text: 'Då öppnas den som en vanlig app, i helskärm och med notiser.',
+      title: `Lägg Fysstark på ${homeScreen}`, text: 'Då öppnas den som en vanlig app, i helskärm och med notiser.',
       body: (
         <>
           <InstallSteps />
@@ -278,7 +278,7 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
       <div className="safe-top mx-auto w-full max-w-[492px] px-4">
         <div className="flex h-11 items-center justify-between">
           {back ? <button data-back aria-label="Tillbaka" onClick={back} className="card grid size-11 place-items-center"><ArrowLeft size={20} strokeWidth={1.75} /></button>
-            : <p className="text-[22px] leading-none font-extrabold tracking-tight">FORM <span className="text-accent">30</span></p>}
+            : <p className="text-[22px] leading-none font-extrabold tracking-tight">Fys<span className="text-accent">stark</span></p>}
           {replay && <button data-back aria-label="Stäng" onClick={onClose} className="card grid size-11 place-items-center"><X size={20} strokeWidth={1.75} /></button>}
         </div>
         <div aria-hidden className="mt-3 flex gap-1.5">

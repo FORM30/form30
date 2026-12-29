@@ -1,4 +1,4 @@
-/* Visas när länken har öppnats inne i en annan app, till exempel Messenger. Där går FORM 30 inte att installera, så man skickas vidare innan något påbörjas. */
+/* Visas när länken har öppnats inne i en annan app, till exempel Messenger. Där går Fysstark inte att installera, så man skickas vidare innan något påbörjas. */
 import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { ADDRESS, homeScreen, isApple, outsideLink } from '../utils/platform';
@@ -49,13 +49,13 @@ export function OpenOutside({ host, user, onStay }: { host: string; user?: strin
       : <>Öppna appen och skapa ditt konto.</>,
   ];
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Öppna FORM 30 i ${browser}`} className="app-height fixed inset-x-0 top-0 z-50 flex flex-col bg-bg">
+    <div role="dialog" aria-modal="true" aria-label={`Öppna Fysstark i ${browser}`} className="app-height fixed inset-x-0 top-0 z-50 flex flex-col bg-bg">
       <div className="safe-top mx-auto flex w-full max-w-[492px] items-center px-4">
         <p className="flex h-11 items-center text-[22px] leading-none font-extrabold tracking-tight">FORM&nbsp;<span className="text-accent">30</span></p>
       </div>
       <div className="flex-1 overflow-y-auto overscroll-contain px-4">
         <div className="mx-auto w-full max-w-[460px] pt-4 pb-4 short:pt-1 short:pb-1">
-          <h1 className="text-[28px] leading-tight font-extrabold tracking-tight short:text-2xl">Öppna FORM 30 i {browser}</h1>
+          <h1 className="text-[28px] leading-tight font-extrabold tracking-tight short:text-2xl">Öppna Fysstark i {browser}</h1>
           <p className="mt-1.5 mb-5 text-[15px] text-muted short:mb-3">
             Du är inne i {host}. Appen går inte att installera härifrån{user ? ' och notiser fungerar inte.' : ', och det du gör här följer inte med.'}
           </p>
@@ -70,7 +70,7 @@ export function OpenOutside({ host, user, onStay }: { host: string; user?: strin
             </ol>
           </section>
           <OutsideHelp />
-          {isApple && <p className="mt-3 px-1 text-[13px] text-muted">Har du redan appen? Öppna FORM 30 från hemskärmen.</p>}
+          {isApple && <p className="mt-3 px-1 text-[13px] text-muted">Har du redan appen? Öppna Fysstark från hemskärmen.</p>}
         </div>
       </div>
       <div className="safe-bottom px-4 pt-2">

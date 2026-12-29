@@ -51,7 +51,7 @@ export const markFeedback = async (id: number, status: FeedbackStatus, note: str
 export const isUnread = (item: FeedbackItem): boolean => !item.done && !item.todo;
 
 /** Texten till Claude. Vad som ska göras läses i databasen, och hur står i CLAUDE.md. */
-const NEW_CHAT = 'Kör feedbacken i FORM 30. Följ avsnittet Feedback i CLAUDE.md i repot FORM30/form30.';
+const NEW_CHAT = 'Kör feedbacken i Fysstark. Följ avsnittet Feedback i CLAUDE.md i repot FORM30/form30.';
 export interface ClaudeChat { link: string; text: string }
 /** Utan en sparad adress öppnas en ny chatt med färdig text. */
 export const newChat: ClaudeChat = { link: `https://claude.ai/new?q=${encodeURIComponent(NEW_CHAT)}`, text: NEW_CHAT };

@@ -52,7 +52,7 @@ export const serialize = ({ account: _account, push, ...data }: AppData): string
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Läser en kopia. Ger null om filen inte är en kopia från FORM 30. */
+/** Läser en kopia. Ger null om filen inte är en kopia från Fysstark. */
 export function parse(text: string): Partial<AppData> | null {
   try {
     const file: unknown = JSON.parse(text);

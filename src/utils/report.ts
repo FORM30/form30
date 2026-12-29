@@ -25,7 +25,7 @@ export function renderReport(data: AppData, season: SeasonState): Promise<Blob> 
 
   g.fillStyle = '#F5F4F1';
   g.fillRect(0, 0, W, H);
-  text('FORM 30', 72, 130, 72, '#18181B', 800);
+  text('Fysstark', 72, 130, 72, '#18181B', 800);
   text(`Månadsrapport · Säsong ${data.season}`, 72, 185, 32, '#6B6B73');
   const period = `${formatDate(season.days[0].date)} – ${formatDate(season.days[29].date)}`;
   text(data.name ? `${data.name} · ${period}` : period, 72, 232, 32, '#6B6B73');

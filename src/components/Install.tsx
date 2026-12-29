@@ -61,25 +61,25 @@ function useView(): View {
   if (isApple) {
     return {
       title: 'Lägg till appen på hemskärmen', intro,
-      steps: [...APPLE, { text: 'Öppna FORM 30 från hemskärmen.', help: user ? `Logga in som ${user}, så följer allt med.` : 'Där skapar du ditt konto eller loggar in.' }],
-      note: user ? 'Har du glömt lösenordet? Fortsätt här i webbläsaren. Koden för att välja ett nytt finns under Profil, Konto.' : 'Har du redan appen? Öppna FORM 30 från hemskärmen.',
+      steps: [...APPLE, { text: 'Öppna Fysstark från hemskärmen.', help: user ? `Logga in som ${user}, så följer allt med.` : 'Där skapar du ditt konto eller loggar in.' }],
+      note: user ? 'Har du glömt lösenordet? Fortsätt här i webbläsaren. Koden för att välja ett nytt finns under Profil, Konto.' : 'Har du redan appen? Öppna Fysstark från hemskärmen.',
     };
   }
   // På Android delar appen lagring med webbläsaren som den installeras från.
   const last: Step = user ? { text: 'Klart att träna.', help: `Du är redan inloggad som ${user}.` } : signUp;
-  const open = <a href={APP_LINK} target="_blank" rel="noopener noreferrer" className={primary}><ExternalLink size={19} strokeWidth={1.75} /> Öppna FORM 30</a>;
+  const open = <a href={APP_LINK} target="_blank" rel="noopener noreferrer" className={primary}><ExternalLink size={19} strokeWidth={1.75} /> Öppna Fysstark</a>;
   if (failedToOpen) {
     return {
       title: 'Öppna appen från startskärmen', text: 'Webbläsaren kunde inte öppna den åt dig.',
       steps: [
-        { text: 'Gå till startskärmen och tryck på FORM 30.', help: FIND },
-        { text: 'Går det inte?', help: 'Tryck på de tre prickarna i Chrome och välj Öppna FORM 30. Är appen nyss installerad kan den behöva en minut till.', icon: EllipsisVertical },
+        { text: 'Gå till startskärmen och tryck på Fysstark.', help: FIND },
+        { text: 'Går det inte?', help: 'Tryck på de tre prickarna i Chrome och välj Öppna Fysstark. Är appen nyss installerad kan den behöva en minut till.', icon: EllipsisVertical },
       ],
     };
   }
   const nextTime = `Nästa gång öppnar du den från startskärmen. ${FIND}`;
   if (installed === 'redan') {
-    return { title: 'Appen finns på telefonen', text: 'Öppna den i stället för webbsidan.', steps: [{ text: 'Tryck på Öppna FORM 30.', help: nextTime, state: 'nu' }], button: open };
+    return { title: 'Appen finns på telefonen', text: 'Öppna den i stället för webbsidan.', steps: [{ text: 'Tryck på Öppna Fysstark.', help: nextTime, state: 'nu' }], button: open };
   }
   if (installed) {
     return {
@@ -109,7 +109,7 @@ function useView(): View {
       ),
     };
   }
-  if (isChrome) return { title: 'Installera appen', intro, steps: [...ANDROID, { text: 'Öppna FORM 30 från startskärmen.', help: FIND }] };
+  if (isChrome) return { title: 'Installera appen', intro, steps: [...ANDROID, { text: 'Öppna Fysstark från startskärmen.', help: FIND }] };
   return {
     title: 'Installera appen', intro,
     steps: [
@@ -157,7 +157,7 @@ export function InstallPage({ onStay }: { onStay(): void }) {
         <div className="safe-top mx-auto w-full max-w-[460px] pb-4">
           <div className="mb-5 flex items-center gap-3 short:mb-3 tiny:mb-2">
             <img src="./icon-192.png" alt="" className="size-14 rounded-2xl short:size-11 short:rounded-xl tiny:size-9" />
-            <p className="text-[22px] leading-none font-extrabold tracking-tight">FORM <span className="text-accent">30</span></p>
+            <p className="text-[22px] leading-none font-extrabold tracking-tight">Fys<span className="text-accent">stark</span></p>
           </div>
           <div aria-live="polite">
             <h1 className="text-[28px] leading-tight font-extrabold tracking-tight short:text-2xl">{title}</h1>
@@ -197,8 +197,8 @@ export function InstallSteps() {
   return (
     <>
       {([
-        ['iPhone och iPad', 'Safari', [{ text: 'Tryck på Dela.', help: 'Syns den inte trycker du först på de tre prickarna vid adressfältet.', icon: Share }, ...APPLE.slice(-2), { text: 'Öppna FORM 30 från hemskärmen.' }]],
-        ['Android', 'Chrome', [{ text: 'Tryck på Installera appen.', help: 'Telefonen frågar en gång till. Tryck på Installera.' }, { text: 'Tryck på Öppna FORM 30 när det är klart.' }]],
+        ['iPhone och iPad', 'Safari', [{ text: 'Tryck på Dela.', help: 'Syns den inte trycker du först på de tre prickarna vid adressfältet.', icon: Share }, ...APPLE.slice(-2), { text: 'Öppna Fysstark från hemskärmen.' }]],
+        ['Android', 'Chrome', [{ text: 'Tryck på Installera appen.', help: 'Telefonen frågar en gång till. Tryck på Installera.' }, { text: 'Tryck på Öppna Fysstark när det är klart.' }]],
       ] as [string, string, Step[]][]).map(([name, browser, list]) => (
         <section key={name} className="card mb-3 p-4">
           <h3 className="mb-3 font-bold">{name}</h3>
@@ -212,7 +212,7 @@ export function InstallSteps() {
 export function InstallGuide({ onClose }: { onClose(): void }) {
   return (
     <Sheet title={`Lägg till på ${homeScreen}`} onClose={onClose}>
-      <p className="mb-3 text-sm text-muted">Då öppnas FORM 30 som en vanlig app: i helskärm, utan nät och med notiser.</p>
+      <p className="mb-3 text-sm text-muted">Då öppnas Fysstark som en vanlig app: i helskärm, utan nät och med notiser.</p>
       <InstallSteps />
     </Sheet>
   );

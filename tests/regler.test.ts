@@ -493,7 +493,7 @@ describe('surfplatta, genvägar och delad länk', () => {
   });
   it('läser genvägen ur adressen', () => {
     expect(['?pass', '?steg', '?topplista'].map(readLaunch)).toEqual(['pass', 'steg', 'topplista']);
-    expect(['', '?inbjudan', '?installera', '?passet=1'].map(readLaunch)).toEqual([null, null, null, null]);
+    expect(['', '?inbjudan', '?fysstark', '?installera', '?passet=1'].map(readLaunch)).toEqual([null, null, null, null, null]);
   });
   it('har genvägar som appen förstår och ikoner som finns', () => {
     const { shortcuts, icons } = manifest('manifest.webmanifest');
@@ -508,10 +508,20 @@ describe('surfplatta, genvägar och delad länk', () => {
     expect(tablet).toEqual(phone);
     expect([phoneApps[0].url, tabletApps[0].url].map((u: string) => u.split('/').pop())).toEqual(['manifest.webmanifest', 'manifest-platta.webmanifest']);
   });
+  it('heter Fysstark utåt men behåller adressen och lagringen från tiden som FORM 30', () => {
+    const { name, short_name, start_url, scope, id, related_applications: apps } = manifest('manifest.webmanifest');
+    expect({ name, short_name, start_url, scope, id }).toEqual({ name: 'Fysstark', short_name: 'Fysstark', start_url: './', scope: './', id: undefined });
+    expect(apps[0].url).toBe('https://form30.github.io/form30/manifest.webmanifest');
+    expect(file('index.html')).toContain('<title>Fysstark</title>');
+    expect(file('index.html')).not.toContain('FORM 30');
+    expect(JSON.stringify(FAQ)).not.toContain('FORM 30');
+    expect(file('src/state/store.ts')).toContain("'form30:v1'");
+    expect(file('public/sw.js')).toContain('`form30-${VERSION}`');
+  });
   it('har en bild när länken delas, i den storlek som anges', () => {
     const html = file('index.html');
     const meta = (name: string) => html.match(new RegExp(`property="og:${name}" content="([^"]+)"`))?.[1];
-    expect(meta('image')).toBe('https://form30.github.io/form30/media/dela.png');
+    expect(meta('image')).toBe('https://form30.github.io/form30/media/dela.png?2');
     const png = readFileSync(new URL('../public/media/dela.png', import.meta.url));
     expect([png.readUInt32BE(16), png.readUInt32BE(20)].map(String)).toEqual([meta('image:width'), meta('image:height')]);
     // Med og:url hämtar Facebook den gamla, sparade förhandsvisningen även för inbjudan.

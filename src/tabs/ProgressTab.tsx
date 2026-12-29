@@ -49,7 +49,7 @@ function Overview({ data, season, nav }: Props) {
   const exportReport = async () => {
     try {
       const blob = await renderReport(data, season);
-      if (!(await saveFile(`form30-rapport-sasong-${data.season}.png`, blob, { share: true }))) {
+      if (!(await saveFile(`fysstark-rapport-sasong-${data.season}.png`, blob, { share: true }))) {
         showMessage('Bilden sparades inte.');
       }
     } catch {

@@ -15,7 +15,7 @@ export function DiplomaSheet({ season, onClose }: { season: number; onClose(): v
   const image = useMemo(() => canvas.toDataURL('image/png'), [canvas]);
 
   const save = () => canvas.toBlob(async (blob) => {
-    if (!blob || !(await saveFile(`form30-diplom-sasong-${season}.png`, blob, { share: true }))) showMessage('Diplomet sparades inte.');
+    if (!blob || !(await saveFile(`fysstark-diplom-sasong-${season}.png`, blob, { share: true }))) showMessage('Diplomet sparades inte.');
   }, 'image/png');
 
   return (

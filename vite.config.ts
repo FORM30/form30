@@ -37,7 +37,7 @@ function singlePage(): Plugin {
       order: 'pre',
       handler: (html) => html
         .replace(/\s*<link rel="(manifest|icon|apple-touch-icon)"[^>]*>/g, '')
-        .replace('<title>FORM 30</title>', '<title>FORM 30</title>\n    <meta name="claude:search" content="FORM 30 är en svensk träningsapp för 30 dagars hemmaträning med kroppsvikt. Man följer dagens cirkelpass med intervalltimer, loggar steg, gör fystest och samlar poäng.">'),
+        .replace('<title>Fysstark</title>', '<title>Fysstark</title>\n    <meta name="claude:search" content="Fysstark är en svensk träningsapp för 30 dagars hemmaträning med kroppsvikt. Man följer dagens cirkelpass med intervalltimer, loggar steg, gör fystest och samlar poäng.">'),
     },
   };
 }

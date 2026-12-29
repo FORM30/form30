@@ -1,4 +1,4 @@
--- FORM 30: kör hela filen i Supabase under SQL Editor.
+-- Fysstark: kör hela filen i Supabase under SQL Editor.
 -- Tabellen nås inte direkt. All läsning och skrivning går via två funktioner,
 -- och en rad kan bara ändras av den enhet som skapade den.
 

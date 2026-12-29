@@ -1,6 +1,6 @@
 {
-  "name": "FORM 30",
-  "short_name": "FORM 30",
+  "name": "Fysstark",
+  "short_name": "Fysstark",
   "description": "30 dagar · Kroppsvikt & Förbränning",
   "lang": "sv",
   "start_url": "./",
@@ -15,8 +15,8 @@
     { "name": "Topplistan", "url": "./?topplista", "icons": [{ "src": "genvag-lista.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "icons": [
-    { "src": "icon-192.png?2", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png?2", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-512.png?2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icon-192.png?3", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png?3", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-rund-512.png?3", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

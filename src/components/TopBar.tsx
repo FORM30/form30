@@ -5,7 +5,7 @@ export function TopBar({ streak }: { streak: number }) {
     <header className="flex items-center justify-between gap-2 pb-3 short:pb-2">
       <div className="min-w-0">
         <p className="text-[22px] leading-none font-extrabold tracking-tight">
-          FORM <span className="text-accent">30</span>
+          Fys<span className="text-accent">stark</span>
         </p>
         <p className="mt-1.5 truncate text-xs text-muted max-[359px]:text-[10.5px]">30 dagar · Kroppsvikt &amp; Förbränning</p>
       </div>

@@ -1,4 +1,6 @@
-# Arbetsregler för FORM 30
+# Arbetsregler för Fysstark
+
+Appen hette tidigare FORM 30. Adressen, repot, databasen och lagringen heter fortfarande `form30` och får inte byta namn.
 
 - Vid justeringar: gör enbart kirurgiska ändringar i de specifikt berörda filerna.
 - Rör aldrig design, layout, FAQ eller andra komponenter som inte uttryckligen ska ändras.

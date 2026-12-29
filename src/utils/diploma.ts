@@ -39,7 +39,7 @@ export function drawDiploma(name: string, { season, state, stats, tests }: Diplo
   g.lineWidth = 3;
   g.stroke();
 
-  text('FORM 30', W / 2, 132, 34, '#F9572A', 800);
+  text('Fysstark', W / 2, 132, 34, '#F9572A', 800);
   text('Diplom', W / 2, 246, 104, '#18181B', 800);
   if (name) text(name, W / 2, 346, 60, '#18181B', 700);
   text(`${state.passes} av ${PROGRAM_DAYS} pass genomförda · Säsong ${season}`, W / 2, name ? 402 : 330, 32, '#52525B');

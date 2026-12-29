@@ -22,7 +22,7 @@ export function drawCode(user: string, code: string): HTMLCanvasElement {
   g.fillStyle = '#F5F4F1';
   g.fillRect(0, 0, W, H);
   box(48, 48, W - 96, H - 96, 48, '#FFFFFF');
-  text('FORM 30', 170, 44, '#F9572A', 800);
+  text('Fysstark', 170, 44, '#F9572A', 800);
   text('Återställningskod', 270, 76, '#18181B', 800);
   text(`Konto: ${user}`, 336, 38, '#52525B');
   // Två rader, så att koden går att läsa av även i en liten bild.

@@ -34,7 +34,7 @@ self.addEventListener('push', (event) => {
   try {
     message = event.data.json();
   } catch { /* Tom notis: visa standardtexten. */ }
-  event.waitUntil(self.registration.showNotification(message.title || 'FORM 30', {
+  event.waitUntil(self.registration.showNotification(message.title || 'Fysstark', {
     body: message.body || '', tag: message.tag, lang: 'sv', icon: './icon-192.png',
   }));
 });

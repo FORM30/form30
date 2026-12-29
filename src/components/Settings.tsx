@@ -52,7 +52,7 @@ const SUPPORT: Record<Exclude<PushSupport, 'redo'>, string> = {
   testversion: 'Notiser fungerar inte i testversionen. De går att slå på när appen har en egen adress.',
   databas: 'Notiser går att slå på när databasen är ansluten.',
   hemskarm: 'Lägg först till appen på hemskärmen och öppna den därifrån. Det krävs för notiser på iPhone.',
-  nekad: 'Notiser är blockerade för FORM 30. Tillåt dem i telefonens inställningar.',
+  nekad: 'Notiser är blockerade för Fysstark. Tillåt dem i telefonens inställningar.',
   saknas: 'Den här webbläsaren stöder inte notiser.',
 };
 
@@ -149,7 +149,7 @@ export function RecoveryCode({ user, code, hint = '' }: { user: string; code: st
     } catch { /* Koden visas ändå, och knappen föreslår en skärmbild. */ }
   }, [user, code]);
   const save = async () => {
-    const ok = !!picture.current && await saveFile('form30-aterstallningskod.png', picture.current, { share: isApple });
+    const ok = !!picture.current && await saveFile('fysstark-aterstallningskod.png', picture.current, { share: isApple });
     if (!ok) showMessage('Bilden kunde inte sparas. Ta en skärmbild i stället.');
     else if (!isApple) showMessage('Bilden är sparad bland hämtade filer och syns i telefonens galleri.');
   };
@@ -325,7 +325,7 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
   };
 
   const exportFile = async () => {
-    const ok = await saveFile(`form30-kopia-${todayKey()}.json`, new Blob([serialize(data)], { type: 'application/json' }), { share: true });
+    const ok = await saveFile(`fysstark-kopia-${todayKey()}.json`, new Blob([serialize(data)], { type: 'application/json' }), { share: true });
     if (!ok) showMessage('Filen kunde inte sparas här.');
   };
 
@@ -333,7 +333,7 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
     if (!picked) return;
     const content = picked.size < 5_000_000 ? parse(await picked.text()) : null;
     if (file.current) file.current.value = '';
-    if (!content) return showMessage('Filen är inte en kopia från FORM 30.');
+    if (!content) return showMessage('Filen är inte en kopia från Fysstark.');
     const ok = await askConfirm({ title: 'Ersätta uppgifterna?', body: 'Allt du har sparat byts ut mot innehållet i filen.', action: 'Ersätt' });
     if (!ok) return;
     importCopy(content);
