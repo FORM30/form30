@@ -8,7 +8,7 @@ export const HEALTH = [
 
 export function HealthNotice({ onAccept, onClose }: { onAccept(): void; onClose(): void }) {
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-black/55 p-6">
+    <div className="fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-black/55 p-6">
       <div role="alertdialog" aria-modal="true" aria-label="Innan du börjar" className="card w-full max-w-sm p-5">
         <h2 className="text-lg font-bold">Innan du börjar</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-sm">{HEALTH.map((line) => <li key={line}>{line}</li>)}</ul>

@@ -46,14 +46,22 @@ export async function savePush(create = false): Promise<boolean> {
 
 /** Måste anropas från ett tryck, annars visas inte telefonens fråga. */
 export async function enablePush(): Promise<boolean> {
-  return (await Notification.requestPermission()) === 'granted' && savePush(true);
+  if ((await Notification.requestPermission()) !== 'granted') return false;
+  // Utan nät kan telefonens notistjänst låta bli att svara. Lyckas det för sent tas prenumerationen bort igen.
+  let late = false;
+  const work = savePush(true).then((ok) => {
+    if (ok && late) void disablePush();
+    return ok;
+  });
+  return Promise.race([work, new Promise<boolean>((done) => setTimeout(() => { late = true; done(false); }, 15_000))]);
 }
 
 export async function disablePush(): Promise<void> {
   try {
     const sub = await subscription(false);
     if (!sub) return;
-    await rpc('form30_push_remove', { p_endpoint: sub.endpoint });
+    // Telefonen först, så att inget mer kommer även när nätet är borta. Utskicket rensar då adressen nästa gång.
     await sub.unsubscribe();
-  } catch { /* Avregistreras av utskicket nästa gång. */ }
+    await rpc('form30_push_remove', { p_endpoint: sub.endpoint });
+  } catch { /* Se ovan. */ }
 }

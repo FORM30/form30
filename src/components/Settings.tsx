@@ -1,6 +1,6 @@
-/* Undersidorna i Profil: notiser, ljud och pass, konto och installation. */
+/* Undersidorna i Profil: notiser, ljud och pass och konto. */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ChevronRight, Copy, Download, EllipsisVertical, ImageDown, LoaderCircle, Share, SquarePlus, Trash2, Upload, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Copy, Download, ImageDown, Trash2, Upload, type LucideIcon } from 'lucide-react';
 import { actions, useAppData } from '../state/store';
 import { checkSignup } from '../logic/account';
 import { formatCode, parse, serialize } from '../logic/backup';
@@ -12,9 +12,8 @@ import { signal, speak, unlockAudio } from '../utils/audio';
 import { saveFile } from '../utils/download';
 import { clearDrafts } from '../utils/drafts';
 import { drawCode } from '../utils/codeImage';
-import { canVibrate, homeScreen, insideApp, install, isAndroid, isApple, isChrome, isInstalled, isPhone, useInstall } from '../utils/platform';
+import { canVibrate, insideApp, isApple } from '../utils/platform';
 import { disablePush, enablePush, pushSupport, savePush, type PushSupport } from '../utils/push';
-import { OutsideButton, OutsideHelp } from './OpenOutside';
 import { askConfirm, showMessage } from './overlays';
 import { Sheet } from './Sheet';
 
@@ -298,15 +297,19 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
     showMessage('Lösenordet är bytt.');
   };
 
+  /** Efteråt, så att notiserna fortsätter för den som ångrar sig eller när det inte går. */
+  const stopPush = () => { if (data.push.on) void disablePush(); };
+
   const leave = async () => {
     const ok = await askConfirm({ title: 'Logga ut?', body: 'Allt finns kvar i kontot och hämtas när du loggar in igen.', action: 'Logga ut' });
     if (!ok) return;
     setWorking(true);
-    if (data.push.on) await disablePush();
-    if (await logout()) return;
+    if (await logout()) return stopPush();
     setWorking(false);
     const force = await askConfirm({ title: 'Allt är inte sparat', body: 'Det senaste har inte kunnat skickas till kontot. Loggar du ut nu försvinner det.', action: 'Logga ut ändå' });
-    if (force) await logout(true);
+    if (!force) return;
+    await logout(true);
+    stopPush();
   };
 
   const erase = async () => {
@@ -314,8 +317,7 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
     const ok = await askConfirm({ title: 'Radera ditt konto?', body: `${alone}Alla uppgifter raderas överallt, även din rad i topplistan. Det går inte att ångra.`, action: 'Radera' });
     if (!ok) return;
     setWorking(true);
-    if (data.push.on) await disablePush();
-    if (await deleteAccount()) return;
+    if (await deleteAccount()) return stopPush();
     setWorking(false);
     showMessage('Kontot kunde inte raderas. Kontrollera uppkopplingen och försök igen.');
   };
@@ -398,102 +400,6 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
           <button onClick={erase} disabled={working} className="mt-1 h-11 w-full text-sm text-red-600 dark:text-red-400 underline underline-offset-4">Radera kontot</button>
         </>
       )}
-    </Sheet>
-  );
-}
-
-/** Text, hjälp om det inte syns och ikonen som den ser ut på telefonen. */
-type InstallStep = [text: string, help?: string, icon?: LucideIcon];
-const GUIDES: { title: string; browser: string; steps: InstallStep[] }[] = [
-  { title: 'iPhone och iPad', browser: 'Safari', steps: [
-    ['Tryck på Dela.', 'Syns den inte? Öppna menyn vid adressfältet, ofta tre prickar.', Share],
-    ['Välj Lägg till på hemskärmen.', 'Bläddra nedåt i listan. Syns det inte trycker du på Visa mer.', SquarePlus],
-    ['Tryck på Lägg till.', 'Finns valet Öppna som webbapp ska det vara på.'],
-    ['Öppna FORM 30 från hemskärmen.'],
-  ] },
-  { title: 'Android', browser: 'Chrome', steps: [
-    ['Tryck på de tre prickarna uppe till höger.', undefined, EllipsisVertical],
-    ['Välj Lägg till på startskärmen och sedan Installera.'],
-    ['Öppna FORM 30 från startskärmen.'],
-  ] },
-];
-
-/** Chrome och Samsungs webbläsare kan installera med en knapp. Den blir tillgänglig någon sekund efter att sidan har öppnats. */
-const PATIENCE = 4000;
-export function useInstaller() {
-  const { prompt, installed } = useInstall();
-  const [waiting, setWaiting] = useState(() => isAndroid && !insideApp && !isInstalled() && performance.now() < PATIENCE);
-  useEffect(() => {
-    const id = setTimeout(() => setWaiting(false), Math.max(0, PATIENCE - performance.now()));
-    return () => clearTimeout(id);
-  }, []);
-  return { prompt, installed, waiting: waiting && !prompt && !installed };
-}
-
-function AppCard({ children }: { children: ReactNode }) {
-  return (
-    <section className="card mb-3 flex items-center gap-4 p-4">
-      <img src="./icon-192.png" alt="" className="size-14 shrink-0 rounded-2xl border border-line" />
-      <p className="text-sm">{children}</p>
-    </section>
-  );
-}
-
-export function InstallButton({ prompt, waiting }: Pick<ReturnType<typeof useInstaller>, 'prompt' | 'waiting'>) {
-  return (
-    <button onClick={() => prompt && void install(prompt)} disabled={waiting} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent font-bold text-white disabled:opacity-60">
-      {waiting ? <LoaderCircle size={19} strokeWidth={2} className="animate-spin" /> : <Download size={19} strokeWidth={1.75} />} Installera FORM 30
-    </button>
-  );
-}
-
-/** På en telefon visas bara det som gäller i den webbläsare man är i. button: guiden har knappen längst ner i stället. */
-export function InstallSteps({ button = true }: { button?: boolean }) {
-  const { prompt, installed, waiting } = useInstaller();
-  if (insideApp) return <><OutsideButton /><OutsideHelp /></>;
-  if (installed) {
-    return (
-      <AppCard>
-        {installed === 'nu' ? 'Installationen kan ta upp till en minut.' : 'Appen finns redan på telefonen.'} Ikonen ligger på startskärmen eller bland dina andra appar.
-      </AppCard>
-    );
-  }
-  if (isPhone && (prompt || waiting)) {
-    return (
-      <>
-        <AppCard>Tryck på <strong>Installera FORM 30</strong> och bekräfta med <strong>Installera</strong>. Ikonen hamnar på startskärmen.</AppCard>
-        {button && <InstallButton prompt={prompt} waiting={waiting} />}
-      </>
-    );
-  }
-  return (
-    <>
-      {prompt && <div className="mb-3"><InstallButton prompt={prompt} waiting={false} /></div>}
-      {isAndroid && !isChrome && <><p className="mb-2 px-1 text-sm">Enklast går det i Chrome.</p><div className="mb-3"><OutsideButton /></div></>}
-      {(isPhone ? [GUIDES[isApple ? 0 : 1]] : GUIDES).map(({ title, browser, steps }) => (
-        <section key={title} className="card mb-3 p-4">
-          <h3 className="font-bold">{title}</h3>
-          <ol className="mt-3 space-y-3 text-sm">
-            {[...(isPhone ? [] : [[`Öppna länken i ${browser} på telefonen.`] as InstallStep]), ...steps].map(([step, help, Icon], i) => (
-              <li key={step} className="flex gap-3">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-field text-xs font-bold">{i + 1}</span>
-                <span className="min-w-0 flex-1 pt-0.5">{step}{help && <span className="block text-xs text-muted">{help}</span>}</span>
-                {Icon && <Icon aria-hidden size={22} strokeWidth={1.6} className="shrink-0 text-accent" />}
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))}
-    </>
-  );
-}
-
-export function InstallGuide({ onClose }: { onClose(): void }) {
-  return (
-    <Sheet title={`Lägg till på ${homeScreen}`} onClose={onClose}>
-      <p className="mb-3 text-sm text-muted">Då öppnas FORM 30 som en vanlig app: i helskärm, utan nät och med notiser. Behöver du logga in där använder du samma konto, så följer allt med.</p>
-      <InstallSteps />
-      {isInstalled() && <p className="text-center text-sm text-muted">Appen är redan tillagd.</p>}
     </Sheet>
   );
 }

@@ -38,7 +38,7 @@ export function WeekReport({ data, rows, today, onClose }: { data: AppData; rows
   const { reached } = teamWeek(rows, monday);
 
   return (
-    <div className="app-height fixed inset-x-0 top-0 z-50 grid place-items-center bg-black/60 p-6">
+    <div className="app-height fixed inset-x-0 top-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-6">
       <div role="dialog" aria-modal="true" aria-label="Veckosummering" className="card w-full max-w-sm p-6">
         <p className="text-sm font-bold text-accent-text">Vecka {week} · {formatDate(monday)} – {formatDate(addDays(monday, 6))}</p>
         <p className="mt-2 text-5xl font-extrabold tabular-nums">{number(mine.points)} <span className="text-xl text-muted">p</span></p>

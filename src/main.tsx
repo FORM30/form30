@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { Crash } from './components/Crash';
 import { todayKey } from './logic/date';
 import { actions } from './state/store';
 import { isInstalled, PREVIEW } from './utils/platform';
@@ -12,7 +13,7 @@ actions.continueSeason(todayKey());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Crash><App /></Crash>
   </StrictMode>,
 );
 

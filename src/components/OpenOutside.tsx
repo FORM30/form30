@@ -43,10 +43,10 @@ export function OpenOutside({ host, user, onStay }: { host: string; user?: strin
   const [tried, setTried] = useState(false);
   const browser = isApple ? 'Safari' : 'Chrome';
   const steps = [
-    <>Tryck på <strong>Öppna i {browser}</strong>.</>,
-    <>Lägg till appen på {homeScreen}.</>,
-    user ? <>Öppna FORM 30 därifrån och logga in som <strong>{user}</strong>. Allt du har sparat följer med.</>
-      : <>Öppna FORM 30 därifrån och skapa ditt konto.</>,
+    <>Tryck på <strong>Öppna i {browser}</strong>. Får du en fråga väljer du <strong>{isApple ? 'Öppna' : 'Fortsätt'}</strong>.</>,
+    isApple ? <>Lägg till appen på {homeScreen}.</> : <>Tryck på <strong>Installera appen</strong>.</>,
+    user ? <>Öppna appen och logga in som <strong>{user}</strong>. Allt du har sparat följer med.</>
+      : <>Öppna appen och skapa ditt konto.</>,
   ];
   return (
     <div role="dialog" aria-modal="true" aria-label={`Öppna FORM 30 i ${browser}`} className="app-height fixed inset-x-0 top-0 z-50 flex flex-col bg-bg">

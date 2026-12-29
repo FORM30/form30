@@ -1,6 +1,7 @@
 /* Statistik över alla omgångar. Används av Utveckling, topplistan och utmärkelserna. */
 import type { AppData, FitnessResult, LoggedActivity } from '../types';
 import { EXTRA_NAME, standardMinutes } from '../data/activities';
+import { TEST_MINUTES } from '../data/fitness';
 import { addDays, diffDays, isoWeek, todayKey, weekdayIndex } from './date';
 import { PROGRAM_DAYS, TEST_DAYS } from './program';
 import { computeSeason, LATE_DAYS, type DayState } from './scoring';
@@ -131,7 +132,7 @@ export function computeStats(data: AppData, today: string): Stats {
   }).length;
 
   return {
-    minutes: passMinutes + sessions.reduce((sum, s) => sum + s.minutes, 0),
+    minutes: passMinutes + tests.length * TEST_MINUTES + sessions.reduce((sum, s) => sum + s.minutes, 0),
     completion: passed.length ? Math.round((passed.filter((d) => d.done).length / passed.length) * 100) : 0,
     bestStreak, comebacks, early, totalSteps,
     averageSteps: past.length ? Math.round(totalSteps / past.length) : 0,

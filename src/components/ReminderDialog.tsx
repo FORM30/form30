@@ -17,7 +17,7 @@ export function ReminderDialog() {
     actions.markReminderSeen();
   };
   return (
-    <div className="app-height fixed inset-x-0 top-0 z-50 grid place-items-center bg-black/60 p-6">
+    <div className="app-height fixed inset-x-0 top-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-6">
       <div role="dialog" aria-modal="true" aria-label="Daglig påminnelse" className="card w-full max-w-sm p-6 text-center">
         <span className="mx-auto grid size-16 place-items-center rounded-full bg-accent/12 text-accent"><Bell size={28} strokeWidth={1.5} /></span>
         <h2 className="mt-4 text-xl font-extrabold">Vill du ha en påminnelse?</h2>
@@ -28,7 +28,7 @@ export function ReminderDialog() {
             className="h-11 rounded-xl bg-card px-3 font-semibold" />
         </div>
         <button onClick={accept} disabled={working} className="mt-4 h-12 w-full rounded-2xl bg-accent font-semibold text-white disabled:opacity-50">Slå på påminnelse</button>
-        <button data-back onClick={actions.markReminderSeen} disabled={working} className="mt-1 h-11 w-full text-sm font-semibold text-muted">Inte nu</button>
+        <button data-back onClick={actions.markReminderSeen} className="mt-1 h-11 w-full text-sm font-semibold text-muted">Inte nu</button>
         <p className="mt-1 text-xs text-muted">Kan ändras under Profil, Notiser.</p>
       </div>
     </div>

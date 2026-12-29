@@ -13,9 +13,9 @@ export interface DiplomaData {
   tests: [FitnessResult, FitnessResult] | null;
 }
 
-/** Säsonger med färdigt diplom: avslutade, eller den nuvarande när dag 30 är genomförd. */
+/** Säsonger med färdigt diplom: avslutade där något är loggat, eller den nuvarande när dag 30 är genomförd. */
 export function finishedSeasons(data: AppData, today: string): number[] {
-  const done = data.history.map((h) => h.season);
+  const done = data.history.filter((h) => h.points > 0 || h.passes > 0).map((h) => h.season);
   const last = diffDays(data.startDate, today) === PROGRAM_DAYS - 1 && !!computeSeason(data, today).days[PROGRAM_DAYS - 1].done;
   return last ? [...done, data.season] : done;
 }

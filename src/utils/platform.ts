@@ -33,6 +33,9 @@ export const insideApp = typeof window === 'undefined' || PREVIEW ? null : hostA
 
 /** Android: Chrome själv, inte webbläsare som bygger på Chrome. */
 export const isChrome = isAndroid && !insideApp && /Chrome\//.test(agent) && !/SamsungBrowser|EdgA|OPR|DuckDuckGo/.test(agent);
+/** Safaris huvudversion, 0 i andra webbläsare. Från 26 ligger Dela bakom tre prickar. Systemets egen siffra är låst vid 18. */
+export const safariVersion = (userAgent: string): number =>
+  /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\//.test(userAgent) ? 0 : Number(/Version\/(\d+)/.exec(userAgent)?.[1] ?? 0);
 
 const INSTALL = 'installera';
 /** Länkar från en annan apps webbläsare. Med app ett namn på Chrome, utan öppnar Android själva appen om den finns på telefonen. */
@@ -43,29 +46,79 @@ export function outsideLink(address: string, target: 'safari' | 'chrome' | 'app'
     + `${target === 'chrome' ? 'package=com.android.chrome;' : ''}S.browser_fallback_url=${encodeURIComponent(address)};end`;
 }
 export const ADDRESS = typeof location === 'undefined' ? '' : location.origin + location.pathname;
-/** Kommer man från en annan apps webbläsare visas installationen direkt. Adressen städas så att en omladdning blir som vanligt. */
-export const wantsInstall = typeof location !== 'undefined' && new URLSearchParams(location.search).has(INSTALL);
-if (wantsInstall) history.replaceState(history.state, '', location.pathname);
+/** Adressen städas så att en omladdning blir som vanligt. */
+const arrivedWith = (name: string): boolean => {
+  const found = typeof location !== 'undefined' && new URLSearchParams(location.search).has(name);
+  if (found) history.replaceState(history.state, '', location.pathname);
+  return found;
+};
+/** Kommer man från en annan apps webbläsare visas installationen även för den som förut valde webbläsaren. */
+const wantsInstall = arrivedWith(INSTALL);
+/**
+ * Öppnar appen från webbläsaren, i ett nytt fönster och utan avsändare. Annars behåller Chrome länken i webbläsaren.
+ * Laddas sidan ändå där gick det inte att öppna appen, och då visas hur man gör själv.
+ */
+const OPEN = 'oppna';
+export const APP_LINK = `${ADDRESS}?${OPEN}`;
+export const failedToOpen = arrivedWith(OPEN) && !isInstalled();
+
+const STAY = 'form30:webblasare';
+/** Första sidan på en telefon är installationen, tills appen är öppnad från hemskärmen eller man har valt webbläsaren. */
+export function asksInstall(): boolean {
+  if (!isPhone || PREVIEW || insideApp || isInstalled()) return false;
+  try {
+    return wantsInstall || failedToOpen || !localStorage.getItem(STAY);
+  } catch {
+    return true;
+  }
+}
+export function stayInBrowser() {
+  try {
+    localStorage.setItem(STAY, '1');
+  } catch { /* Lagringen är spärrad. Då kommer frågan tillbaka nästa gång. */ }
+}
 
 /** Android och datorer kan visa en egen fråga om installation. iPhone saknar den. */
 interface InstallPrompt extends Event { prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }> }
-/** installed: valt i den här fliken eller hittad på telefonen. Bara Chrome kan svara på det. */
-interface InstallState { prompt: InstallPrompt | null; installed: 'nu' | 'redan' | null }
-let installState: InstallState = { prompt: null, installed: null };
+/** installed: valt i den här fliken eller hittad på telefonen. ready: installationen är klar, så att appen går att öppna. */
+interface InstallState { prompt: InstallPrompt | null; installed: 'nu' | 'redan' | null; ready: boolean }
+let installState: InstallState = { prompt: null, installed: null, ready: false };
 const listeners = new Set<() => void>();
 const setInstall = (patch: Partial<InstallState>) => { installState = { ...installState, ...patch }; listeners.forEach((l) => l()); };
+
+/** Bara Chrome kan svara på om appen finns på telefonen. */
+const related = typeof navigator === 'undefined' ? undefined
+  : (navigator as { getInstalledRelatedApps?(): Promise<unknown[]> }).getInstalledRelatedApps?.bind(navigator);
+const isFound = async (): Promise<boolean> => !!related && (await related().catch(() => [])).length > 0;
+
+/** Chrome säger till redan när installationen börjar. Oftast är den klar efter några sekunder, ibland efter en minut. */
+async function followInstall() {
+  if (installState.installed) return;
+  setInstall({ prompt: null, installed: 'nu' });
+  for (let i = 0; i < (related ? 30 : 12) && !(await isFound()); i++) await new Promise((done) => setTimeout(done, 1000));
+  setInstall({ ready: true });
+}
+/** Appen kan ha installerats på ett annat sätt medan sidan låg i bakgrunden. */
+async function lookForApp() {
+  if (document.visibilityState === 'visible' && !installState.installed && (await isFound()) && !installState.installed) {
+    setInstall({ installed: 'redan', ready: true });
+  }
+}
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); setInstall({ prompt: event as InstallPrompt }); });
-  window.addEventListener('appinstalled', () => setInstall({ prompt: null, installed: 'nu' }));
-  const related = (navigator as { getInstalledRelatedApps?(): Promise<unknown[]> }).getInstalledRelatedApps?.bind(navigator);
-  if (isAndroid && !isInstalled()) void related?.().then((apps) => { if (apps.length) setInstall({ installed: 'redan' }); }, () => {});
+  window.addEventListener('appinstalled', () => void followInstall());
+  if (isAndroid && !isInstalled()) {
+    void lookForApp();
+    document.addEventListener('visibilitychange', () => void lookForApp());
+  }
 }
 export const useInstall = () =>
   useSyncExternalStore((l) => { listeners.add(l); return () => void listeners.delete(l); }, () => installState);
 export async function install(event: InstallPrompt) {
   const { outcome } = await event.prompt();
   // Säger man nej skickar Chrome en ny fråga som går att använda nästa gång.
-  setInstall(outcome === 'accepted' ? { prompt: null, installed: 'nu' } : { prompt: null });
+  if (outcome === 'accepted') void followInstall();
+  else setInstall({ prompt: null });
 }
 
 export const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator && !isApple;

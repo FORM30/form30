@@ -10,7 +10,9 @@ import { DiplomaSheet } from './components/DiplomaSheet';
 import { CheerDialog } from './components/CheerDialog';
 import { canRecord, computeSeason, dayNumber } from './logic/scoring';
 import { getExtraWorkout, getWorkout, isFitnessDay, PROGRAM_DAYS } from './logic/program';
-import { addDays, todayKey } from './logic/date';
+import { addDays, isoWeek, todayKey } from './logic/date';
+import { teamWeek } from './logic/team';
+import { TEAM_GOALS } from './data/teamGoals';
 import { buildRow, startSync, useSync } from './sync/sync';
 import { startAccount } from './sync/account';
 import { isUnread, listFeedback } from './sync/feedback';
@@ -18,10 +20,11 @@ import { connected } from './sync/supabase';
 import { startBackButton, topDialog } from './utils/backButton';
 import { onOpenFeedback, wantsFeedback } from './utils/notice';
 import { launch } from './utils/launch';
-import { insideApp } from './utils/platform';
+import { asksInstall, insideApp } from './utils/platform';
 import { rememberTab, takeTab } from './utils/updates';
 import { pushSupport, savePush } from './utils/push';
 import { readFinished, readRunning } from './utils/drafts';
+import { InstallPage } from './components/Install';
 import { Welcome } from './components/Welcome';
 import { OpenOutside } from './components/OpenOutside';
 import { ReminderDialog } from './components/ReminderDialog';
@@ -95,6 +98,8 @@ export function App() {
   const [diploma, setDiploma] = useState<number | null>(null);
   /** Öppnad inne i en annan app, till exempel Messenger. */
   const [outside, setOutside] = useState(!!insideApp);
+  /** Första sidan på en telefon där appen inte är öppnad från hemskärmen. Ett öppet pass går före. */
+  const [installing, setInstalling] = useState(() => !session && asksInstall());
   const sync = useSync();
   const saving = useSaving();
   const main = useRef<HTMLElement>(null);
@@ -102,8 +107,8 @@ export function App() {
   useEffect(() => {
     // Kontots uppgifter hämtas först, så att topplistan inte får gamla värden.
     void startAccount().then(startSync);
-    // Telefonen kan ha bytt prenumeration sedan sist.
-    if (getData().push.on) void savePush();
+    // Telefonen kan ha bytt eller tappat sin prenumeration sedan sist, till exempel om notiserna har varit blockerade.
+    if (getData().push.on) void savePush(pushSupport() === 'redo' && Notification.permission === 'granted');
     if (launch === 'steg') document.getElementById('steps')?.focus();
   }, []);
 
@@ -174,10 +179,19 @@ export function App() {
   };
 
   const welcome = !data.seenWelcome || (connected && !data.account);
-  const busy = welcome || outside || saving || !!session || test !== null || training || overview !== null;
+  const busy = welcome || outside || installing || saving || !!session || test !== null || training || overview !== null;
   const cheers = busy ? [] : sync.cheers.filter((c) => !data.seenCheers.includes(`${c.from}:${c.day}`));
   const report = busy || cheers.length > 0 ? null : weekToReport(data, today);
   const selfId = sync.selfId || data.deviceId;
+  // Den här och förra veckans gemensamma mål. Den som har bidragit får utmärkelsen var i appen man än är.
+  useEffect(() => {
+    if (sync.status !== 'synkad' && sync.status !== 'ejAnsluten') return;
+    const rows = [...sync.rows.filter((r) => r.id !== selfId && r.name), buildRow(data, selfId, today)];
+    for (const day of [today, addDays(today, -7)]) {
+      const week = teamWeek(rows, isoWeek(day).monday);
+      if (week.reached === TEAM_GOALS.length && week.helpers.some((r) => r.id === selfId)) actions.addGoalWeek(week.id);
+    }
+  }, [sync.status, sync.rows, data.extras, today]);
   const newMedals = busy ? [] : earnedMedals(computeStats(data, today)).filter((id) => !data.seenMedals.includes(id));
   /** Rutorna visas en i taget: hejarop, veckan, utmärkelser, diplom och sist frågan om påminnelse. */
   const quiet = !busy && cheers.length === 0 && !report && newMedals.length === 0;
@@ -229,7 +243,8 @@ export function App() {
           rows={[...sync.rows.filter((r) => r.id !== selfId && r.name), buildRow(data, selfId, today)]} />
       )}
       {askReminder && <ReminderDialog />}
-      {welcome && !outside && <Welcome onClose={() => setTab('trana')} />}
+      {welcome && !outside && !installing && <Welcome onClose={() => setTab('trana')} />}
+      {installing && <InstallPage onStay={() => setInstalling(false)} />}
       {outside && <OpenOutside host={insideApp!} user={data.account?.user} onStay={() => setOutside(false)} />}
       <Overlays />
     </div>

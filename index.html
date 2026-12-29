@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>FORM 30</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f5f4f1" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -38,6 +38,13 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Startar inte appen visas en förklaring i stället för en tom sida. Startar den senare ersätts texten.
+      setTimeout(function () {
+        var root = document.getElementById('root');
+        if (!root.firstChild) root.innerHTML = '<p style="max-width:340px;margin:30vh auto 0;padding:0 24px;line-height:1.5"><b>FORM 30 kunde inte starta.</b><br>Kontrollera uppkopplingen och öppna sidan igen. Telefonen behöver iOS 16.4 eller senare, eller en uppdaterad Chrome på Android.</p>';
+      }, 10000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

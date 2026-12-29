@@ -5,7 +5,8 @@ import { actions } from '../state/store';
 import { FAQ, type FaqItem } from '../data/faq';
 import { EXERCISES } from '../data/exercises';
 import { bmi, inRange, LIMITS, LOWEST_GOAL_BMI, parseNumber } from '../logic/body';
-import { AccountSettings, InstallGuide, LinkRow, NotificationSettings, SoundSettings, StartOver } from '../components/Settings';
+import { InstallGuide } from '../components/Install';
+import { AccountSettings, LinkRow, NotificationSettings, SoundSettings, StartOver } from '../components/Settings';
 import { FeedbackSheet } from '../components/FeedbackSheet';
 import { Welcome } from '../components/Welcome';
 import { homeScreen, isInstalled, PREVIEW } from '../utils/platform';
@@ -19,7 +20,7 @@ function Choice<T extends string>({ title, value, options, onChange, onClose }: 
   title: string; value: T; options: { id: T; label: string; text?: string; icon?: typeof Sun }[]; onChange(v: T): void; onClose(): void;
 }) {
   return (
-    <div className="app-height fixed inset-x-0 top-0 z-50 grid place-items-center bg-black/55 p-6" onClick={onClose}>
+    <div className="app-height fixed inset-x-0 top-0 z-50 grid place-items-center overflow-y-auto bg-black/55 p-6" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="card w-full max-w-sm p-5">
         <h2 className="text-lg font-bold">{title}</h2>
         <div role="radiogroup" aria-label={title} className="mt-3 space-y-2">

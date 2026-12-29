@@ -42,11 +42,21 @@ länkar i en egen webbläsare. Därifrån går det inte att installera, och det 
 börjat. Knappen öppnar Chrome (`intent://`) eller Safari (`x-safari-https://`). Meta kan när som helst
 stoppa en sådan länk, så anvisningen "Händer inget?" ska alltid finnas kvar på samma skärm.
 
-Länken ut slutar med `?installera`. Då börjar guiden på installationen. Chrome och Samsungs webbläsare
-har en egen knapp för att installera, övriga får steg att följa. På iPhone sparar appen på hemskärmen
-för sig, skild från Safari. Därför skapas kontot först i appen. På Android delar appen lagring med
-webbläsaren den installerades från. `adopt` i `src/state/store.ts` gör att två öppna fönster aldrig
-skriver över varandra.
+Första sidan i en telefons webbläsare är alltid installationen (`InstallPage` i `Install.tsx`), även för
+den som redan är inloggad. Den visas tills appen öppnas från hemskärmen eller man väljer "Fortsätt här i
+webbläsaren", som sparas i `form30:webblasare`. Länken ut från Messenger slutar med `?installera` och visar
+sidan på nytt.
+
+Chrome och Samsungs webbläsare har en egen knapp för att installera, övriga får steg att följa. Chrome säger
+till redan när installationen börjar. Därför frågar `followInstall` i `platform.ts` telefonen varje sekund
+tills appen finns, och först då byts knappen till "Öppna FORM 30". Ingen webbsida kan starta en app utan ett
+tryck. Länken öppnas i ett nytt fönster och utan avsändare (`noreferrer`), annars behåller Chrome den i
+webbläsaren. Laddas `?oppna` ändå i webbläsaren gick det inte att öppna appen, och då visas hur man gör själv.
+
+På iPhone finns ingen knapp att visa. Stegen anpassas efter Safaris version, för från iOS 26 ligger Dela bakom
+tre prickar. Appen på hemskärmen sparar för sig, skild från Safari. Därför skapas kontot först i appen. På
+Android delar appen lagring med webbläsaren den installerades från. `adopt` i `src/state/store.ts` gör att två
+öppna fönster aldrig skriver över varandra.
 
 När länken delas visas en bild och en kort text. De står i `index.html` (`og:`) och bilden är
 `public/media/dela.png`, 1200 × 630. Messenger och Facebook sparar förhandsvisningen per adress. "Bjud in"
@@ -70,6 +80,9 @@ iPhone har inga sådana genvägar för webbappar.
 
 ## Surfplatta
 
+Vyn går inte att nypa större (`maximum-scale` i `index.html` och `touch-action` i `src/index.css`). Flikarna hamnar
+annars utanför skärmen. Den som behöver förstora använder telefonens egen förstoring.
+
 Vyerna är desamma som på telefonen men förstoras så att de fyller skärmen (`zoom` i `src/index.css`).
 Liggande får flikarna två spalter (`wide:`) och spelaren bild och klocka bredvid varandra (`lying:`).
 Telefoner hålls stående. Surfplattor får `manifest-platta.webmanifest`, där skärmen får rotera. Ändra alltid
@@ -91,6 +104,15 @@ Frågan om daglig påminnelse visas en gång efter det första passet (`Reminder
 telefonen kan ta emot notiser.
 
 Byt inte VAPID-nycklar senare. Då måste alla slå på notiser igen.
+
+Funktionen skickar till alla samtidigt. Databasen väntar bara några sekunder på svaret, och en mottagare som
+inte svarar får inte stoppa de andra.
+
+## Om något går fel
+
+Ett oväntat fel visar en ruta med knappen "Öppna igen" (`src/components/Crash.tsx`) i stället för en tom skärm. Startar
+appen inte alls visar `index.html` en kort text efter tio sekunder. Uppgifterna ligger kvar i båda fallen.
+Har en uppgift i telefonen fel form ersätts bara den, av `read` i `src/state/store.ts`.
 
 ## Uppdatera utan att störa deltagarna
 

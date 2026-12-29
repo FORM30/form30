@@ -19,7 +19,7 @@ export function BottomNav({ active, dot, onChange }: { active: TabId; dot?: TabI
             <button
               onClick={() => onChange(id)}
               aria-current={active === id ? 'page' : undefined}
-              className={`flex h-13 w-full flex-col items-center justify-center gap-1 rounded-[20px] text-[10.5px] font-medium ${active === id ? 'bg-white/10 text-accent' : 'text-zinc-400'}`}
+              className={`flex h-13 w-full flex-col items-center justify-center gap-1 rounded-[20px] text-[10.5px] font-medium max-[319px]:text-[9px] ${active === id ? 'bg-white/10 text-accent' : 'text-zinc-400'}`}
             >
               <span className="relative">
                 <Icon size={20} strokeWidth={1.6} />

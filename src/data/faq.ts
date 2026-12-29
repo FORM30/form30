@@ -112,9 +112,10 @@ export const FAQ: FaqItem[] = [
   { icon: 'hemskarm', title: 'Lägg till på hemskärmen', body: [
     'FORM 30 är en **webbapp**. Den installeras från webbläsaren, inte från App Store eller Google Play. På **hemskärmen** öppnas den i helskärm som en vanlig app, fungerar utan nät och kan skicka notiser. På iPhone krävs det för notiser.',
     '**Öppnades länken i Messenger eller Facebook?** Tryck på **Öppna i Chrome** eller **Öppna i Safari** innan du gör något annat. Där inne går appen inte att installera.',
-    '**iPhone och iPad:** öppna länken i Safari. Tryck på **Dela**, fyrkanten med en pil uppåt. Välj **Lägg till på hemskärmen**.',
-    '**Android:** öppna länken i Chrome och tryck på **Installera FORM 30**. Syns inte knappen trycker du på menyn med tre prickar och väljer **Lägg till på startskärmen** och **Installera**.',
-    'Öppna sedan FORM 30 från hemskärmen. Har du redan ett konto loggar du in med samma användarnamn och lösenord, så följer allt med.',
+    '**iPhone och iPad:** öppna länken i Safari. Tryck på **Dela**, fyrkanten med en pil uppåt. På nyare iPhone ligger den bakom de **tre prickarna** vid adressfältet. Välj **Lägg till på hemskärmen** och sedan **Lägg till**.',
+    '**Android:** öppna länken i Chrome och tryck på **Installera appen**. Vänta tills knappen byts till **Öppna FORM 30** och tryck på den. Syns inte knappen trycker du på de tre prickarna i Chrome, väljer **Installera och skapa genväg** och sedan **Installera**.',
+    '**Syns inte ikonen på startskärmen?** På Android kan den ligga bland alla appar. Svep uppåt på startskärmen. Håll in ikonen för att flytta den till startskärmen.',
+    'Har du redan ett konto loggar du in i appen med samma användarnamn och lösenord, så följer allt med. På Android är du oftast redan inloggad.',
     'Ett **bokmärke** fungerar också, men då öppnas appen som en vanlig webbsida.',
   ] },
 ];

@@ -28,8 +28,8 @@ export function takeTab(): string | null {
 let currentTab = 'trana';
 export const rememberTab = (tab: string) => { currentTab = tab; };
 
-/** Ett pass, en öppen vy eller en påbörjad inmatning får aldrig avbrytas. */
-const busy = () => !!document.querySelector('[role="dialog"], [role="alertdialog"]') || document.activeElement instanceof HTMLInputElement;
+/** Ett pass, en öppen vy eller en påbörjad inmatning får aldrig avbrytas. På installationssidan finns inget att förlora. */
+const busy = () => !!document.querySelector('[role="dialog"]:not([data-idle]), [role="alertdialog"]') || document.activeElement instanceof HTMLInputElement;
 
 function apply() {
   if (!waiting || reloading || busy()) return;

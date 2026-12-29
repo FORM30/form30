@@ -15,7 +15,7 @@ import { KINDS, MOMENTS, TEST_MINUTES, TEST_ORDER, TEST_REST_SECONDS, TEST_WORK_
 import { MOVES } from '../src/data/moves';
 import { describe as describeDevice } from '../src/utils/device';
 import { readLaunch } from '../src/utils/launch';
-import { hiddenAndroid, hostApp, outsideLink } from '../src/utils/platform';
+import { hiddenAndroid, hostApp, outsideLink, safariVersion } from '../src/utils/platform';
 import { together } from '../src/utils/text';
 import { BONES, size, sub, type Limb, type V } from '../src/logic/figure';
 import { baseline, improvement, withBaseline } from '../src/logic/fitness';
@@ -415,6 +415,18 @@ describe('radbrytning', () => {
   });
 });
 
+describe('uppgifterna i telefonen', () => {
+  it('läses in oförändrade när de är hela', () => {
+    const data = { ...lib.defaultData(), name: 'Ida', height: 172, startDate: '2027-01-04', days: { '2027-01-04': { steps: 9000 } }, body: { '2027-01-04': { weight: 70 } }, okänt: { nytt: 1 } };
+    expect(lib.read(JSON.stringify(data))).toEqual(data);
+  });
+  it('en trasig uppgift ersätts utan att de andra påverkas', () => {
+    const found = lib.read(JSON.stringify({ name: 5, startDate: 'igår', days: { '2027-01-04': null, '2027-01-05': { steps: 1 } }, history: 'x', push: null, seenMedals: null, fitness: 7, theme: 'morkt', height: 180 }));
+    expect(found).toMatchObject({ name: '', days: { '2027-01-05': { steps: 1 } }, history: [], seenMedals: [], fitness: {}, theme: 'morkt', height: 180, push: { on: false, reminder: true } });
+    expect(found.startDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
 describe('länken öppnad inne i en annan app', () => {
   const android = (inner: string, rest: string) => `Mozilla/5.0 (Linux; Android ${inner}) AppleWebKit/537.36 (KHTML, like Gecko) ${rest}`;
   const ios = (rest: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${rest}`;
@@ -434,6 +446,12 @@ describe('länken öppnad inne i en annan app', () => {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36',
     ]) expect(hostApp(normal)).toBeNull();
     expect(hostApp(ios('Mobile/15E148'), true)).toBeNull();
+  });
+  it('läser Safaris version, för stegen på iPhone skiljer sig', () => {
+    expect(safariVersion(ios('Version/27.3 Mobile/15E148 Safari/604.1'))).toBe(27);
+    expect(safariVersion(ios('Version/16.4 Mobile/15E148 Safari/604.1'))).toBe(16);
+    expect(safariVersion('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15')).toBe(26);
+    expect([ios('CriOS/159.0.0.0 Mobile/15E148 Safari/604.1'), ios('Version/18.0 EdgiOS/143.0 Mobile/15E148 Safari/604.1'), ios('FxiOS/146.0 Mobile/15E148 Safari/604.1')].map(safariVersion)).toEqual([0, 0, 0]);
   });
   it('bygger länkar till Chrome, Safari och appen', () => {
     const address = 'https://form30.github.io/form30/';
@@ -666,11 +684,13 @@ describe('uppvärmning, tal, snitt och veckomål', () => {
   });
   it('räknar veckomålet på dem som är aktiva', () => {
     const person = (id: string, patch: Partial<Participant> = {}): Participant => ({
-      id, name: id, points: 0, passes: 0, streak: 0, streakDate: null, weekSteps: {}, average: 0, averageSteps: 0, since: '2027-01-04', medals: 0, weeks: {}, weekExtras: {}, ...patch,
+      id, name: id, points: 0, passes: 0, streak: 0, streakDate: null, weekSteps: {}, average: 0, averageSteps: 0, since: '2027-01-04', medals: 0, weeks: {}, weekExtras: {},
+      month: { points: 0, passes: 0, steps: 0 }, ...patch,
     });
     const week = (points: number) => ({ points, passes: 0, done: 0 });
-    // Första veckan räknas alla som har börjat, även före det första passet. Den som har valt ett senare startdatum räknas inte.
-    expect(activeCount([person('a'), person('b'), person('c', { since: '2027-01-12' })], '2027-01-04')).toBe(2);
+    // Första veckan räknas alla som har öppnat appen, även före det första passet. Den som har valt ett senare startdatum räknas inte.
+    const away = person('inte öppnad efter ny start', { month: undefined });
+    expect(activeCount([person('a'), person('b'), away, person('c', { since: '2027-01-12' })], '2027-01-04')).toBe(2);
     // Vecka 2: poäng, steg eller extra den här eller förra veckan räcker. Den som aldrig kom i gång räknas inte längre.
     const group = [
       person('poäng nu', { weeks: { '2027-W02': week(100) } }), person('poäng förra', { weeks: { '2027-W01': week(80), '2027-W02': week(0) } }),
@@ -718,6 +738,10 @@ describe('statistik och utmärkelser', () => {
     expect(computeStats(d, addDays(start, 6)).bestStepWeek).toBe(0);
     expect(computeStats(d, addDays(start, 7)).bestStepWeek).toBe(9000);
   });
+  it('räknar fystestet i träningstiden, lika länge som ett pass', () => {
+    const fitness = { 1: { values: [1, 1, 1, 1, 1, 0, 1], savedAt: '' } };
+    expect(computeStats(data({ fitness, days: { [addDays(start, 1)]: pass() } }), addDays(start, 1)).minutes).toBe(TEST_MINUTES + 15);
+  });
   it('jämför fystest med föregående test', () => {
     const fitness = { 1: { values: [20, 20, 60, 30, 30, 8], savedAt: '' }, 15: { values: [25, 20, 90, 30, 30, 8], savedAt: '' } };
     expect(computeStats(data({ fitness }), addDays(start, 15))).toMatchObject({ bestImprovement: 50, bestPushUps: 25, bestPlank: 90 });
@@ -747,6 +771,12 @@ describe('vikt och midjemått', () => {
 });
 
 describe('diplom och hejarop', () => {
+  it('ges inte för en säsong där inget är loggat', () => {
+    const idle = data({ season: 3, startDate: addDays(start, 60), history: [
+      { season: 1, startDate: start, points: 100, passes: 1 }, { season: 2, startDate: addDays(start, 30), points: 0, passes: 0 },
+    ] });
+    expect(finishedSeasons(idle, addDays(start, 61))).toEqual([1]);
+  });
   const pass = { pass: { kind: 'pass' as const, mode: 'vuxen' as const, at: '' } };
   it('finns när dag 30 är genomförd eller har passerat', () => {
     const last = { [addDays(start, 29)]: pass };
@@ -840,6 +870,29 @@ describe('konto och synk mellan enheter', () => {
     expect(same(merge(base, t, first), first)).toBe(true);
     expect(same({ a: 1, b: [1] }, { b: [1], a: 1 })).toBe(true);
   });
+  it('blandar aldrig två resultat från samma fystest eller två pass samma dag', () => {
+    const test = (first: number, late?: number) => ({ values: [first, 1, 1, 1, 1, 0, 1], savedAt: `t${first}`, ...(late && { late }) });
+    expect(merge({ fitness: {} }, { fitness: { 1: test(44) } }, { fitness: { 1: test(39, 2) } })).toEqual({ fitness: { 1: test(44) } });
+    const pass = (at: string, late?: number) => ({ kind: 'pass', mode: 'vuxen', at, ...(late && { late }) });
+    expect(merge({ days: {} }, { days: { d: { pass: pass('a') } } }, { days: { d: { steps: 5, pass: pass('b', 1) } } })).toEqual({ days: { d: { steps: 5, pass: pass('a') } } });
+  });
+  it('lägger allt i rätt säsong när en enhet byter innan den har hunnit synka', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-02-03T08:00:00'));
+    const result = { values: [20, 20, 60, 30, 30, 0, 10], savedAt: 'x' };
+    const done = (from: number, to: number) => Object.fromEntries(Array.from({ length: to - from + 1 }, (_, i) =>
+      [addDays(start, from + i - 1), { pass: { kind: 'pass', mode: 'vuxen', at: 'x' } as const }]));
+    const shared = data({ name: 'A', fitness: { 1: result }, days: done(2, 9), account: { user: 'a', code: 'K', rev: 1, savedAt: '' } });
+    // Telefonen har använts varje dag. Surfplattan har legat sedan dag 9 och öppnas först på dag 31.
+    const phone = { ...shared, fitness: { 1: result, 15: result, 30: result }, days: { ...done(2, 14), ...done(16, 29) } };
+    lib.actions.restore(shared, shared.account);
+    expect(lib.getData()).toMatchObject({ season: 2, history: [{ season: 1, passes: 9 }] });
+    lib.actions.mergeCloud(parse(serialize(shared)), parse(serialize(phone))!, 2);
+    const merged = lib.getData();
+    expect(merged).toMatchObject({ season: 2, startDate: '2027-02-03', fitness: {} });
+    expect(merged.history).toEqual([{ season: 1, startDate: start, points: 3000, passes: 30, fitness: { 1: result, 15: result, 30: result } }]);
+    vi.useRealTimers();
+  });
   it('räknar fram skilda nycklar ur lösenordet', async () => {
     const [one, two, wrong] = await Promise.all([derive('hemligt123', 'salt'), derive('hemligt123', 'annat'), derive('hemligt124', 'salt')]);
     expect(one.proof).toMatch(/^[0-9a-f]{64}$/);
@@ -897,9 +950,12 @@ describe('konto och synk mellan enheter', () => {
     a.markWelcomeSeen();
     a.setBodyFacts({ height: 170, age: 40, goalWeight: null });
     a.completePass(todayKey(), 'vuxen');
+    a.markCheersSeen(['berit:2027-01-02']);
     const old = lib.getData();
     a.startOver(addDays(todayKey(), 1));
     const fresh = lib.getData();
+    // Hejaropen ligger kvar i databasen i två veckor. De som redan har visats ska inte dyka upp igen.
+    expect(fresh.seenCheers).toEqual(['berit:2027-01-02']);
     expect(fresh).toMatchObject({ name: 'Anna', height: 170, days: {}, round: 2, restart: 1, startDate: addDays(todayKey(), 1), seenWelcome: true, deviceId: old.deviceId });
     // Den gemensamma starten körs inte en gång till, och gamla pass från en annan telefon kommer inte tillbaka.
     a.applyRound(2, todayKey());

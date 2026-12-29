@@ -129,7 +129,7 @@ export function BodyLog({ data, nav }: { data: AppData; nav: Nav }) {
         </div>
         <div className="mt-2 flex items-end gap-2">
           <label className="min-w-0 flex-1 text-xs text-muted">Datum
-            <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className={`${field} text-ink`} />
+            <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value || today)} className={`${field} text-ink`} />
           </label>
           <button type="submit" disabled={!weight && !waist} className="h-12 rounded-2xl bg-ink px-6 font-semibold text-bg disabled:opacity-35">Spara</button>
         </div>

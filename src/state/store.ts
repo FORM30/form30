@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { Account, AppData, BodyEntry, Mode, PushSettings, TestDay, Theme } from '../types';
+import type { Account, AppData, BodyEntry, Mode, PushSettings, SeasonSummary, TestDay, Theme } from '../types';
 import { addDays, diffDays, todayKey } from '../logic/date';
 import { PROGRAM_DAYS } from '../logic/program';
 import { computeSeason } from '../logic/scoring';
@@ -70,11 +70,24 @@ function persist(next: AppData) {
   }
 }
 
+/** Fält som saknas eller har fel form får sitt tomma värde, så att en trasig uppgift inte stoppar appen. */
+export function read(raw: string): AppData {
+  const empty = defaultData();
+  const form = (v: unknown) => (Array.isArray(v) ? 'lista' : v === null ? 'inget' : typeof v);
+  const found = Object.entries(JSON.parse(raw) as Partial<AppData>).filter(([key, value]) => {
+    const own = empty[key as keyof AppData];
+    return own === undefined || own === null || form(value) === form(own);
+  });
+  const next = { ...empty, ...Object.fromEntries(found) } as AppData;
+  const whole = <T,>(list: Record<string, T>) => Object.fromEntries(Object.entries(list).filter(([, value]) => value)) as Record<string, T>;
+  return { ...next, days: whole(next.days), body: whole(next.body), startDate: Number.isNaN(diffDays(next.startDate, empty.startDate)) ? empty.startDate : next.startDate };
+}
+
 function load(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const found = { ...defaultData(), ...(JSON.parse(raw) as Partial<AppData>) };
+      const found = read(raw);
       stored = raw;
       return found;
     }
@@ -109,7 +122,7 @@ function adopt(): boolean {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw || raw === stored) return false;
-    data = { ...defaultData(), ...(JSON.parse(raw) as Partial<AppData>) };
+    data = read(raw);
     stored = raw;
     restored++;
     return true;
@@ -138,24 +151,36 @@ export const useAppData = () => useSyncExternalStore(subscribe, getData);
 const patchDay = (d: AppData, date: string, patch: AppData['days'][string]): AppData =>
   ({ ...d, days: { ...d.days, [date]: { ...d.days[date], ...patch } } });
 
+/** En avslutad säsong med poäng och pass räknade på nytt ur det som är loggat. */
+const settled = (d: AppData, h: SeasonSummary): SeasonSummary => {
+  const { points, passes } = computeSeason({ ...d, startDate: h.startDate, fitness: h.fitness ?? {} }, addDays(h.startDate, PROGRAM_DAYS));
+  return { ...h, points, passes };
+};
+
 /** Fylls steg i eller tas ett pass igen efter säsongsbytet räknas den avslutade säsongens poäng om. */
 const recount = (d: AppData, date: string): AppData => (date >= d.startDate ? d : {
-  ...d, history: d.history.map((h) => {
-    const next = addDays(h.startDate, PROGRAM_DAYS);
-    if (date < h.startDate || date >= next) return h;
-    const { points, passes } = computeSeason({ ...d, startDate: h.startDate, fitness: h.fitness ?? {} }, next);
-    return { ...h, points, passes };
-  }),
+  ...d, history: d.history.map((h) => (date < h.startDate || date >= addDays(h.startDate, PROGRAM_DAYS) ? h : settled(d, h))),
 });
+
+/** När 30 dagar har passerat fortsätter nästa säsong av sig själv med samma upplägg. Dagar, steg och poäng ligger kvar. */
+function continued(d: AppData, today: string): AppData {
+  let next = d;
+  while (diffDays(next.startDate, today) >= PROGRAM_DAYS) {
+    const { season, startDate, fitness } = next;
+    const summary = settled(next, { season, startDate, points: 0, passes: 0, fitness });
+    next = { ...next, season: season + 1, startDate: addDays(startDate, PROGRAM_DAYS), fitness: {}, history: [...next.history, summary] };
+  }
+  return next;
+}
 
 export const earliestStart = () => addDays(todayKey(), 1 - PROGRAM_DAYS);
 
 /** Tömmer allt som är loggat. Kontot, namnet och inställningarna ligger kvar. */
 function emptied(d: AppData): AppData {
-  const { account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime, height, age, goalWeight, options, easier, seenWelcome, seenHealth, seenReminder, round, restart } = d;
+  const { account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime, height, age, goalWeight, options, easier, sentCheers, seenCheers, seenWelcome, seenHealth, seenReminder, round, restart } = d;
   return {
     ...defaultData(d), account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime,
-    height, age, goalWeight, options, easier, seenWelcome, seenHealth, seenReminder, round, restart,
+    height, age, goalWeight, options, easier, sentCheers, seenCheers, seenWelcome, seenHealth, seenReminder, round, restart,
   };
 }
 
@@ -207,7 +232,11 @@ export const actions = {
       // Efter en omstart gäller den sida som har nollställts, utan sammanslagning.
       const newer = (theirs.round ?? 0) - d.round || (theirs.restart ?? 0) - d.restart;
       if (newer < 0) return { ...d, account: account && { ...account, rev } };
-      const next = newer > 0 ? { ...defaultData(), ...theirs } : merge(base, { ...mine, push: { ...push, on: false } }, theirs) as AppData;
+      // Alla går till samma säsong först. Annars hamnar fystest från en enhet som inte har bytt än i fel säsong.
+      const level = (copy: Partial<AppData>) => continued({ ...defaultData(), ...copy }, todayKey());
+      const next = newer > 0 ? { ...defaultData(), ...theirs }
+        : merge(base && level(base), level({ ...mine, push: { ...push, on: false } }), level(theirs)) as AppData;
+      next.history = next.history.filter((h) => h.season < next.season).sort((a, b) => a.season - b.season).map((h) => settled(next, h));
       return {
         ...d, ...next, push: { ...push, ...next.push, on: push.on },
         account: account && { ...account, rev },
@@ -280,19 +309,5 @@ export const actions = {
       return recount({ ...d, history }, d.history.find((h) => h.season === season)?.startDate ?? d.startDate);
     }),
 
-  /**
-   * När 30 dagar har passerat fortsätter nästa omgång av sig själv med samma upplägg.
-   * Dagar, steg och poäng ligger kvar.
-   */
-  continueSeason: (today: string) =>
-    update((d) => {
-      let next = d;
-      while (diffDays(next.startDate, today) >= PROGRAM_DAYS) {
-        const startDate = addDays(next.startDate, PROGRAM_DAYS);
-        const { points, passes } = computeSeason(next, startDate);
-        const summary = { season: next.season, startDate: next.startDate, points, passes, fitness: next.fitness };
-        next = { ...next, season: next.season + 1, startDate, fitness: {}, history: [...next.history, summary] };
-      }
-      return next;
-    }),
+  continueSeason: (today: string) => update((d) => continued(d, today)),
 };

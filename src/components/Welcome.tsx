@@ -1,4 +1,4 @@
-/* Välkomstguiden: hemskärm, konto, läge och startdag. Visas tills man är klar. */
+/* Välkomstguiden: konto, läge och startdag. Visas tills man är klar. Installationen kommer före, i Install.tsx. */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, CalendarDays, ChartColumn, Clock, Dumbbell, Home, LoaderCircle, Trophy, User, Users, X, type LucideIcon } from 'lucide-react';
 import { checkSignup, MIN_PASSWORD } from '../logic/account';
@@ -7,11 +7,11 @@ import { formatDate, todayKey } from '../logic/date';
 import { actions, useAppData } from '../state/store';
 import { createAccount, login, recover, type LoginResult, type SignupResult } from '../sync/account';
 import { connected } from '../sync/supabase';
-import { homeScreen, isApple, isInstalled, isPhone, PREVIEW, wantsInstall } from '../utils/platform';
+import { homeScreen, isInstalled, PREVIEW } from '../utils/platform';
 import { ExerciseMedia } from './ExerciseMedia';
 import { InfoButton } from './InfoButton';
-import { askConfirm } from './overlays';
-import { InstallButton, InstallSteps, RecoveryCode, useInstaller } from './Settings';
+import { InstallSteps } from './Install';
+import { RecoveryCode } from './Settings';
 
 type Step = 'start' | 'hemskarm' | 'konto' | 'loggain' | 'glomt' | 'kod' | 'upplagg' | 'flikar';
 
@@ -68,14 +68,12 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
   const [error, setError] = useState('');
   /** Alla fel om namnet börjar så och visas under det fältet. Övriga visas under lösenordet. */
   const nameError = error.startsWith('Användarnamnet');
-  const installer = useInstaller();
-  const phone = isPhone && !PREVIEW && !replay;
 
-  const install: Step[] = PREVIEW || (!isInstalled() && (replay || isPhone)) ? ['hemskarm'] : [];
+  const install: Step[] = PREVIEW || (replay && !isInstalled()) ? ['hemskarm'] : [];
   const path: Step[] = replay ? ['start', ...install, 'flikar']
     : ['start', ...install, 'konto', ...(PREVIEW ? [] : ['kod'] as Step[]), 'upplagg', 'flikar'];
   // Efter att kontot har skapats går det inte att backa till formuläret, inte heller om sidan laddas om.
-  const [step, show] = useState<Step>(!replay && data.account ? 'kod' : wantsInstall && install.length ? 'hemskarm' : 'start');
+  const [step, show] = useState<Step>(!replay && data.account ? 'kod' : 'start');
   const setStep = (to: Step) => {
     setError('');
     show(to);
@@ -107,15 +105,6 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
       setPassword('');
       done();
     } else setError(ERRORS[result]);
-  };
-  /** På iPhone sparar appen på hemskärmen för sig, skild från webbläsaren. På Android är de samma. */
-  const stayInBrowser = async () => {
-    const ok = !isApple || await askConfirm({
-      title: 'Fortsätta i webbläsaren?',
-      body: 'Notiser fungerar bara i appen på hemskärmen. Lägger du till den senare behöver du logga in där.',
-      action: 'Fortsätt här',
-    });
-    if (ok) next();
   };
   // Den som loggar in har redan valt läge och startdag.
   const loggedIn = () => {
@@ -185,21 +174,14 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
       ),
     },
     hemskarm: {
-      title: installer.installed ? `Öppna FORM 30 från ${homeScreen}` : `Lägg FORM 30 på ${homeScreen}`,
-      text: `${installer.installed ? '' : 'Då öppnas den som en vanlig app, i helskärm och med notiser. '}${!phone ? '' : wantsLogin ? 'Du loggar in i appen.' : 'Kontot skapar du i appen.'}`,
+      title: `Lägg FORM 30 på ${homeScreen}`, text: 'Då öppnas den som en vanlig app, i helskärm och med notiser.',
       body: (
         <>
-          <InstallSteps button={!phone} />
-          {phone && isApple && <p className="px-1 text-[13px] text-muted">Har du redan appen? Öppna FORM 30 från hemskärmen.</p>}
+          <InstallSteps />
           {PREVIEW && <p className="text-[13px] text-muted">Testversion: gör detta först när appen har en egen adress.</p>}
         </>
       ),
-      footer: phone ? (
-        <>
-          {(installer.prompt || installer.waiting) && <InstallButton {...installer} />}
-          <button onClick={() => void stayInBrowser()} className={quiet}>Fortsätt här i webbläsaren</button>
-        </>
-      ) : <button onClick={next} className={primary}>Nästa</button>,
+      footer: <button onClick={next} className={primary}>Nästa</button>,
     },
     konto: {
       title: 'Skapa ditt konto', text: 'Med ett konto försvinner inget om du byter telefon eller rensar webbläsaren.',

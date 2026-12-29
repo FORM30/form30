@@ -96,7 +96,7 @@ function Row({ item, self, metric, week }: { item: Ranked; self: boolean; metric
           <span className="flex items-center gap-0.5 tabular-nums" aria-label={`Streak ${liveStreak(row)}`}>
             <Flame size={12} strokeWidth={1.75} className="text-accent" />{liveStreak(row)}
           </span>
-          <span className="flex items-center gap-0.5 tabular-nums" aria-label={`Utmärkelser ${row.medals}`}>
+          <span className="flex items-center gap-0.5 tabular-nums max-[319px]:hidden" aria-label={`Utmärkelser ${row.medals}`}>
             <Medal size={12} strokeWidth={1.75} />{row.medals}
           </span>
         </div>

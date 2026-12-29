@@ -25,11 +25,12 @@ const contributed = (r: { weekExtras: WeekExtras }, week: string): boolean => Ob
 
 /**
  * Så många som veckans mål räknas på: de som har loggat något den veckan eller veckan före, och de som började den veckan.
- * Då går målet att nå även om någon slutar, och det ligger stilla från måndag morgon.
+ * Då går målet att nå även om någon slutar. month saknas tills appen har öppnats efter en ny start för alla, så den som
+ * aldrig kommer tillbaka räknas inte.
  */
 export function activeCount(rows: Participant[], monday: string): number {
   const weeks = [monday, addDays(monday, -7)].map((day) => isoWeek(day).id);
-  const active = rows.filter((r) => (r.since >= monday && r.since <= addDays(monday, 6))
+  const active = rows.filter((r) => (r.month && r.since >= monday && r.since <= addDays(monday, 6))
     || weeks.some((id) => (r.weeks[id]?.points ?? 0) > 0 || (r.weekSteps[id] ?? 0) > 0 || contributed(r, id)));
   return Math.max(1, active.length);
 }

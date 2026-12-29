@@ -43,17 +43,18 @@ Deno.serve(async (request: Request) => {
   }
   webpush.setVapidDetails(config.VAPID_SUBJECT, config.VAPID_PUBLIC_KEY, config.VAPID_PRIVATE_KEY);
   const due = await rpc('form30_push_due', {});
-  let sent = 0;
-  for (const { endpoint, p256dh, auth, title, body, tag } of due) {
+  // Alla på en gång. Databasen väntar bara några sekunder på svaret, och en långsam mottagare får inte stoppa de andra.
+  const results: boolean[] = await Promise.all(due.map(async ({ endpoint, p256dh, auth, title, body, tag }: Record<string, string>) => {
     try {
-      await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify({ title, body, tag }), { TTL: 6 * 3600 });
-      sent++;
+      await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify({ title, body, tag }), { TTL: 6 * 3600, timeout: 4_000 });
+      return true;
     } catch (error) {
       // 404 och 410: telefonen har avregistrerat sig.
       const { statusCode } = error as { statusCode?: number };
-      if (statusCode === 404 || statusCode === 410) await rpc('form30_push_remove', { p_endpoint: endpoint });
+      if (statusCode === 404 || statusCode === 410) await rpc('form30_push_remove', { p_endpoint: endpoint }).catch((e) => console.error(String(e)));
       else console.error('Notisen kunde inte skickas', statusCode, String(error));
+      return false;
     }
-  }
-  return Response.json({ due: due.length, sent });
+  }));
+  return Response.json({ due: due.length, sent: results.filter(Boolean).length });
 });

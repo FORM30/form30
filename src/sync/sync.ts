@@ -115,6 +115,8 @@ export async function startSync(): Promise<void> {
   set({ selfId: adapter.selfId });
   subscribe(schedule);
   window.addEventListener('online', schedule);
+  // Telefonen kan ha legat undan i timmar. Då hämtas topplistan och hejaropen på nytt.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') schedule(); });
   await syncNow();
 }
 

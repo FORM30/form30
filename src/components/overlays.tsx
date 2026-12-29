@@ -70,7 +70,7 @@ export function Overlays() {
   return (
     <>
       {confirm && (
-        <div className="fixed inset-0 z-[70] grid place-items-center bg-black/55 p-6">
+        <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-black/55 p-6">
           <div role="alertdialog" aria-modal="true" aria-label={confirm.title} className="card w-full max-w-sm p-5">
             <h2 className="text-lg font-bold">{confirm.title}</h2>
             <p className="mt-1 text-sm text-muted">{confirm.body}</p>
@@ -82,7 +82,7 @@ export function Overlays() {
         </div>
       )}
       {info && (
-        <div className="fixed inset-0 z-[70] grid place-items-center bg-black/55 p-6" onClick={() => set({ info: null })}>
+        <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-black/55 p-6" onClick={() => set({ info: null })}>
           <div role="dialog" aria-modal="true" aria-label={info.title} className="card w-full max-w-sm p-5">
             <h2 className="text-lg font-bold">{info.title}</h2>
             <div className="mt-2 space-y-1.5 text-sm">{info.lines.map((line) => <p key={line}>{together(line)}</p>)}</div>

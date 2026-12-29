@@ -11,6 +11,8 @@ export function same(a: Json, b: Json): boolean {
 
 /** Poster känns igen på id eller säsong, annars på sitt värde. */
 const keyOf = (v: Json): string => (isObject(v) ? String(v.id ?? v.season ?? JSON.stringify(v)) : JSON.stringify(v));
+/** Ett pass eller ett fystest är en enda uppgift. Fälten hör ihop och blandas aldrig mellan två enheter. */
+const isWhole = (v: Record<string, Json>): boolean => 'values' in v || ('at' in v && 'kind' in v);
 const byKey = (list: Json): Map<string, Json> => new Map((Array.isArray(list) ? list : []).map((v) => [keyOf(v), v]));
 
 /**
@@ -26,6 +28,7 @@ export function merge(base: Json, mine: Json, theirs: Json): Json {
       .map((k) => merge(b.get(k), m.get(k), t.get(k))).filter((v) => v !== undefined);
   }
   if (isObject(mine) && isObject(theirs)) {
+    if (isWhole(mine)) return mine;
     const b = isObject(base) ? base : {};
     return Object.fromEntries([...new Set([...Object.keys(theirs), ...Object.keys(mine)])]
       .map((k) => [k, merge(b[k], mine[k], theirs[k])]).filter(([, v]) => v !== undefined));

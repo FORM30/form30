@@ -1,5 +1,5 @@
 /* Gemensamt veckomål: extra antal utöver passen, summerat för hela gruppen. */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Check, Medal, Plus, Trash2 } from 'lucide-react';
 import { actions, useAppData } from '../state/store';
 import { formatAmount, TEAM_GOALS } from '../data/teamGoals';
@@ -9,7 +9,7 @@ import type { Participant } from '../sync/types';
 import { InfoButton } from './InfoButton';
 import { showSaved } from './overlays';
 
-export function TeamGoals({ rows, self, reliable }: { rows: Participant[]; self: Participant; reliable: boolean }) {
+export function TeamGoals({ rows, self }: { rows: Participant[]; self: Participant }) {
   const { extras } = useAppData();
   const [kind, setKind] = useState(TEAM_GOALS[0].id);
   const [value, setValue] = useState('');
@@ -23,14 +23,6 @@ export function TeamGoals({ rows, self, reliable }: { rows: Participant[]; self:
   const all = now.reached === TEAM_GOALS.length;
   // Radbrytning bara efter punkten.
   const lastText = before.goals.filter((g) => g.total > 0).map((g) => `${g.name} ${formatAmount(g.total, g.unit)}`.replaceAll(' ', '\u00a0')).join('\u00a0· ');
-
-  // Nådda veckor sparas, även om man öppnar appen först veckan därpå.
-  useEffect(() => {
-    if (!reliable) return;
-    for (const state of [now, before]) {
-      if (state.reached === TEAM_GOALS.length && state.helpers.some((r) => r.id === self.id)) actions.addGoalWeek(state.id);
-    }
-  }, [reliable, JSON.stringify([now.goals, before.goals])]);
 
   const add = (event: FormEvent) => {
     event.preventDefault();

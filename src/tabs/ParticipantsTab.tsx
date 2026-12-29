@@ -59,7 +59,7 @@ export function ParticipantsTab({ data, nav }: { data: AppData; nav: Nav }) {
       )}
 
       <Leaderboard rows={rows} selfId={selfId} />
-      <TeamGoals rows={rows} self={self} reliable={sync.status === 'synkad' || sync.status === 'ejAnsluten'} />
+      <TeamGoals rows={rows} self={self} />
     </div>
   );
 }
