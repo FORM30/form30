@@ -5,13 +5,16 @@ import { KINDS, MOMENTS, TEST_LEAD_SECONDS, TEST_ORDER, TEST_REST_SECONDS, TEST_
 import { actions, useAppData } from '../state/store';
 import type { TestDay } from '../types';
 import { BY_ID, WARMUP } from '../data/exercises';
-import { testResult } from '../logic/fitness';
-import { clock, WARMUP_SECONDS } from '../logic/program';
+import { testDate, testResult, withBaseline } from '../logic/fitness';
+import { formatDate, todayKey } from '../logic/date';
+import { PASS_POINTS, pointsForPass } from '../logic/scoring';
+import { clock, TEST_DAYS, WARMUP_SECONDS } from '../logic/program';
 import { signal, speak, stopSpeech, unlockAudio } from '../utils/audio';
 import { canVibrate } from '../utils/platform';
 import { useWakeLock } from '../utils/wakeLock';
-import { askConfirm, showSaved } from './overlays';
+import { askConfirm, showSaved, useSaving } from './overlays';
 import { PlayerStage, shell, StageHeader } from './PlayerStage';
+import { Sentences } from './Sentences';
 import { Sheet } from './Sheet';
 
 const draftKey = (season: number, day: TestDay) => `form30:fystest:${season}:${day}`;
@@ -28,8 +31,8 @@ function readDraft(key: string): string[] | null {
   }
 }
 
-/** warmup: uppvärmning. rest: vila, sedan startar övningen. work: övningen pågår. result: resultatet skrivs in medan vilan räknas. */
-type Stage = 'warmup' | 'rest' | 'work' | 'result' | 'summary';
+/** warmup: uppvärmning. rest: vila, sedan startar övningen. work: övningen pågår. result: resultatet skrivs in medan vilan räknas. done: testet är sparat för första gången. */
+type Stage = 'warmup' | 'rest' | 'work' | 'result' | 'summary' | 'done';
 
 const primary = 'flex h-14 items-center justify-center gap-2 rounded-3xl bg-accent font-bold text-white disabled:opacity-40';
 
@@ -42,13 +45,16 @@ export function FitnessTest({ day, season, late, date, start: begin, onClose }: 
   const { voice, beeps, vibration } = data;
   const saved = testResult(data, { season, day });
   const key = draftKey(season, day);
-  const [values, setValues] = useState<string[]>(() => readDraft(key) ?? fill(saved?.values ?? []));
+  /** Ett sparat test visas utan fält. Siffrorna ändras först efter Ändra resultat. */
+  const viewing = !!saved && !begin;
+  const [editing, setEditing] = useState(!viewing);
+  const [values, setValues] = useState<string[]>(() => (viewing ? fill(saved.values) : readDraft(key) ?? fill([])));
   const firstEmpty = TEST_ORDER.findIndex((i) => values[i] === '');
   /** Platsen i testet. index är platsen i de sparade resultaten. */
   const [place, setPlace] = useState(Math.max(0, firstEmpty));
   const index = TEST_ORDER[place];
   // Ett påbörjat test fortsätter med en kort vila, så att man hinner se vad som kommer.
-  const [stage, setStage] = useState<Stage>(firstEmpty < 0 || (saved && !begin) ? 'summary' : begin === 'uppvarmning' ? 'warmup' : begin && !firstEmpty ? 'work' : 'rest');
+  const [stage, setStage] = useState<Stage>(firstEmpty < 0 || viewing ? 'summary' : begin === 'uppvarmning' ? 'warmup' : begin && !firstEmpty ? 'work' : 'rest');
   /** När nuvarande steg började, och när den senaste vilan började. */
   const [startedAt, setStartedAt] = useState(Date.now);
   const [restFrom, setRestFrom] = useState<number | null>(() => (stage === 'rest' ? Date.now() - (TEST_REST_SECONDS - TEST_LEAD_SECONDS) * 1000 : null));
@@ -69,7 +75,8 @@ export function FitnessTest({ day, season, late, date, start: begin, onClose }: 
   const active = stage === 'warmup' || stage === 'rest' || stage === 'work';
   const ticking = (active && !paused) || (stage === 'result' && restFrom !== null);
 
-  useWakeLock(stage !== 'summary');
+  const saving = useSaving();
+  useWakeLock(stage !== 'summary' && stage !== 'done');
   useEffect(() => stopSpeech, []);
 
   useEffect(() => {
@@ -200,19 +207,29 @@ export function FitnessTest({ day, season, late, date, start: begin, onClose }: 
     actions.saveFitness(day, values.map(Number), late, season, date);
     clearDraft();
     showSaved();
-    onClose();
+    setEditing(false);
+    setStage(viewing ? 'summary' : 'done');
+  };
+  /** Tillbaka till de sparade siffrorna. */
+  const discard = () => {
+    clearDraft();
+    setValues(fill(saved?.values ?? []));
+    setEditing(false);
   };
 
   const abort = async () => {
     const running = active && !paused;
     if (running) pause();
-    const ok = await askConfirm({ title: 'Avbryta fystestet?', body: 'Ifyllda resultat finns kvar, så att du kan fortsätta senare.', action: 'Avbryt testet' });
+    const body = viewing ? 'Ditt sparade resultat ligger kvar.' : 'Ifyllda resultat finns kvar, så att du kan fortsätta senare.';
+    const ok = await askConfirm({ title: 'Avbryta fystestet?', body, action: 'Avbryt testet' });
+    if (ok && viewing) clearDraft();
     if (ok) onClose();
     else if (running) resume();
   };
 
   const restart = async () => {
-    const ok = await askConfirm({ title: 'Börja om testet?', body: 'Alla ifyllda resultat nedan rensas.', action: 'Börja om' });
+    const body = viewing ? 'Ditt sparade resultat ligger kvar tills du har sparat det nya.' : 'Alla ifyllda resultat nedan rensas.';
+    const ok = await askConfirm({ title: 'Börja om testet?', body, action: 'Börja om' });
     if (!ok) return;
     clearDraft();
     setValues(MOMENTS.map(() => ''));
@@ -221,11 +238,53 @@ export function FitnessTest({ day, season, late, date, start: begin, onClose }: 
     rest();
   };
 
-  if (stage === 'summary') {
-    const complete = TEST_ORDER.every((i) => values[i] !== '');
+  // Avslutet väntar tills "Sparat!" har försvunnit.
+  if (stage === 'done' && !saving) {
+    const results = withBaseline(data, season, season === data.season ? data.fitness : data.history.find((h) => h.season === season)?.fitness ?? {});
+    const first = !TEST_DAYS.some((d) => d < day && results[d]);
+    const next = TEST_DAYS.find((d) => d > day);
+    const points = date ? PASS_POINTS : pointsForPass(late);
+    const text = [
+      first ? 'Nu har du ett startvärde.' : 'Under Utveckling ser du skillnaden mot förra testet.',
+      ...(next ? [`Samma test görs igen dag ${next}, ${formatDate(testDate(data, { season, day: next }))}.`] : []),
+      ...(next && first ? ['Då ser du hur du har utvecklats.'] : []),
+    ].join(' ');
+    return (
+      <div role="dialog" aria-modal="true" aria-label="Fystestet är klart" className={`${shell} items-center justify-center text-center`}>
+        <span className="grid size-20 shrink-0 place-items-center rounded-full bg-green-600 text-white tiny:size-14">
+          <Check size={40} strokeWidth={2} />
+        </span>
+        <h2 className="mt-5 text-2xl font-bold">Fystestet är klart</h2>
+        {points > 0 && <p className="mt-1 text-muted">+{points} p</p>}
+        <p className="mt-4 max-w-80 tiny:mt-2"><Sentences text={text} /></p>
+        <button data-back onClick={onClose} className="mt-8 h-13 w-full shrink-0 tiny:mt-4 rounded-2xl bg-accent font-semibold text-white">Klar</button>
+      </div>
+    );
+  }
+
+  if (stage === 'summary' && saved && !editing) {
+    const at = Date.parse(saved.savedAt);
     return (
       <Sheet title={`Fystest · Dag ${day}`} onClose={onClose}>
-        <p className="mb-3 text-sm text-muted">Bara du ser resultatet.{!saved && ' Övriga pass går på tid, så där behöver du inte räkna.'}</p>
+        <p className="mb-3 text-sm text-muted">{at > 0 && `Sparat ${formatDate(todayKey(new Date(at)))}. `}Bara du ser resultatet.</p>
+        <dl className="card divide-y divide-line">
+          {TEST_ORDER.map((i) => [i, MOMENTS[i]] as const).map(([i, m]) => (
+            <div key={m.name} className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+              <dt className="min-w-0 flex-1 text-sm font-semibold">{m.name}</dt>
+              <dd className="text-xl font-extrabold tabular-nums">{saved.values[i] ?? '–'} <span className="text-xs font-semibold text-muted">{m.unit}</span></dd>
+            </div>
+          ))}
+        </dl>
+        <button onClick={() => setEditing(true)} className="card mt-4 h-12 w-full text-sm font-semibold">Ändra resultat</button>
+      </Sheet>
+    );
+  }
+
+  if (stage === 'summary' || stage === 'done') {
+    const complete = TEST_ORDER.every((i) => values[i] !== '');
+    return (
+      <Sheet title={`Fystest · Dag ${day}`} onClose={viewing ? discard : onClose}>
+        <p className="mb-3 text-sm text-muted">Bara du ser resultatet.{!viewing && ' Övriga pass går på tid, så där behöver du inte räkna.'}</p>
         <ol className="card divide-y divide-line">
           {TEST_ORDER.map((i) => [i, MOMENTS[i]] as const).map(([i, m]) => (
             <li key={m.name} className="flex items-center gap-3 py-2.5 pr-3 pl-4">
@@ -236,15 +295,14 @@ export function FitnessTest({ day, season, late, date, start: begin, onClose }: 
             </li>
           ))}
         </ol>
-        <button onClick={save} disabled={!complete} className={`${primary} mt-4 w-full`}><Check size={19} strokeWidth={2} /> Spara fystest</button>
+        <button onClick={save} disabled={!complete} className={`${primary} mt-4 w-full`}><Check size={19} strokeWidth={2} /> {viewing ? 'Spara ändringen' : 'Spara fystest'}</button>
         <button onClick={restart} className="card mt-2 h-12 w-full text-sm font-semibold">Börja om testet</button>
       </Sheet>
     );
   }
 
   const header = (
-    <StageHeader name={`Fystest · Dag ${day}`} place={stage === 'warmup' ? ['Uppvärmning', `Övning ${warmIndex + 1} av ${WARMUP.length}`]
-      : [`Övning ${place + 1} av ${TEST_ORDER.length}`]} />
+    <StageHeader name={`Dag ${day}`} place={['FYSTEST', stage === 'warmup' ? `Övning ${warmIndex + 1} av ${WARMUP.length}` : `Övning ${place + 1} av ${TEST_ORDER.length}`]} />
   );
   const abortButton = (
     <button type="button" data-back onClick={abort} className="card flex h-14 flex-col items-center justify-center text-xs font-semibold">

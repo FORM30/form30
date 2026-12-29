@@ -244,6 +244,8 @@ I fystestet räknar man själv. `src/data/fitness.ts` säger hur varje övning m
 `TEST_ORDER` är ordningen man gör övningarna i. Ordningen i `MOMENTS` är den som resultaten sparas i och får inte ändras.
 Efter vilan startar nästa övning av sig själv, utan extra nedräkning. Alla pass och test går att pausa.
 Vilan är 90 sekunder för att testet ska ta cirka 15 minuter (`TEST_MINUTES`), lika länge som ett pass.
+När testet är sparat visas en avslutande sida, och först därefter eventuella utmärkelser. Ett sparat test visas utan
+fält. Siffrorna ändras efter Ändra resultat.
 
 ## Tillbakaknappen på Android
 
@@ -318,6 +320,7 @@ får en notis om de är påslagna, och ser annars hejaropet nästa gång appen �
   inte ett missat pass. Den tidigare Passbanken är borttagen. Fältet `passbank` ligger kvar för
   telefoner med en äldre version och visas som extra träning.
 - Topplistan visar topp 10 och den egna platsen. Vid lika avgör stegen (`src/logic/ranking.ts`).
+  Prickarna är veckans dagar. Dagar innan personen började (`since`) visas som streck.
 - Dag 7, 14, 22 och 29 är återhämtning (`RECOVERY_DAYS`). De är lika långa som andra pass.
 - I vuxenlägets vecka 3 och 4 har högst hälften av passen hårda hopp. Det testas i `tests/`.
 - Från säsong 2 är dag 1 ett lugnt pass för vuxna, eftersom testet på dag 30 gjordes dagen innan.
