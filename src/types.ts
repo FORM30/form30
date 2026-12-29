@@ -34,6 +34,14 @@ export interface FitnessResult {
   savedAt: string;
   /** Antal dagar för sent. */
   late?: number;
+  /** Dagen vars pass testet ersatte. Saknas när testet hör till sin egen dag. */
+  date?: string;
+}
+
+/** Vilket fystest: säsongen och dagen det hör till. */
+export interface TestRef {
+  season: number;
+  day: TestDay;
 }
 
 export interface SeasonSummary {

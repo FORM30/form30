@@ -1,7 +1,7 @@
 import type { AppData } from '../types';
 import type { SeasonState } from '../logic/scoring';
 import { calendarDates, formatDate, formatMonth, periodTitle } from '../logic/date';
-import { PROGRAM_DAYS, testDays } from '../logic/program';
+import { PROGRAM_DAYS } from '../logic/program';
 
 /** Månadsrapport som PNG. Fystestets resultat tas inte med, eftersom bilden kan delas. */
 export function renderReport(data: AppData, season: SeasonState): Promise<Blob> {
@@ -50,7 +50,7 @@ export function renderReport(data: AppData, season: SeasonState): Promise<Blob> 
   const first = season.days[0].date;
   text(periodTitle(first, season.days[PROGRAM_DAYS - 1].date), 104, 762, 28, '#FFFFFF', 700);
 
-  const tests: number[] = testDays(data.mode, data.season);
+  const tests = season.days.filter((d) => d.test).map((d) => d.day);
   const cells = calendarDates(first, PROGRAM_DAYS);
   const rows = cells.length / 7;
   const gap = 10;

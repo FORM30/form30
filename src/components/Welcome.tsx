@@ -261,7 +261,9 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
           </section>
           <section className="card mt-3 p-4">
             <label htmlFor="welcome-start" className="font-bold">Startdag</label>
-            <p className="text-[13px] text-muted">Dag 1 är {formatDate(data.startDate)}.</p>
+            <p className="text-[13px] text-muted">
+              Dag 1 är {formatDate(data.startDate)}.{data.mode === 'vuxen' && ' Då gör du ett fystest, så att du kan följa din utveckling.'}
+            </p>
             <input id="welcome-start" type="date" min={todayKey()} value={data.startDate} onChange={(e) => actions.setStartDate(e.target.value)}
               className="mt-3 h-12 w-full min-w-0 rounded-2xl bg-field px-4 font-semibold" />
           </section>

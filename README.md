@@ -304,10 +304,16 @@ får en notis om de är påslagna, och ser annars hejaropet nästa gång appen �
   senare säsonger (`workSeconds` i `src/logic/program.ts`). Vuxen kör 3 varv och barn 2, med 5 övningar. Vilan
   mellan varven räknas ut så att passet blir exakt 15 eller 10 minuter. Lugna pass har egna tider.
 - Animationernas takt (`tempo` i `src/data/exercises.ts`) är normal träningstakt, till exempel 26 knäböj per minut.
-- Ett missat pass eller fystest kan tas igen i två dagar (`LATE_DAYS`): 90 p dagen efter och 80 p två dagar
-  efter (`pointsForPass`).
+- Ett missat pass kan tas igen i två dagar (`LATE_DAYS`): 90 p dagen efter och 80 p två dagar efter
+  (`pointsForPass`).
   Antalet dagar för sent sparas i `late` när passet startas, så att ett pass över midnatt räknas i tid.
   Dag 29 och 30 kan tas igen även när nästa säsong har börjat.
+- Fystestet är obligatoriskt i vuxenläge. Ett missat test ligger kvar i stället för dagens pass tills det är gjort
+  (`placeTests` i `src/logic/scoring.ts`) och ger 100 p den dagen. Dagen sparas i `date` i resultatet. Så länge är
+  passen från testets egen dag låsta (`locked`). Extra pass går alltid att köra. Den som redan har kört pass efter
+  testets dag, i en äldre version eller i barnläge, tvingas inte i efterhand men kan ta igen testet som ett vanligt
+  pass. Tre dagar före nästa test faller ett missat test bort. Dag 30 följer med över säsongsbytet, och diplomet
+  väntar på det.
 - Extra träning (Extra pass, powerwalk, cykling, löpning och egna) ger inga poäng och ersätter
   inte ett missat pass. Den tidigare Passbanken är borttagen. Fältet `passbank` ligger kvar för
   telefoner med en äldre version och visas som extra träning.

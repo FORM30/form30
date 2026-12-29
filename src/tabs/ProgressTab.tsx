@@ -126,14 +126,16 @@ function Tests({ data, season, nav }: Props) {
     <ul className="space-y-2">
       {TEST_DAYS.filter((day) => data.fitness[day] || testDays(data.mode, data.season).includes(day)).map((day: TestDay) => {
         const done = !!data.fitness[day];
-        const locked = !done && season.today < day && !canRecord(day, season.today);
+        /** Ett missat test ligger på en senare dag tills det är gjort. */
+        const on = season.days.find((d) => d.test?.day === day && d.test.season === data.season) ?? season.days[day - 1];
+        const locked = !done && season.today < on.day && !canRecord(on.day, season.today);
         return (
           <li key={day}>
-            <button disabled={locked} onClick={() => (done ? nav.openTest(day) : nav.openPass(season.days[day - 1].date))} className="card flex w-full items-center gap-3 p-4 text-left disabled:opacity-55">
+            <button disabled={locked} onClick={() => (done ? nav.openTest({ season: data.season, day }) : nav.openPass(on.date))} className="card flex w-full items-center gap-3 p-4 text-left disabled:opacity-55">
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">Dag {day}</span>
                 <span className="block text-xs text-muted">
-                  {formatDate(season.days[day - 1].date)} · {done ? 'Genomfört' : locked ? `Öppnas dag ${day - ADVANCE_DAYS}` : 'Ej genomfört'}
+                  {formatDate(on.date)} · {done ? 'Genomfört' : locked ? `Öppnas dag ${day - ADVANCE_DAYS}` : 'Ej genomfört'}
                 </span>
               </span>
               {locked ? <Lock size={18} strokeWidth={1.6} /> : <ChevronRight size={18} strokeWidth={1.6} />}

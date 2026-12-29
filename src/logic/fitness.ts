@@ -1,5 +1,11 @@
-import type { AppData, FitnessResult, TestDay } from '../types';
+import type { AppData, FitnessResult, TestDay, TestRef } from '../types';
+import { addDays } from './date';
 import { TEST_DAYS } from './program';
+
+const seasonOf = (data: AppData, season: number) => (season === data.season ? data : data.history.find((h) => h.season === season));
+/** Testets egen dag. Ett missat test görs senare, i stället för den dagens pass. */
+export const testDate = (data: AppData, { season, day }: TestRef): string => addDays((seasonOf(data, season) ?? data).startDate, day - 1);
+export const testResult = (data: AppData, { season, day }: TestRef): FitnessResult | undefined => seasonOf(data, season)?.fitness?.[day];
 
 /** Startvärdet från säsong 2: det senaste testet från en tidigare säsong. */
 export const baseline = (data: AppData, season: number): FitnessResult | undefined =>

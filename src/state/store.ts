@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import type { Account, AppData, BodyEntry, Mode, PushSettings, SeasonSummary, TestDay, Theme } from '../types';
+import type { Account, AppData, BodyEntry, Mode, PushSettings, SeasonSummary, TestDay, TestRef, Theme } from '../types';
 import { addDays, diffDays, todayKey } from '../logic/date';
+import { testDate } from '../logic/fitness';
 import { PROGRAM_DAYS } from '../logic/program';
-import { computeSeason } from '../logic/scoring';
+import { asSeason, computeSeason } from '../logic/scoring';
 import { merge } from '../logic/merge';
 import { withTypedUser } from '../logic/account';
 
@@ -154,7 +155,7 @@ const patchDay = (d: AppData, date: string, patch: AppData['days'][string]): App
 
 /** En avslutad säsong med poäng och pass räknade på nytt ur det som är loggat. */
 const settled = (d: AppData, h: SeasonSummary): SeasonSummary => {
-  const { points, passes } = computeSeason({ ...d, startDate: h.startDate, fitness: h.fitness ?? {} }, addDays(h.startDate, PROGRAM_DAYS));
+  const { points, passes } = computeSeason(asSeason(d, h), addDays(h.startDate, PROGRAM_DAYS));
   return { ...h, points, passes };
 };
 
@@ -263,8 +264,13 @@ export const actions = {
   removePass: (date: string) =>
     update((d) => (d.days[date]?.pass ? recount(patchDay(d, date, { pass: undefined }), date) : d)),
 
-  removeFitness: (day: TestDay) =>
-    update((d) => ({ ...d, fitness: Object.fromEntries(Object.entries(d.fitness).filter(([key]) => Number(key) !== day)) })),
+  removeFitness: ({ season, day }: TestRef) =>
+    update((d) => {
+      const without = (all: AppData['fitness'] = {}) => Object.fromEntries(Object.entries(all).filter(([key]) => Number(key) !== day));
+      if (season === d.season) return { ...d, fitness: without(d.fitness) };
+      const history = d.history.map((h) => (h.season === season ? { ...h, fitness: without(h.fitness) } : h));
+      return recount({ ...d, history }, testDate(d, { season, day }));
+    }),
 
   addExtra: (kind: string, amount: number) =>
     update((d) => ({ ...d, extras: [...d.extras, { id: randomId(), date: todayKey(), kind, amount }] })),
@@ -298,16 +304,19 @@ export const actions = {
 
   toggleSick: (date: string) => update((d) => patchDay(d, date, { sick: !d.days[date]?.sick })),
 
-  /** Sparas ett test igen gäller det första tillfället. season behövs när dag 30 tas igen efter säsongsbytet. */
-  saveFitness: (day: TestDay, values: number[], late = 0, season = getData().season) =>
+  /**
+   * Sparas ett test igen gäller det första tillfället. season behövs när dag 30 görs efter säsongsbytet.
+   * date är dagen vars pass testet ersatte.
+   */
+  saveFitness: (day: TestDay, values: number[], late = 0, season = getData().season, date?: string) =>
     update((d) => {
       const save = (all: AppData['fitness'] = {}): AppData['fitness'] => {
-        const days = all[day] ? all[day].late ?? 0 : late;
-        return { ...all, [day]: { values, savedAt: new Date().toISOString(), ...(days > 0 && { late: days }) } };
+        const first = all[day] ?? { late, date };
+        return { ...all, [day]: { values, savedAt: new Date().toISOString(), ...(first.late && { late: first.late }), ...(first.date && { date: first.date }) } };
       };
       if (season === d.season) return { ...d, fitness: save(d.fitness) };
       const history = d.history.map((h) => (h.season === season ? { ...h, fitness: save(h.fitness) } : h));
-      return recount({ ...d, history }, d.history.find((h) => h.season === season)?.startDate ?? d.startDate);
+      return recount({ ...d, history }, testDate(d, { season, day }));
     }),
 
   continueSeason: (today: string) => update((d) => continued(d, today)),

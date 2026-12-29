@@ -1,6 +1,6 @@
-import type { AppData } from '../types';
+import type { AppData, FitnessResult, SeasonSummary, TestRef } from '../types';
 import { addDays, diffDays } from './date';
-import { PROGRAM_DAYS, isTestDay } from './program';
+import { isFitnessDay, PROGRAM_DAYS, TEST_DAYS } from './program';
 
 export const STEP_GOAL = 10_000;
 export const MAX_STEP_POINTS = 50;
@@ -31,6 +31,10 @@ export interface DayState {
   /** Genomfört i efterhand. */
   late: boolean;
   sick: boolean;
+  /** Fystestet som ska göras den här dagen, eller som har gjorts. */
+  test: TestRef | null;
+  /** Passet öppnas först när ett tidigare fystest är gjort. */
+  locked: boolean;
 }
 
 export interface SeasonState {
@@ -55,29 +59,73 @@ export const stepPoints = (steps: number): number =>
 /** Avslutade säsonger som redan är uträknade, så länge samma dagar och samma historik gäller. Annars räknas varje säsong om för varje senare säsong. */
 let known: { days: AppData['days']; history: AppData['history']; seasons: Map<string, SeasonState | null> } | null = null;
 
+/** En tidigare säsong i samma form som den nuvarande. */
+export const asSeason = (data: AppData, h: SeasonSummary): AppData => ({ ...data, season: h.season, startDate: h.startDate, fitness: h.fitness ?? {} });
+
 /** Säsongen som slutade dagen före den här. Omgångarna följer direkt på varandra. */
+const seasonBefore = (data: AppData) => data.history.find((h) => addDays(h.startDate, PROGRAM_DAYS) === data.startDate);
+
 function previousSeason(data: AppData): SeasonState | null {
   if (known?.days !== data.days || known.history !== data.history) known = { days: data.days, history: data.history, seasons: new Map() };
   const { seasons } = known;
   if (!seasons.has(data.startDate)) {
-    const before = data.history.find((h) => addDays(h.startDate, PROGRAM_DAYS) === data.startDate);
-    seasons.set(data.startDate, before ? computeSeason({ ...data, startDate: before.startDate, fitness: before.fitness ?? {} }, data.startDate) : null);
+    const before = seasonBefore(data);
+    seasons.set(data.startDate, before ? computeSeason(asSeason(data, before), data.startDate) : null);
   }
   return seasons.get(data.startDate) ?? null;
+}
+
+interface PlacedTest {
+  ref: TestRef;
+  /** Testets egen dag. */
+  own: string;
+  /** Dagen där testet ligger nu. */
+  on: string;
+  result?: FitnessResult;
+  /** Spärrar passen från testets egen dag tills det är gjort. */
+  blocks: boolean;
+}
+
+/** Så nära nästa fystest görs inte ett missat, för då blir det två tätt efter varandra. */
+const TEST_GAP = 3;
+
+/**
+ * Säsongens fystest och det sista från förra säsongen, med dagen där vart och ett ligger. Ett missat test ersätter
+ * dagens pass tills det är gjort. Schemat i övrigt flyttas inte. Den som redan har kört pass efter testets dag, i en
+ * äldre version eller i barnläge, tvingas inte göra det i efterhand.
+ */
+function placeTests(data: AppData, today: string): PlacedTest[] {
+  const before = seasonBefore(data);
+  const all = [
+    ...(before ? [{ ref: { season: before.season, day: 30 } as TestRef, start: before.startDate, result: before.fitness?.[30] }] : []),
+    ...TEST_DAYS.map((day) => ({ ref: { season: data.season, day }, start: data.startDate, result: data.fitness[day] })),
+  ];
+  return all.flatMap(({ ref, start, result }) => {
+    const own = addDays(start, ref.day - 1);
+    if (result) return [{ ref, own, on: result.date ?? own, result, blocks: false }];
+    if (!isFitnessDay(data.mode, ref.day, ref.season)) return [];
+    const next = addDays(own, ref.day === 1 ? 14 : 15);
+    const passed = Object.entries(data.days).some(([date, log]) => date >= own && log.pass);
+    const blocks = !passed && diffDays(today, next) > TEST_GAP;
+    return [{ ref, own, on: blocks && own < today ? today : own, blocks }];
+  });
 }
 
 export function computeSeason(data: AppData, todayDate: string): SeasonState {
   const today = dayNumber(data.startDate, todayDate);
   const previous = previousSeason(data);
+  const tests = placeTests(data, todayDate);
 
   const days: DayState[] = Array.from({ length: PROGRAM_DAYS }, (_, i) => {
     const day = i + 1;
     const date = addDays(data.startDate, i);
     const log = data.days[date];
-    const test = isTestDay(day) ? data.fitness[day] : undefined;
-    // Ett fystest som gjordes för sent sparas för resultatets skull, men dagen räknas inte.
-    const tested = !!test && pointsForPass(test.late) > 0;
-    const late = (tested ? test.late : log?.pass?.late) ?? 0;
+    const test = tests.find((t) => t.on === date);
+    // Ett test som ersatte dagens pass är gjort i tid. På sin egen dag räknas det som andra pass, och efter
+    // två dagar sparas det bara för resultatets skull.
+    const testLate = test?.result && (test.result.date ? 0 : test.result.late ?? 0);
+    const tested = testLate !== undefined && pointsForPass(testLate) > 0;
+    const late = (tested ? testLate : log?.pass?.late) ?? 0;
     const done: DoneKind | null = tested ? 'test' : log?.pass ? log.pass.kind : null;
     const steps = day <= today ? log?.steps ?? 0 : 0;
     const walked = stepPoints(steps);
@@ -90,6 +138,8 @@ export function computeSeason(data: AppData, todayDate: string): SeasonState {
       done,
       late: !!done && late > 0,
       sick: !done && !!log?.sick,
+      test: test?.ref ?? null,
+      locked: !done && canRecord(day, today) && tests.some((t) => t.blocks && t.own <= date && t.on !== date),
     };
   });
 

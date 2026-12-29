@@ -3,13 +3,13 @@ import type { AppData } from '../types';
 import type { Nav } from '../nav';
 import { actions, restoreCount } from '../state/store';
 import { ADVANCE_DAYS, MAX_DAY_POINTS, MAX_STEP_POINTS, PASS_POINTS, pointsForPass, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
-import { getWorkout, isFitnessDay, PROGRAM_DAYS } from '../logic/program';
+import { getWorkout, PROGRAM_DAYS } from '../logic/program';
 import { addDays, diffDays, formatDate, todayKey } from '../logic/date';
 import { TEST_MINUTES } from '../data/fitness';
 import { missedDays, timeline } from '../logic/stats';
 import { Frame } from '../components/Frame';
 import { InfoButton } from '../components/InfoButton';
-import { testFacts, workoutFacts } from '../components/PassSheet';
+import { movedTest, testFacts, workoutFacts } from '../components/PassSheet';
 import { showSaved } from '../components/overlays';
 
 interface Props {
@@ -63,14 +63,14 @@ function PointsCard({ pass, steps }: { pass: number; steps: number }) {
 function BeforeStart({ data, season, nav }: Props) {
   const left = 1 - season.today;
   const [first] = season.days;
-  const test = isFitnessDay(data.mode, 1, data.season);
+  const { test } = first;
   const early = left <= ADVANCE_DAYS ? 'redan nu' : `från och med ${formatDate(addDays(data.startDate, -ADVANCE_DAYS))}`;
   return (
     <Frame eyebrow={left === 1 ? '1 dag kvar' : `${left} dagar kvar`} done={!!first.done} title={`Start ${formatDate(data.startDate)}`}
       text={first.done ? 'Dag 1 är redan klar.'
         : `Dag 1 är ${test ? `ett fystest på cirka ${TEST_MINUTES} minuter` : `passet ${getWorkout(data.mode, 1, data.season).name}`}. Du kan göra det ${early}.`}>
-      {first.done === 'test'
-        ? <button className={secondary} onClick={() => nav.openTest(1)}>Visa resultat</button>
+      {test && first.done === 'test'
+        ? <button className={secondary} onClick={() => nav.openTest(test)}>Visa resultat</button>
         : <button className={first.done ? secondary : primary} onClick={() => nav.openPass(first.date)}>Se dag 1</button>}
     </Frame>
   );
@@ -85,20 +85,20 @@ function TodayCard({ data, season, nav }: Props) {
   /** Det äldsta passet som kan tas igen. Bredvid dagens pass, så att allt får plats utan rullning. */
   const catchUp = missed && (
     <button className={`${day.done ? `${primary} text-sm` : `${secondary} h-13 short:h-12`} flex-col gap-0! leading-tight whitespace-nowrap max-[359px]:text-[13px]`} onClick={() => nav.openPass(missed.date)}>
-      <span>Ta igen {formatDate(missed.date)}</span>
+      <span>Ta igen {missed.test ? 'fystestet' : formatDate(missed.date)}</span>
       <span className="text-xs font-medium opacity-80">{pointsForPass(diffDays(missed.date, day.date))} p</span>
     </button>
   );
   const row = missed ? 'grid grid-cols-[1.25fr_1fr] gap-2' : '';
   const open = `${primary} ${missed ? 'text-sm max-[359px]:text-[13px]' : ''}`;
 
-  if (isFitnessDay(data.mode, day.day, data.season)) {
-    const testDay = day.day;
+  const { test } = day;
+  if (test) {
     return (
-      <Frame eyebrow={eyebrow} done={!!day.done} topic="test" title="Fystest" text="Så många du orkar. Bara du ser resultatet." facts={testFacts()}>
+      <Frame eyebrow={eyebrow} done={!!day.done} topic="test" title="Fystest" text={movedTest(day, data.season) ?? 'Så många du orkar. Bara du ser resultatet.'} facts={testFacts()}>
         <div className={row}>
           {day.done === 'test'
-            ? <button className={`${secondary} ${missed ? 'h-13 short:h-12' : ''}`} onClick={() => nav.openTest(testDay)}>Visa resultat</button>
+            ? <button className={`${secondary} ${missed ? 'h-13 short:h-12' : ''}`} onClick={() => nav.openTest(test)}>Visa resultat</button>
             : <button className={open} onClick={() => nav.openPass(day.date)}>Öppna dagens fystest</button>}
           {catchUp}
         </div>

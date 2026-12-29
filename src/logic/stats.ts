@@ -4,12 +4,14 @@ import { EXTRA_NAME, standardMinutes } from '../data/activities';
 import { TEST_MINUTES } from '../data/fitness';
 import { addDays, diffDays, isoWeek, todayKey, weekdayIndex } from './date';
 import { PROGRAM_DAYS, TEST_DAYS } from './program';
-import { computeSeason, LATE_DAYS, type DayState } from './scoring';
+import { asSeason, canRecord, computeSeason, LATE_DAYS, type DayState } from './scoring';
 
 /** Alla dagar från första omgången till och med den nuvarande. */
 export function timeline(data: AppData, today: string): DayState[] {
-  const earlier = data.history.flatMap((h) =>
-    computeSeason({ ...data, startDate: h.startDate, fitness: h.fitness ?? {} }, addDays(h.startDate, PROGRAM_DAYS)).days);
+  const earlier = data.history.flatMap((h) => {
+    const after = addDays(h.startDate, PROGRAM_DAYS);
+    return computeSeason(asSeason(data, h), today > after ? today : after).days;
+  });
   return [...earlier, ...computeSeason(data, today).days];
 }
 
@@ -19,9 +21,13 @@ export function locate(data: AppData, date: string): { season: number; startDate
   return { season: source.season, startDate: source.startDate, day: diffDays(source.startDate, date) + 1 };
 }
 
-/** Missade dagar som fortfarande kan tas igen, den äldsta först. Sjukdagar räknas inte som missade. */
+/** Missade dagar som kan tas igen nu, den äldsta först. Sjukdagar räknas inte som missade, och ett fystest som väntar går före. */
 export const missedDays = (data: AppData, today: string): DayState[] =>
-  timeline(data, today).filter((d) => d.date < today && d.date >= addDays(today, -LATE_DAYS) && !d.done && !d.sick);
+  timeline(data, today).filter((d) => d.date < today && d.date >= addDays(today, -LATE_DAYS) && !d.done && !d.sick && !d.locked);
+
+/** Dagen med det fystest som går före de låsta passen. */
+export const waitingTest = (data: AppData, today: string): DayState | undefined =>
+  timeline(data, today).find((d) => d.test && !d.done && canRecord(diffDays(today, d.date), 0));
 
 export interface WeekSummary {
   points: number;

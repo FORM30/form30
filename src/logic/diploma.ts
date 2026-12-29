@@ -38,7 +38,7 @@ export function diplomaData(data: AppData, season: number): DiplomaData {
   const tests = TEST_DAYS.flatMap((d) => (results[d] ? [results[d] as FitnessResult] : []));
   return {
     // Med alla säsonger, så att steg som följde med över ett säsongsbyte räknas likadant som i appen.
-    season, state: computeSeason({ ...data, startDate, fitness }, end), stats: computeStats(scoped, end),
+    season, state: computeSeason({ ...data, season, startDate, fitness }, end), stats: computeStats(scoped, end),
     tests: tests.length > 1 ? [tests[0], tests.at(-1)!] : null,
   };
 }

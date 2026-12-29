@@ -5,6 +5,7 @@ import { KINDS, MOMENTS, TEST_LEAD_SECONDS, TEST_ORDER, TEST_REST_SECONDS, TEST_
 import { actions, useAppData } from '../state/store';
 import type { TestDay } from '../types';
 import { BY_ID, WARMUP } from '../data/exercises';
+import { testResult } from '../logic/fitness';
 import { clock, WARMUP_SECONDS } from '../logic/program';
 import { signal, speak, stopSpeech, unlockAudio } from '../utils/audio';
 import { canVibrate } from '../utils/platform';
@@ -33,12 +34,13 @@ type Stage = 'warmup' | 'rest' | 'work' | 'result' | 'summary';
 const primary = 'flex h-14 items-center justify-center gap-2 rounded-3xl bg-accent font-bold text-white disabled:opacity-40';
 
 /** start: börja direkt efter översikten, med eller utan uppvärmning. Utan start visas de sparade resultaten. */
-export function FitnessTest({ day, season, late, start: begin, onClose }: {
-  day: TestDay; season: number; /** Antal dagar för sent. */ late: number; start?: 'uppvarmning' | 'direkt'; onClose(): void;
+export function FitnessTest({ day, season, late, date, start: begin, onClose }: {
+  day: TestDay; season: number; /** Antal dagar för sent. */ late: number; /** Dagen vars pass testet ersätter. */ date?: string;
+  start?: 'uppvarmning' | 'direkt'; onClose(): void;
 }) {
   const data = useAppData();
   const { voice, beeps, vibration } = data;
-  const saved = (season === data.season ? data.fitness : data.history.find((h) => h.season === season)?.fitness)?.[day];
+  const saved = testResult(data, { season, day });
   const key = draftKey(season, day);
   const [values, setValues] = useState<string[]>(() => readDraft(key) ?? fill(saved?.values ?? []));
   const firstEmpty = TEST_ORDER.findIndex((i) => values[i] === '');
@@ -195,7 +197,7 @@ export function FitnessTest({ day, season, late, start: begin, onClose }: {
   };
 
   const save = () => {
-    actions.saveFitness(day, values.map(Number), late, season);
+    actions.saveFitness(day, values.map(Number), late, season, date);
     clearDraft();
     showSaved();
     onClose();

@@ -1,15 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { Dumbbell, Thermometer, Trash2 } from 'lucide-react';
-import type { AppData, TestDay } from '../types';
+import type { AppData } from '../types';
 import type { Nav } from '../nav';
 import { actions, earliestStart } from '../state/store';
 import { canRecord, LATE_DAYS, MAX_STEP_POINTS, pointsForPass, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
-import { getWorkout, isFitnessDay, isTestDay, PROGRAM_DAYS, testDays } from '../logic/program';
+import { getWorkout, PROGRAM_DAYS } from '../logic/program';
 import { addDays, calendarDates, formatDate, formatMonth, periodTitle } from '../logic/date';
 import { Frame } from '../components/Frame';
 import { InfoButton } from '../components/InfoButton';
 import { askConfirm, showSaved } from '../components/overlays';
-import { testFacts, workoutFacts } from '../components/PassSheet';
+import { testResult } from '../logic/fitness';
+import { movedTest, testFacts, workoutFacts } from '../components/PassSheet';
 
 interface Props {
   data: AppData;
@@ -21,11 +22,11 @@ const button = 'flex h-12 w-full items-center justify-center gap-2 rounded-2xl t
 
 const OPEN = 'border-2 border-dashed border-green-500';
 
-function cellStyle(d: DayState, test: boolean, today: number): string {
+function cellStyle(d: DayState, today: number): string {
   if (d.done === 'test') return 'bg-accent text-white';
   if (d.done) return 'bg-green-500 text-zinc-900';
   if (d.sick) return 'bg-amber-400 text-zinc-900';
-  if (test) return 'border-2 border-accent text-accent';
+  if (d.test) return 'border-2 border-accent text-accent';
   if (d.day < today && canRecord(d.day, today)) return `${OPEN} text-green-400`;
   return 'bg-white/8 text-zinc-400';
 }
@@ -43,7 +44,7 @@ export function ScheduleTab({ data, season, nav }: Props) {
   const current = Math.min(PROGRAM_DAYS, Math.max(1, season.today));
   const [picked, setPicked] = useState<number | null>(null);
   const day = season.days[(picked ?? current) - 1];
-  const tests: number[] = testDays(data.mode, data.season);
+  const tests = season.days.filter((d) => d.test).map((d) => d.day);
 
   return (
     <div className="space-y-3 wide:columns-2 wide:gap-3 wide:*:break-inside-avoid">
@@ -72,7 +73,7 @@ export function ScheduleTab({ data, season, nav }: Props) {
               <li key={date}>
                 <button onClick={() => setPicked(d.day)} aria-pressed={d.day === day.day}
                   aria-label={`${formatDate(date)}, dag ${d.day}`}
-                  className={`relative h-11 w-full rounded-xl text-sm font-bold tabular-nums ${cellStyle(d, tests.includes(d.day), season.today)} ${d.day === day.day ? 'outline-2 outline-offset-2 outline-white' : ''}`}>
+                  className={`relative h-11 w-full rounded-xl text-sm font-bold tabular-nums ${cellStyle(d, season.today)} ${d.day === day.day ? 'outline-2 outline-offset-2 outline-white' : ''}`}>
                   {month}{number}
                   {d.day === season.today && <span className="absolute inset-x-0 bottom-1 mx-auto size-1 rounded-full bg-current" />}
                 </button>
@@ -159,10 +160,10 @@ function DayCard({ data, season, day, nav }: Props & { day: DayState }) {
   const possible = !day.done && canRecord(day.day, season.today);
   const early = possible && !reached;
   const late = possible && reached && !isToday;
-  const fitness = isFitnessDay(data.mode, day.day, data.season);
+  const { test } = day;
   const workout = getWorkout(data.mode, day.day, data.season);
   /** Ett fystest kan ha gjorts för sent för att räknas. Resultatet finns ändå. */
-  const tested = isTestDay(day.day) && !!data.fitness[day.day];
+  const tested = !!test && !!testResult(data, test);
   const remove = async () => {
     const points = day.passPoints ? ` och ${day.passPoints} p dras av` : '';
     const ok = await askConfirm({
@@ -171,28 +172,30 @@ function DayCard({ data, season, day, nav }: Props & { day: DayState }) {
       action: 'Radera',
     });
     if (!ok) return;
-    if (tested) actions.removeFitness(day.day as TestDay);
+    if (tested) actions.removeFitness(test);
     else actions.removePass(day.date);
   };
-  const what = fitness ? 'fystestet' : 'passet';
+  const what = test ? 'fystestet' : 'passet';
   /** Det passet ger om det tas igen idag och imorgon. */
   const [now, next] = [0, 1].map((wait) => pointsForPass(season.today + wait - day.day));
   const status = day.sick ? 'Sjukdag' : isToday ? 'Idag' : late ? 'Kan tas igen' : reached ? 'Ej genomfört' : 'Kommande';
   const text = day.done === 'reserve' ? 'Täckt med ett reservpass.'
+    : day.locked ? 'Öppnas när fystestet är gjort.'
     : day.late ? `Taget igen i efterhand. Gav ${day.passPoints} p.`
     : late ? `Kan tas igen till och med ${formatDate(addDays(day.date, LATE_DAYS))}. Ger ${now} p idag${next ? ` och ${next} p imorgon` : ''}.`
-    : undefined;
+    : movedTest(day, data.season);
 
   return (
     <>
-      <Frame eyebrow={`Dag ${day.day} · ${formatDate(day.date)}`} done={!!day.done} status={status} topic={fitness ? 'test' : 'pass'}
-        title={fitness ? 'Fystest' : workout.name} text={text} facts={fitness ? testFacts(day.done ? day.passPoints : now) : workoutFacts(workout)}>
-        <button onClick={() => (tested ? nav.openTest(day.day as TestDay) : nav.openPass(day.date))}
-          className={`${button} ${possible && !tested ? 'bg-accent text-white' : 'bg-field'}`}>
+      <Frame eyebrow={`Dag ${day.day} · ${formatDate(day.date)}`} done={!!day.done} status={status} topic={test ? 'test' : 'pass'}
+        title={test ? 'Fystest' : workout.name} text={text} facts={test ? testFacts(day.done ? day.passPoints : now) : workoutFacts(workout)}>
+        <button onClick={() => (tested ? nav.openTest(test) : nav.openPass(day.date))}
+          className={`${button} ${possible && !tested && !day.locked ? 'bg-accent text-white' : 'bg-field'}`}>
           {tested ? 'Visa resultat'
+            : day.locked ? `Öppna ${what}`
             : early ? `Tidigarelägg ${what}`
             : late ? `Ta igen ${what} · ${now} p`
-            : isToday && !day.done ? `Öppna dagens ${fitness ? 'fystest' : 'pass'}`
+            : isToday && !day.done ? `Öppna dagens ${test ? 'fystest' : 'pass'}`
             : `Öppna ${what}`}
         </button>
         {reached && !day.done && (

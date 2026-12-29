@@ -1,4 +1,4 @@
-import type { TabId, TestDay } from './types';
+import type { TabId, TestRef } from './types';
 
 export interface Nav {
   goTo(tab: TabId): void;
@@ -7,7 +7,7 @@ export interface Nav {
   /** Översikten för Extra pass. */
   openExtra(): void;
   /** Resultaten från ett genomfört fystest. */
-  openTest(day: TestDay): void;
+  openTest(test: TestRef): void;
   openLibrary(): void;
   /** Extra träning: starta ett Extra pass eller logga en aktivitet. */
   openTraining(): void;

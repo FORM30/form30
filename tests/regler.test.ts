@@ -18,8 +18,8 @@ import { readLaunch } from '../src/utils/launch';
 import { hiddenAndroid, hostApp, outsideLink, safariVersion } from '../src/utils/platform';
 import { together } from '../src/utils/text';
 import { BONES, size, sub, type Limb, type V } from '../src/logic/figure';
-import { baseline, improvement, withBaseline } from '../src/logic/fitness';
-import { computeStats, extraSessions, locate, missedDays, weekSummaries } from '../src/logic/stats';
+import { baseline, improvement, testDate, withBaseline } from '../src/logic/fitness';
+import { computeStats, extraSessions, locate, missedDays, waitingTest, weekSummaries } from '../src/logic/stats';
 import { earnedMedals } from '../src/data/medals';
 import { bmi, bodyLogVisible, bodySeries, parseNumber, scale } from '../src/logic/body';
 import { diplomaData, finishedSeasons } from '../src/logic/diploma';
@@ -253,6 +253,7 @@ describe('streak, missade pass och extra träning', () => {
     const a = lib.actions;
     a.clearDevice();
     const today = lib.getData().startDate;
+    a.setMode('barn');
     a.setStartDate(addDays(today, -4));
     a.completePass(addDays(today, -4), 'barn');
     a.completePass(addDays(today, -3), 'barn');
@@ -269,7 +270,7 @@ describe('streak, missade pass och extra träning', () => {
     a.removePass(addDays(today, -2));
     expect(computeSeason(lib.getData(), today).points).toBe(300);
   });
-  it('sparar ett fystest i efterhand för 80 p, och senare utan poäng', () => {
+  it('sparar ett fystest på sin egen dag i efterhand för 80 p, och senare utan poäng', () => {
     const a = lib.actions;
     a.clearDevice();
     const today = lib.getData().startDate;
@@ -279,7 +280,7 @@ describe('streak, missade pass och extra träning', () => {
     // Rättas en siffra senare gäller fortfarande dagen då testet gjordes.
     a.saveFitness(1, values, 9);
     expect(lib.getData().fitness[1]?.late).toBe(2);
-    a.removeFitness(1);
+    a.removeFitness({ season: 1, day: 1 });
     a.saveFitness(1, values, 5);
     expect(computeSeason(lib.getData(), addDays(today, 5)).days[0]).toMatchObject({ done: null, points: 0 });
     expect(lib.getData().fitness[1]?.values).toEqual(values);
@@ -291,7 +292,8 @@ describe('streak, missade pass och extra träning', () => {
     a.completePass(first, 'vuxen');
     a.continueSeason(addDays(first, 30));
     const today = addDays(first, 30);
-    expect(missedDays(lib.getData(), today).map((d) => locate(lib.getData(), d.date))).toEqual([29, 30].map((day) => ({ season: 1, startDate: first, day })));
+    // Testet från dag 30 ligger på dagens datum. Dag 30 kan tas igen när det är gjort.
+    expect(missedDays(lib.getData(), today).map((d) => locate(lib.getData(), d.date))).toEqual([{ season: 1, startDate: first, day: 29 }]);
     a.completePass(addDays(first, 28), 'vuxen', 2);
     a.saveFitness(30, [1, 2, 3, 4, 5, 6], 1, 1);
     expect(lib.getData().history[0]).toMatchObject({ points: 270, passes: 3, fitness: { 30: { late: 1 } } });
@@ -408,7 +410,7 @@ describe('streak, missade pass och extra träning', () => {
     a.completePass(today, 'barn');
     a.removePass(today);
     a.saveFitness(1, [1, 1, 1, 1, 1, 1]);
-    a.removeFitness(1);
+    a.removeFitness({ season: 1, day: 1 });
     expect(computeSeason(lib.getData(), today).points).toBe(0);
   });
 });
@@ -668,6 +670,99 @@ describe('animationer', () => {
         expect([...s.head, ...s.toes.flat()].every(Number.isFinite), id).toBe(true);
       }
     }
+  });
+});
+
+describe('fystestet ligger kvar tills det är gjort', () => {
+  const pass = { pass: { kind: 'pass' as const, mode: 'vuxen' as const, at: '' } };
+  const on = (n: number) => addDays(start, n - 1);
+  const values = [20, 30, 60, 25, 20, 0, 10];
+  /** Alla dagar till och med n är gjorda, utom testerna i listan. */
+  const until = (n: number, missing: number[] = []) => ({
+    days: Object.fromEntries(Array.from({ length: n }, (_, i) => i + 1).filter((day) => ![1, 15, 30].includes(day)).map((day) => [on(day), pass])),
+    fitness: Object.fromEntries([1, 15, 30].filter((day) => day <= n && !missing.includes(day)).map((day) => [day, { values, savedAt: '' }])),
+  });
+  const find = (d: AppData, n: number, date: string) => computeSeason(d, date).days[n - 1];
+
+  it('ersätter dagens pass för den som missade dag 1, och låser övriga pass', () => {
+    const late = data();
+    const s = computeSeason(late, on(2));
+    expect(s.days.slice(0, 5).map((d) => [d.test?.day ?? null, d.locked])).toEqual([[null, true], [1, false], [null, true], [null, true], [null, false]]);
+    expect([missedDays(late, on(2)), waitingTest(late, on(2))?.date]).toEqual([[], on(2)]);
+    // Dag för dag tills det är gjort. Schemat i övrigt är detsamma.
+    expect([3, 5, 9, 11].map((n) => waitingTest(late, on(n))?.date)).toEqual([3, 5, 9, 11].map(on));
+    const done = data({ fitness: { 1: { values, savedAt: '', late: 1, date: on(2) } } });
+    const after = computeSeason(done, on(2));
+    expect(after.days[1]).toMatchObject({ done: 'test', late: false, passPoints: 100, test: { season: 1, day: 1 } });
+    expect(after.days.slice(0, 5).map((d) => d.locked)).toEqual([false, false, false, false, false]);
+    expect(after).toMatchObject({ points: 100, passes: 1, streak: 1 });
+    // Dag 1 kan nu tas igen som ett vanligt pass.
+    expect(missedDays(done, on(2)).map((d) => [d.day, d.test])).toEqual([[1, null]]);
+    expect(computeSeason({ ...done, days: { [on(1)]: { pass: { ...pass.pass, late: 1 } } } }, on(2))).toMatchObject({ points: 190, passes: 2, streak: 2 });
+  });
+  it('tvingar inte den som redan har kört pass utan testet, men det kan tas igen', () => {
+    const d = data({ days: { [on(2)]: pass } });
+    for (const n of [2, 3, 5]) {
+      expect(computeSeason(d, on(n)).days.some((x) => x.locked), `dag ${n}`).toBe(false);
+      expect(find(d, n, on(n)).test, `dag ${n}`).toBeNull();
+    }
+    expect(missedDays(d, on(2)).map((x) => [x.day, x.test?.day])).toEqual([[1, 1]]);
+    expect(find({ ...d, fitness: { 1: { values, savedAt: '', late: 1 } } }, 1, on(2))).toMatchObject({ done: 'test', late: true, points: 90 });
+    // Dag 15 gäller som vanligt.
+    expect(waitingTest(d, on(16))).toMatchObject({ day: 16, test: { day: 15 } });
+    // Efter en ny start börjar alla med testet.
+    expect(waitingTest(data(), start)).toMatchObject({ day: 1, test: { day: 1 } });
+  });
+  it('gäller även den som är tidigt ute', () => {
+    const before = addDays(start, -1);
+    expect([1, 2, 3].map((n) => [find(data(), n, before).test?.day ?? null, find(data(), n, before).locked])).toEqual([[1, false], [null, true], [null, false]]);
+    expect(find(data({ fitness: { 1: { values, savedAt: '' } } }), 2, before).locked).toBe(false);
+  });
+  it('gäller dag 15, men låser inte passen före testet', () => {
+    const d = data(until(13));
+    expect([14, 15, 16].map((n) => find(d, n, on(14)).locked)).toEqual([false, false, true]);
+    const missed = data(until(15, [15]));
+    expect(waitingTest(missed, on(16))).toMatchObject({ day: 16, test: { season: 1, day: 15 } });
+    expect(find(missed, 15, on(16))).toMatchObject({ test: null, locked: true });
+    // Tre dagar före nästa test faller det bort, så att det inte blir två tätt efter varandra.
+    expect([26, 27, 29].map((n) => waitingTest(missed, on(n))?.test?.day ?? null)).toEqual([15, null, 30]);
+    expect(find(missed, 27, on(27))).toMatchObject({ test: null, locked: false });
+    expect(find(missed, 15, on(27))).toMatchObject({ test: { day: 15 }, done: null });
+    expect([11, 12, 13].map((n) => waitingTest(data(), on(n))?.test?.day ?? null)).toEqual([1, null, 15]);
+  });
+  it('följer med över säsongsbytet när dag 30 har missats', () => {
+    const a = lib.actions;
+    lib.actions.restore(data(until(30, [30])), null);
+    a.continueSeason(on(31));
+    const next = lib.getData();
+    expect(next).toMatchObject({ season: 2, startDate: on(31), fitness: {} });
+    expect(waitingTest(next, on(31))).toMatchObject({ day: 1, date: on(31), test: { season: 1, day: 30 } });
+    expect(testDate(next, { season: 1, day: 30 })).toBe(on(30));
+    expect(computeSeason(next, on(31)).days.slice(0, 3).map((d) => d.locked)).toEqual([false, true, true]);
+    expect(missedDays(next, on(31))).toEqual([]);
+    a.saveFitness(30, values, 1, 1, on(31));
+    const saved = lib.getData();
+    expect(saved.history[0]).toMatchObject({ points: next.history[0].points, fitness: { 30: { late: 1, date: on(31) } } });
+    expect(computeSeason(saved, on(31))).toMatchObject({ points: 100, passes: 1 });
+    expect(computeSeason(saved, on(31)).days[0]).toMatchObject({ done: 'test', test: { season: 1, day: 30 } });
+    expect(baseline(saved, 2)?.values).toEqual(values);
+    expect(diplomaData(saved, 1).tests).not.toBeNull();
+    // Nu kan dag 30 tas igen som ett vanligt pass, och resten är öppet.
+    expect(missedDays(saved, on(31)).map((d) => [d.day, d.test])).toEqual([[30, null]]);
+    expect(waitingTest(saved, on(31))).toBeUndefined();
+    // Raderas testet ligger det där igen.
+    a.removeFitness({ season: 1, day: 30 });
+    expect(waitingTest(lib.getData(), on(32))?.date).toBe(on(32));
+  });
+  it('behåller dagen när en siffra rättas och låser aldrig något i barnläge', () => {
+    const a = lib.actions;
+    lib.actions.restore(data(), null);
+    a.saveFitness(1, values, 1, 1, on(2));
+    a.saveFitness(1, [21, ...values.slice(1)], 4, 1);
+    expect(lib.getData().fitness[1]).toMatchObject({ values: [21, ...values.slice(1)], late: 1, date: on(2) });
+    const child = computeSeason(data({ mode: 'barn' }), on(3));
+    expect(child.days.some((d) => d.test || d.locked)).toBe(false);
+    expect(missedDays(data({ mode: 'barn' }), on(3))).toHaveLength(2);
   });
 });
 

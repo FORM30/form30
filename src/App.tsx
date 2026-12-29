@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import type { TabId, TestDay } from './types';
+import type { TabId, TestRef } from './types';
 import type { Nav } from './nav';
 import { actions, useAppData, getData, restoreCount } from './state/store';
 import { earnedMedals } from './data/medals';
-import { computeStats, locate, timeline } from './logic/stats';
+import { computeStats, locate, timeline, waitingTest } from './logic/stats';
+import { testDate } from './logic/fitness';
 import { NewMedals } from './components/Medals';
 import { finishedSeasons } from './logic/diploma';
 import { DiplomaSheet } from './components/DiplomaSheet';
 import { CheerDialog } from './components/CheerDialog';
 import { canRecord, computeSeason, dayNumber } from './logic/scoring';
-import { getExtraWorkout, getWorkout, isFitnessDay, PROGRAM_DAYS } from './logic/program';
-import { addDays, isoWeek, todayKey } from './logic/date';
+import { getExtraWorkout, getWorkout, PROGRAM_DAYS } from './logic/program';
+import { addDays, diffDays, isoWeek, todayKey } from './logic/date';
 import { teamWeek } from './logic/team';
 import { TEAM_GOALS } from './data/teamGoals';
 import { buildRow, startSync, useSync } from './sync/sync';
@@ -87,7 +88,7 @@ export function App() {
   const trail = useRef<TabId[]>([]);
   const [unread, setUnread] = useUnread(!!data.account);
   const [session, setSession] = useState<Session | null>(() => readFinished<Session>() ?? readRunning<Session>()?.session ?? null);
-  const [test, setTest] = useState<{ day: TestDay; season: number; late: number; start?: 'uppvarmning' | 'direkt' } | null>(null);
+  const [test, setTest] = useState<(TestRef & { late: number; date?: string; start?: 'uppvarmning' | 'direkt' }) | null>(null);
   const [library, setLibrary] = useState(false);
   const [training, setTraining] = useState(false);
   /** Översikten: ett datum eller Extra pass. Genvägen Dagens pass öppnar den direkt, om passet inte redan är gjort. */
@@ -163,22 +164,24 @@ export function App() {
     const date = extra ? today : kind;
     const at = place(date);
     const late = Math.max(0, at.today - at.day);
+    const test = extra ? null : at.state?.test;
     setTraining(false);
     setOverview(null);
-    if (!extra && isFitnessDay(mode, at.day, at.season)) {
-      setTest({ day: at.day, season: at.season, late, start: warmup ? 'uppvarmning' : 'direkt' });
+    if (test) {
+      const own = testDate(data, test);
+      setTest({ ...test, late: Math.max(0, diffDays(own, today)), date: date === own ? undefined : date, start: warmup ? 'uppvarmning' : 'direkt' });
       return;
     }
     const workout = (extra ? getExtraWorkout : getWorkout)(mode, at.day, at.season);
     // Ett pass som inte kan räknas på sin egen dag blir extra träning i stället.
-    const target = !extra && !at.state?.done && canRecord(at.day, at.today) ? 'day' : 'extra';
+    const target = !extra && !at.state?.done && !at.state?.locked && canRecord(at.day, at.today) ? 'day' : 'extra';
     setSession({ id: Date.now(), target, workout, mode, date, day: at.day, late });
   };
   const shown = overview && overview !== 'extra' ? place(overview) : null;
 
   const nav: Nav = {
     goTo: setTab,
-    openTest: (day) => setTest({ day, season: data.season, late: 0 }),
+    openTest: (test) => setTest({ ...test, late: 0 }),
     openExtra: () => setOverview('extra'),
     openLibrary: () => setLibrary(true),
     openTraining: () => setTraining(true),
@@ -206,7 +209,9 @@ export function App() {
   // Ett nytt diplom öppnas av sig självt en gång. Saknas stegen för dag 30 väntar det till dagen efter, så att poängen stämmer.
   const lastDay = (s: number) => addDays(data.history.find((h) => h.season === s)?.startDate ?? data.startDate, PROGRAM_DAYS - 1);
   const complete = (s: number) => data.days[lastDay(s)]?.steps !== undefined || lastDay(s) < addDays(today, -1);
-  const newDiploma = quiet ? finishedSeasons(data, today).filter((s) => complete(s) && !data.seenDiplomas.includes(s)).at(-1) : undefined;
+  // Är det sista fystestet inte gjort väntar diplomet på det.
+  const due = waitingTest(data, today)?.test?.season;
+  const newDiploma = quiet ? finishedSeasons(data, today).filter((s) => complete(s) && s !== due && !data.seenDiplomas.includes(s)).at(-1) : undefined;
   const shownDiploma = diploma ?? newDiploma;
   const closeDiploma = () => {
     finishedSeasons(data, today).filter((s) => complete(s) || s === shownDiploma).forEach(actions.markDiplomaSeen);
@@ -234,10 +239,10 @@ export function App() {
       {library && <ExerciseLibrary onClose={() => setLibrary(false)} />}
       {training && <TrainingSheet onClose={() => setTraining(false)} onOpenExtra={nav.openExtra} />}
       {overview && (
-        <PassSheet day={shown?.state} season={shown?.season ?? data.season} mode={data.mode} today={shown?.today ?? season.today}
-          onStart={() => start(overview)} onClose={() => setOverview(null)} />
+        <PassSheet key={overview} day={shown?.state} season={shown?.season ?? data.season} mode={data.mode} today={shown?.today ?? season.today}
+          onStart={() => start(overview)} onTest={() => setOverview(waitingTest(data, today)?.date ?? null)} onClose={() => setOverview(null)} />
       )}
-      {test && <FitnessTest day={test.day} season={test.season} late={test.late} start={test.start} onClose={() => setTest(null)} />}
+      {test && <FitnessTest day={test.day} season={test.season} late={test.late} date={test.date} start={test.start} onClose={() => setTest(null)} />}
       {session && (
         <WorkoutPlayer key={session.id} session={session} onClose={() => setSession(null)} />
       )}
