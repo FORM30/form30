@@ -131,6 +131,9 @@ Har en uppgift i telefonen fel form ersätts bara den, av `read` i `src/state/st
 - Telefonen hämtar den nya versionen i bakgrunden när appen öppnas. Den tas i bruk efter några sekunder om man
   inte har rört skärmen, annars när appen lämnas eller startas nästa gång, utan någon fråga. Ett pågående pass,
   en öppen vy eller en påbörjad inmatning avbryts aldrig.
+- Den som öppnar en delad länk (`?fysstark`, `?inbjudan` eller `?installera`) får den nya versionen inom några
+  sekunder, även när webbläsaren har en av de första versionerna sparad. De bytte annars först när fliken stängdes,
+  och då hamnade det gamla namnet på hemskärmen. Se `hurry` i `public/sw.js`. Appen på hemskärmen berörs inte.
 - Databasen: lägg till fält och funktioner, men ta inte bort eller byt namn på det som
   äldre versioner använder. Nya fält till topplistan läggs i `stats` i `form30_save`.
 - Lagrade uppgifter: nya fält får standardvärden i `defaultData`. Byt aldrig betydelse

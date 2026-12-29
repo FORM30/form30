@@ -1,10 +1,26 @@
-const VERSION = "c315225321";
-const ASSETS = ["./","./apple-touch-icon.png","./assets/index-Ca3IM-HH.css","./assets/index-GSMnLeS4.js","./assets/kor-Ce_M2XKN.mp3","./assets/lottie_light-5AdOAo-N.js","./assets/vila-ImkHEyo0.mp3","./genvag-lista.png","./genvag-pass.png","./genvag-steg.png","./icon-192.png","./icon-512.png","./icon-rund-512.png","./icon-rund.svg","./icon.svg","./index.html","./manifest-platta.webmanifest","./manifest.webmanifest"];
-const CACHE = `form30-${VERSION}`;
+const VERSION = "2b270fd5af";
+const ASSETS = ["./","./apple-touch-icon.png","./assets/index-Ca3IM-HH.css","./assets/index-CrVNEEkb.js","./assets/kor-Ce_M2XKN.mp3","./assets/lottie_light-B5pwGDfP.js","./assets/vila-ImkHEyo0.mp3","./genvag-lista.png","./genvag-pass.png","./genvag-steg.png","./icon-192.png","./icon-512.png","./icon-rund-512.png","./icon-rund.svg","./icon.svg","./index.html","./manifest-platta.webmanifest","./manifest.webmanifest"];
+// Till och med versionen den 29 december 2026 kl. 15 stod versionen direkt efter form30-. Se hurry nedan.
+const CACHE = `form30-v2-${VERSION}`;
+const isEarly = (name) => /^form30-[0-9a-f]{10}$/.test(name);
+
+/**
+ * Den som öppnar en delad länk ska se den nya versionen direkt. De första versionerna visar annars sig själva tills
+ * fliken stängs, och då hamnar appens gamla namn och ikon på hemskärmen. Appen på hemskärmen har inget tillägg i adressen
+ * och berörs inte.
+ */
+const sharedLinks = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+  .filter((c) => c.visibilityState === 'visible' && /[?&](installera|fysstark|inbjudan)\b/.test(c.url));
+let hurried = false;
+async function hurry() {
+  if (!(await caches.keys()).some(isEarly) || !(await sharedLinks()).length) return;
+  hurried = true;
+  self.skipWaiting();
+}
 
 // En ny version hämtas i bakgrunden och väntar tills appen ber om den.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })))));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })))).then(() => hurry().catch(() => {})));
 });
 
 self.addEventListener('message', (event) => {
@@ -15,7 +31,11 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('form30-') && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then(() => self.clients.claim())
+      .then(async () => {
+        // Misslyckas det visas den nya versionen nästa gång sidan laddas.
+        if (hurried) for (const client of await sharedLinks()) client.navigate(client.url).catch(() => {});
+      }),
   );
 });
 

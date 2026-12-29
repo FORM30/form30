@@ -521,7 +521,7 @@ describe('surfplatta, genvägar och delad länk', () => {
     expect(sources.filter((f) => file(`src/${f}`).includes('Fys<span className="text-accent">stark</span>')).sort())
       .toEqual(['components/Install.tsx', 'components/OpenOutside.tsx', 'components/TopBar.tsx', 'components/Welcome.tsx']);
     expect(file('src/state/store.ts')).toContain("'form30:v1'");
-    expect(file('public/sw.js')).toContain('`form30-${VERSION}`');
+    expect(file('public/sw.js')).toContain('`form30-v2-${VERSION}`');
   });
   it('har en bild när länken delas, i den storlek som anges', () => {
     const html = file('index.html');
