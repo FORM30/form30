@@ -111,7 +111,7 @@ export const FAQ: FaqItem[] = [
     'Ditt **lösenord** visas som asterisker under Profil, Konto. Tryck på **ögat** för att se det. Det sparas bara i telefonen, och bara när du skapar kontot, loggar in eller byter lösenord där. Den som har din upplåsta telefon kan alltså se det.',
     '**Glömt lösenordet?** Välj ett nytt med din **återställningskod**. Den visas när kontot skapas, går att spara som bild och finns under Profil, Konto. Är du inloggad på en annan enhet kan du visa eller byta lösenordet där.',
     'Uppgifterna **krypteras** i telefonen innan de skickas. Ingen annan kan läsa vikt, midjemått, längd, ålder eller fystest. Den som ansvarar för gruppen ser när du senast använde appen och hur ofta, och kan radera ett konto, men inte läsa det.',
-    'Topplistan får bara namn, poäng, pass, streak, steg, antal utmärkelser och bidrag till veckomålet.',
+    'Topplistan får bara namn, poäng, pass, streak, steg, antal utmärkelser, bidrag till veckomålet och vilken dag appen senast var öppen. Dagen visas inte, men avgör om den som saknar poäng döljs i listan.',
     'Nya versioner av appen hämtas av sig själva. Dina uppgifter påverkas inte och länken är alltid densamma.',
   ] },
   { icon: 'hemskarm', title: 'Lägg till på hemskärmen', body: [
