@@ -135,7 +135,7 @@ function Tests({ data, season, nav }: Props) {
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">Dag {day}</span>
                 <span className="block text-xs text-muted">
-                  {formatDate(on.date)} · {done ? 'Genomfört' : locked ? `Öppnas dag ${day - ADVANCE_DAYS}` : 'Ej genomfört'}
+                  {formatDate(on.date)} · {done ? 'Genomfört' : locked ? `Öppnas dag ${Math.max(1, day - ADVANCE_DAYS)}` : 'Ej genomfört'}
                 </span>
               </span>
               {locked ? <Lock size={18} strokeWidth={1.6} /> : <ChevronRight size={18} strokeWidth={1.6} />}

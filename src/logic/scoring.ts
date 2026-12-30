@@ -15,8 +15,8 @@ export const LATE_DAYS = 2;
 export const pointsForPass = (late = 0): number => (late > LATE_DAYS ? 0 : PASS_POINTS - 10 * Math.max(0, late));
 export const NEXT_SEASON_DAY = 21;
 
-/** Passet räknas om det görs högst två dagar före eller efter sin dag. */
-export const canRecord = (day: number, today: number): boolean => day >= today - LATE_DAYS && day <= today + ADVANCE_DAYS;
+/** Passet räknas om det görs högst två dagar före eller efter sin dag, men aldrig före dag 1. */
+export const canRecord = (day: number, today: number): boolean => today >= 1 && day >= today - LATE_DAYS && day <= today + ADVANCE_DAYS;
 
 export type DoneKind = 'pass' | 'test' | 'reserve';
 

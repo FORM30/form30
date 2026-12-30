@@ -7,6 +7,8 @@ interface ConfirmRequest {
   title: string;
   body: string;
   action: string;
+  /** Inget raderas, så knappen är inte röd. */
+  calm?: boolean;
   resolve(ok: boolean): void;
 }
 
@@ -76,7 +78,7 @@ export function Overlays() {
             <p className="mt-1 text-sm text-muted">{confirm.body}</p>
             <div className="mt-5 grid grid-cols-2 gap-2">
               <button data-back className="h-12 rounded-2xl bg-field font-semibold" onClick={() => answer(false)}>Tillbaka</button>
-              <button className="h-12 rounded-2xl bg-red-600 font-semibold text-white" onClick={() => answer(true)}>{confirm.action}</button>
+              <button className={`h-12 rounded-2xl font-semibold text-white ${confirm.calm ? 'bg-accent' : 'bg-red-600'}`} onClick={() => answer(true)}>{confirm.action}</button>
             </div>
           </div>
         </div>

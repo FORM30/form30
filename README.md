@@ -143,16 +143,22 @@ Har en uppgift i telefonen fel form ersätts bara den, av `read` i `src/state/st
 - Lagrade uppgifter: nya fält får standardvärden i `defaultData`. Byt aldrig betydelse
   på ett befintligt fält.
 
-## Ny start för alla
+## Gruppens dag 1 och ny start för alla
+
+Alla börjar samma dag, `GROUP_START` i `src/logic/program.ts` (måndag 4 januari 2027). Det som görs innan är på prov:
+
+- Nya deltagare får den dagen som dag 1 och kan inte välja en annan i guiden. Det gäller till och med gruppens första
+  vecka (`joinStart`). Därefter föreslås dagens datum.
+- Knappen Prova appen under Träna ger en vanlig omgång från i dag. Den som har en sådan ser Provperiod i sidhuvudet.
+- När dagen är här nollställs provomgången i telefonen, även utan nät (`continued` i `src/state/store.ts`).
+- Samma natt nollställer ett bokat jobb topplistan i databasen och höjer omgångens nummer (`supabase/cron.sql`). Då
+  börjar även telefoner med en äldre version om, och inga gamla poäng kan skickas in.
+- Inget räknas före dag 1 (`canRecord`).
 
 Det första kontot som skapas ansvarar för gruppen och ser "Ny start för alla" under Profil,
 Konto. Topplistan nollställs direkt i databasen (`form30_restart`). Varje telefon nollställer
-sig själv nästa gång den har nät (`src/sync/round.ts`) och behåller konto och inställningar. Den som redan har samma
-dag 1, och inget loggat före den, behåller sitt. Annars skulle ett fystest som gjorts i förväg försvinna.
-
-Nya deltagare får gruppens dag 1 förvald (`GROUP_START` i `src/logic/program.ts`) fram till den dagen, och därefter
-dagens datum. Det gäller även den som öppnade länken tidigare utan att skapa konto (`suggestStart`). Samma datum är
-förvalt i Börja om och Ny start för alla. En kommande start i databasen går före.
+sig själv nästa gång den har nät (`src/sync/round.ts`) och behåller konto och inställningar. Har telefonen redan samma
+dag 1 ligger det som är loggat från och med den dagen kvar (`restarted`).
 Byt ansvarig i tabellen `form30_accounts`, kolumnen `leader`.
 
 ## Radera en deltagare
@@ -334,6 +340,8 @@ får en notis om de är påslagna, och ser annars hejaropet nästa gång appen �
   inte ett missat pass. Den tidigare Passbanken är borttagen. Fältet `passbank` ligger kvar för
   telefoner med en äldre version och visas som extra träning.
 - Topplistan visar topp 10 och den egna platsen. Vid lika avgör stegen (`src/logic/ranking.ts`).
+- Den som inte har några poäng i listan och inte har öppnat appen på tre dagar visas bara under Visa alla (`isIdle`).
+  Telefonen skickar datumet som `seen` i `stats`. Saknas det räknas dagarna från startdagen.
   Prickarna är veckans dagar. Dagar innan personen började (`since`) visas som streck.
 - Dag 7, 14, 22 och 29 är återhämtning (`RECOVERY_DAYS`). De är lika långa som andra pass.
 - I vuxenlägets vecka 3 och 4 har högst hälften av passen hårda hopp. Det testas i `tests/`.

@@ -1,10 +1,22 @@
 /* Gemensam omstart: den som ansvarar för gruppen kan låta alla börja om samma dag. */
 import { actions, getData } from '../state/store';
-import { formatDate } from '../logic/date';
+import { formatDate, todayKey } from '../logic/date';
 import { storageKey } from '../logic/backup';
 import { showInfo } from '../components/overlays';
 import { clearDrafts } from '../utils/drafts';
 import { rpc } from './supabase';
+
+const announce = () => showInfo('Ny start för alla', [
+  `Dag 1 är ${getData().startDate === todayKey() ? 'i dag' : formatDate(getData().startDate)}. Pass, steg, poäng och fystest är nollställda.`,
+  'Ditt konto, namn och dina inställningar ligger kvar.',
+]);
+
+/** När appen öppnas och vid midnatt: nästa säsong, eller gruppens dag 1. Då nollställs det som är gjort på prov, även utan nät. */
+export function newDay(): void {
+  if (!actions.continueSeason(todayKey())) return;
+  clearDrafts();
+  if (getData().seenWelcome) announce();
+}
 
 /** Nollställer telefonen om gruppen har börjat om sedan sist. */
 export async function syncRound(): Promise<void> {
@@ -13,7 +25,7 @@ export async function syncRound(): Promise<void> {
   const known = getData().seenWelcome && !!getData().account;
   if (!actions.applyRound(row.round, row.start)) return;
   clearDrafts();
-  if (known) showInfo('Ny start för alla', [`Dag 1 är ${formatDate(getData().startDate)}. Pass, steg och poäng är nollställda.`, 'Ditt konto, namn och dina inställningar ligger kvar.']);
+  if (known) announce();
 }
 
 /** Visar valet bara för den som ansvarar för gruppen. Databasen kontrollerar det igen. */

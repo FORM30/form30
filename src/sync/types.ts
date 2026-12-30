@@ -20,6 +20,8 @@ export interface Participant {
   averageSteps: number;
   /** Första dagen i första omgången. */
   since: string;
+  /** Senaste dagen appen var öppen. Saknas från telefoner med en äldre version. */
+  seen?: string;
   /** Antal utmärkelser. Vilka det är skickas inte. */
   medals: number;
   /** Poäng, pass och genomförda dagar för innevarande och förra veckan. */

@@ -2,14 +2,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { Crash } from './components/Crash';
-import { todayKey } from './logic/date';
-import { actions } from './state/store';
+import { newDay } from './sync/round';
 import { isInstalled, PREVIEW } from './utils/platform';
 import { startUpdates } from './utils/updates';
 import './index.css';
 
-// Har 30 dagar passerat sedan sist fortsätter nästa omgång direkt.
-actions.continueSeason(todayKey());
+// Har 30 dagar passerat sedan sist fortsätter nästa omgång direkt. Är gruppens dag 1 här nollställs provperioden.
+newDay();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

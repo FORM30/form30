@@ -4,7 +4,7 @@ import type { AppData } from '../types';
 import type { Nav } from '../nav';
 import { actions, earliestStart } from '../state/store';
 import { canRecord, LATE_DAYS, MAX_STEP_POINTS, pointsForPass, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
-import { getWorkout, PROGRAM_DAYS } from '../logic/program';
+import { beforeGroupStart, getWorkout, GROUP_START, PROGRAM_DAYS } from '../logic/program';
 import { addDays, calendarDates, formatDate, formatMonth, periodTitle } from '../logic/date';
 import { Frame } from '../components/Frame';
 import { InfoButton } from '../components/InfoButton';
@@ -48,7 +48,12 @@ export function ScheduleTab({ data, season, nav }: Props) {
 
   return (
     <div className="space-y-3 wide:columns-2 wide:gap-3 wide:*:break-inside-avoid">
-      <StartDate key={data.startDate} startDate={data.startDate} onChange={() => setPicked(null)} />
+      {beforeGroupStart() ? (
+        <div className="card flex items-center justify-between gap-3 py-2 pr-4 pl-4">
+          <p className="font-semibold">Gruppen börjar</p>
+          <p className="flex h-11 items-center font-semibold">{formatMonth(GROUP_START, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        </div>
+      ) : <StartDate key={data.startDate} startDate={data.startDate} onChange={() => setPicked(null)} />}
 
       <section aria-label="Kalender" className="rounded-3xl bg-dark p-3 text-white">
         <h2 className="px-1 pt-1 text-sm font-bold">{periodTitle(season.days[0].date, season.days[PROGRAM_DAYS - 1].date)}</h2>

@@ -64,16 +64,17 @@ export function PassSheet({ day, season, mode, today, onStart, onTest, onClose }
 
   const counts = !!day && !day.done && !locked && canRecord(day.day, today);
   const late = counts && day.day < today;
-  /** Ett missat fystest kan göras senare för resultatets skull. Ett kommande kan göras tidigast två dagar i förväg. */
-  const startable = !locked && (!fitness || (!day.done && day.day <= today + ADVANCE_DAYS));
+  /** Ett missat fystest kan göras senare för resultatets skull. Ett kommande kan göras tidigast två dagar i förväg, och inget före dag 1. */
+  const startable = !locked && (!fitness || (!day.done && today >= 1 && day.day <= today + ADVANCE_DAYS));
   const moved = day && movedTest(day, season);
   const note = !day ? 'Räknas som extra träning. Ger inga poäng.'
     : locked ? 'Fystestet kommer först, så att du kan följa din utveckling. Passet öppnas när testet är gjort.'
     : moved ? `${moved} Dagen efter är du i fas med schemat igen.`
     : late ? `Räknas på dag ${day.day}, ${formatDate(day.date)}. Ger ${pointsForPass(today - day.day)} p i efterhand.`
-    : fitness ? (counts || day.done ? null : startable ? `Det har gått mer än ${LATE_DAYS} dagar. Resultatet sparas, men ger inga poäng.` : 'Fystestet kan göras tidigast två dagar i förväg.')
+    : fitness ? (counts || day.done ? null : startable ? `Det har gått mer än ${LATE_DAYS} dagar. Resultatet sparas, men ger inga poäng.` : today < 1 && day.day === 1 ? 'Fystestet görs tidigast på startdagen.' : 'Fystestet kan göras tidigast två dagar i förväg.')
     : counts ? (day.day === today ? (workout.calm ? 'Lugn rörlighet. Ger 100 p som andra pass.' : 'Du väljer efteråt om det ska sparas.') : `Räknas på dag ${day.day}, ${formatDate(day.date)}.`)
     : day.done ? 'Dagen är redan klar. Körs passet igen räknas det som extra träning, utan poäng.'
+    : today < 1 ? 'Omgången har inte börjat. Nu räknas det som extra träning, utan poäng.'
     : day.day > today ? 'Räknas på sin dag tidigast två dagar i förväg. Nu räknas det som extra träning, utan poäng.'
     : `Det har gått mer än ${LATE_DAYS} dagar. Passet räknas som extra träning, utan poäng.`;
 

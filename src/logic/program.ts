@@ -1,11 +1,15 @@
 import type { Mode, TestDay } from '../types';
 import { WARMUP } from '../data/exercises';
-import { todayKey } from './date';
+import { addDays, todayKey } from './date';
 
 export const PROGRAM_DAYS = 30;
-/** Gruppens gemensamma dag 1. Förvald tills den dagen är här. Därefter föreslås dagens datum. */
+/** Gruppens gemensamma dag 1. Allt som görs före den är på prov och nollställs för alla. */
 export const GROUP_START = '2027-01-04';
-export const suggestedStart = (): string => (todayKey() < GROUP_START ? GROUP_START : todayKey());
+export const beforeGroupStart = (): boolean => todayKey() < GROUP_START;
+/** Nästa möjliga dag 1: gruppens, och därefter dagens datum. */
+export const nextStart = (): string => (beforeGroupStart() ? GROUP_START : todayKey());
+/** Den som går med under gruppens första vecka har samma dag 1 som alla andra. Därefter gäller dagens datum. */
+export const joinStart = (): string => (todayKey() < addDays(GROUP_START, 7) ? GROUP_START : todayKey());
 export const PREP_SECONDS = 10;
 export const WARMUP_SECONDS = 30;
 export const TEST_DAYS: TestDay[] = [1, 15, 30];

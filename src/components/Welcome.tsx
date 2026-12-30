@@ -4,10 +4,11 @@ import { ArrowLeft, CalendarDays, ChartColumn, Clock, Dumbbell, Home, LoaderCirc
 import { checkSignup, MIN_PASSWORD } from '../logic/account';
 import { readCode } from '../logic/backup';
 import { formatMonth, todayKey } from '../logic/date';
-import { GROUP_START } from '../logic/program';
+import { beforeGroupStart, GROUP_START } from '../logic/program';
 import { actions, useAppData } from '../state/store';
 import { createAccount, login, recover, type LoginResult, type SignupResult } from '../sync/account';
 import { connected } from '../sync/supabase';
+import type { Mode } from '../types';
 import { homeScreen, isInstalled, PREVIEW } from '../utils/platform';
 import { ExerciseMedia } from './ExerciseMedia';
 import { InfoButton } from './InfoButton';
@@ -16,6 +17,17 @@ import { PasswordInput } from './PasswordInput';
 import { RecoveryCode } from './Settings';
 
 const wholeDate = (key: string) => formatMonth(key, { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** Gruppens gemensamma dag 1. Den går inte att ändra här, så att ingen får en annan startdag av misstag. */
+function groupStart(mode: Mode): string {
+  const day = wholeDate(GROUP_START);
+  const why = 'så att du kan följa din utveckling';
+  const test = mode === 'vuxen';
+  if (todayKey() > GROUP_START) return `Gruppen började ${day}. Du går in på samma dag som de andra${test ? ` och börjar med ett fystest, ${why}` : ''}.`;
+  const first = test ? ` Dag 1 är ett fystest, ${why}.` : '';
+  return beforeGroupStart() ? `Alla i gruppen börjar ${day}.${first} Fram till dess kan du prova appen. Det du gör då nollställs före starten.`
+    : `Alla i gruppen börjar i dag, ${day}.${first}`;
+}
 
 type Step = 'start' | 'hemskarm' | 'konto' | 'loggain' | 'glomt' | 'kod' | 'upplagg' | 'flikar';
 
@@ -71,6 +83,8 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
   const [code, setCode] = useState('');
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
+  /** Samma dag 1 som gruppen. */
+  const shared = data.startDate === GROUP_START;
   /** Alla fel om namnet börjar så och visas under det fältet. Övriga visas under lösenordet. */
   const nameError = error.startsWith('Användarnamnet');
 
@@ -251,7 +265,7 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
       footer: <button onClick={next} className={primary}>Jag har sparat koden</button>,
     },
     upplagg: {
-      title: 'Ditt upplägg', text: 'Båda kan ändras senare.',
+      title: 'Ditt upplägg', text: shared ? 'Träningsläget kan ändras senare.' : 'Båda kan ändras senare.',
       body: (
         <>
           <section className="card p-4">
@@ -265,16 +279,19 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
               ))}
             </div>
           </section>
-          <section className="card mt-3 p-4">
-            <label htmlFor="welcome-start" className="font-bold">Startdag</label>
-            <p className="text-[13px] text-muted">
-              Dag 1 är {wholeDate(data.startDate)}{data.startDate === GROUP_START && ', samma dag som gruppen'}.
-              {data.mode === 'vuxen' && ' Då gör du ett fystest, så att du kan följa din utveckling.'}
-              {data.startDate !== GROUP_START && todayKey() < GROUP_START && ` Gruppen börjar ${wholeDate(GROUP_START)}.`}
-            </p>
-            <input id="welcome-start" type="date" min={todayKey()} value={data.startDate} onChange={(e) => actions.setStartDate(e.target.value)}
-              className="mt-3 h-12 w-full min-w-0 rounded-2xl bg-field px-4 font-semibold" />
-          </section>
+          {shared ? (
+            <section className="card mt-3 p-4">
+              <h2 className="font-bold">Startdag</h2>
+              <p className="text-[13px] text-muted">{groupStart(data.mode)}</p>
+            </section>
+          ) : (
+            <section className="card mt-3 p-4">
+              <label htmlFor="welcome-start" className="font-bold">Startdag</label>
+              <p className="text-[13px] text-muted">Dag 1 är {wholeDate(data.startDate)}.{data.mode === 'vuxen' && ' Då gör du ett fystest, så att du kan följa din utveckling.'}</p>
+              <input id="welcome-start" type="date" min={todayKey()} value={data.startDate} onChange={(e) => actions.setStartDate(e.target.value)}
+                className="mt-3 h-12 w-full min-w-0 rounded-2xl bg-field px-4 font-semibold" />
+            </section>
+          )}
         </>
       ),
       footer: <button onClick={next} className={primary}>Nästa</button>,

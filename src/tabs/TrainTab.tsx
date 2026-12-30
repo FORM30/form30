@@ -2,15 +2,15 @@ import { useState, type FormEvent } from 'react';
 import type { AppData } from '../types';
 import type { Nav } from '../nav';
 import { actions, restoreCount } from '../state/store';
-import { ADVANCE_DAYS, MAX_DAY_POINTS, MAX_STEP_POINTS, PASS_POINTS, pointsForPass, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
-import { getWorkout, PROGRAM_DAYS } from '../logic/program';
-import { addDays, diffDays, formatDate, todayKey } from '../logic/date';
+import { MAX_DAY_POINTS, MAX_STEP_POINTS, PASS_POINTS, pointsForPass, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
+import { beforeGroupStart, getWorkout, PROGRAM_DAYS } from '../logic/program';
+import { addDays, diffDays, formatDate, formatMonth, todayKey } from '../logic/date';
 import { TEST_MINUTES } from '../data/fitness';
 import { missedDays, timeline } from '../logic/stats';
 import { Frame } from '../components/Frame';
 import { InfoButton } from '../components/InfoButton';
 import { movedTest, testFacts, workoutFacts } from '../components/PassSheet';
-import { showSaved } from '../components/overlays';
+import { askConfirm, showSaved } from '../components/overlays';
 
 interface Props {
   data: AppData;
@@ -59,19 +59,33 @@ function PointsCard({ pass, steps }: { pass: number; steps: number }) {
   );
 }
 
-/** Kvällen före start: leder till dag 1, inte till startdatumet. */
+/** Före start. Fram till gruppens dag 1 kan appen provas i en omgång från i dag, som nollställs när gruppen börjar. */
 function BeforeStart({ data, season, nav }: Props) {
   const left = 1 - season.today;
   const [first] = season.days;
   const { test } = first;
-  const early = left <= ADVANCE_DAYS ? 'redan nu' : `från och med ${formatDate(addDays(data.startDate, -ADVANCE_DAYS))}`;
+  const trial = beforeGroupStart() && !first.done;
+  const start = formatMonth(data.startDate, { weekday: 'long', day: 'numeric', month: 'long' });
+  const what = test ? `ett fystest på cirka ${TEST_MINUTES} minuter` : `passet ${getWorkout(data.mode, 1, data.season).name}`;
+  const tryOut = async () => {
+    const ok = await askConfirm({
+      title: 'Prova appen?',
+      body: `Du får en provomgång från i dag. ${test ? 'Fystest, pass' : 'Pass'}, steg och poäng fungerar som vanligt. Natten till ${start} nollställs allt för alla i gruppen. Då börjar du om med dag 1${test ? ' och ett nytt fystest' : ''}.`,
+      action: 'Prova', calm: true,
+    });
+    if (ok) actions.setStartDate(todayKey());
+  };
   return (
-    <Frame eyebrow={left === 1 ? '1 dag kvar' : `${left} dagar kvar`} done={!!first.done} title={`Start ${formatDate(data.startDate)}`}
-      text={first.done ? 'Dag 1 är redan klar.'
-        : `Dag 1 är ${test ? `ett fystest på cirka ${TEST_MINUTES} minuter` : `passet ${getWorkout(data.mode, 1, data.season).name}`}. Du kan göra det ${early}.`}>
+    <Frame eyebrow={left === 1 ? '1 dag kvar' : `${left} dagar kvar`} done={!!first.done} title={`Start ${formatMonth(data.startDate, { weekday: 'long', day: 'numeric', month: 'short' })}`}
+      text={first.done ? 'Dag 1 är redan klar.' : trial ? `Alla i gruppen börjar samma dag. Dag 1 är ${what}. Fram till dess kan du prova appen.` : `Dag 1 är ${what}.`}>
       {test && first.done === 'test'
         ? <button className={secondary} onClick={() => nav.openTest(test)}>Visa resultat</button>
-        : <button className={first.done ? secondary : primary} onClick={() => nav.openPass(first.date)}>Se dag 1</button>}
+        : trial ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button className={primary} onClick={tryOut}>Prova appen</button>
+            <button className={`${secondary} h-13 short:h-12`} onClick={() => nav.openPass(first.date)}>Se dag 1</button>
+          </div>
+        ) : <button className={first.done ? secondary : primary} onClick={() => nav.openPass(first.date)}>Se dag 1</button>}
     </Frame>
   );
 }

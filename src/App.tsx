@@ -10,13 +10,14 @@ import { finishedSeasons } from './logic/diploma';
 import { DiplomaSheet } from './components/DiplomaSheet';
 import { CheerDialog } from './components/CheerDialog';
 import { canRecord, computeSeason, dayNumber } from './logic/scoring';
-import { getExtraWorkout, getWorkout, PROGRAM_DAYS } from './logic/program';
+import { beforeGroupStart, getExtraWorkout, getWorkout, GROUP_START, PROGRAM_DAYS } from './logic/program';
 import { addDays, diffDays, isoWeek, todayKey } from './logic/date';
 import { stepWins } from './logic/steps';
 import { teamWeek } from './logic/team';
 import { TEAM_GOALS } from './data/teamGoals';
 import { buildRow, startSync, useSync } from './sync/sync';
 import { startAccount } from './sync/account';
+import { newDay } from './sync/round';
 import { isUnread, listFeedback } from './sync/feedback';
 import { connected } from './sync/supabase';
 import { startBackButton, topDialog } from './utils/backButton';
@@ -50,8 +51,10 @@ function useToday() {
   const [today, setToday] = useState(todayKey);
   useEffect(() => {
     const refresh = () => {
-      // Efter dag 30 fortsätter nästa omgång av sig själv.
-      actions.continueSeason(todayKey());
+      // Bara när appen syns, så att rutan om nystarten inte visas i en sida som är på väg att stängas.
+      if (document.visibilityState === 'hidden') return;
+      // Efter dag 30 fortsätter nästa omgång av sig själv, och på gruppens dag 1 nollställs provperioden.
+      newDay();
       setToday(todayKey());
     };
     const id = setInterval(refresh, 30_000);
@@ -225,7 +228,7 @@ export function App() {
     <div className="app-height fixed inset-x-0 top-0 flex flex-col overflow-hidden">
       <main ref={main} className="safe-top flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto flex min-h-full max-w-[460px] flex-col px-4 pb-[calc(env(safe-area-inset-bottom,0px)+88px)] wide:max-w-[964px]">
-          <TopBar streak={season.streak} />
+          <TopBar streak={season.streak} trial={beforeGroupStart() && data.startDate < GROUP_START} />
           {tab === 'trana' && <TrainTab data={data} season={season} nav={nav} />}
           {tab === 'schema' && <ScheduleTab data={data} season={season} nav={nav} />}
           {tab === 'deltagare' && <ParticipantsTab data={data} nav={nav} />}

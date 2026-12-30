@@ -1,8 +1,20 @@
 /* Topplistans ordning. Vid lika avgör stegen, och i steglistan poängen. */
 import type { Participant } from '../sync/types';
+import { diffDays } from './date';
 
 export type Metric = 'Poäng' | 'Pass' | 'Steg';
 export interface Ranked { row: Participant; place: number; value: number; points: number; steps: number }
+
+/** Så många dagar utan att appen har öppnats innan den som inte har några poäng döljs. */
+export const IDLE_DAYS = 3;
+/**
+ * Har inga poäng i listan och har inte öppnat appen på tre dagar. Dagarna räknas tidigast från startdagen, så att den som
+ * väntar på dag 1 syns. Placeringarna påverkas inte, eftersom den som saknar poäng inte har någon.
+ */
+export function isIdle({ row, value, points }: Ranked, today: string): boolean {
+  if (value > 0 || points > 0 || !row.since) return false;
+  return diffDays(row.seen && row.seen > row.since ? row.seen : row.since, today) >= IDLE_DAYS;
+}
 
 /** week är en ISO-vecka, eller null för de senaste 30 dagarna. */
 export function rank(rows: Participant[], metric: Metric, week: string | null): Ranked[] {

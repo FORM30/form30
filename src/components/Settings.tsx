@@ -5,7 +5,7 @@ import { actions, useAppData } from '../state/store';
 import { checkSignup } from '../logic/account';
 import { formatCode, parse, serialize } from '../logic/backup';
 import { formatDate, todayKey } from '../logic/date';
-import { suggestedStart } from '../logic/program';
+import { beforeGroupStart, GROUP_START, nextStart } from '../logic/program';
 import { isLeader, restartAll } from '../sync/round';
 import { checkPassword, deleteAccount, importCopy, logout, setPassword, useAccountStatus } from '../sync/account';
 import { listMembers, removeMember, type Member } from '../sync/members';
@@ -181,7 +181,7 @@ export function RecoveryCode({ user, code, hint = '' }: { user: string; code: st
 
 /** Egen omstart. De andra deltagarna påverkas inte. */
 export function StartOver({ onClose }: { onClose(): void }) {
-  const [start, setStart] = useState(suggestedStart);
+  const [start, setStart] = useState(nextStart);
   const restart = async () => {
     const ok = await askConfirm({
       title: 'Börja om?',
@@ -199,8 +199,12 @@ export function StartOver({ onClose }: { onClose(): void }) {
       <section className="card p-4">
         <p className="text-sm">Nollställer allt du har loggat: pass, steg, poäng, fystest, extra träning, utmärkelser och vikt. Du börjar om på 0 p i topplistan.</p>
         <p className="mt-2 text-sm text-muted">Ditt konto, namn och dina inställningar ligger kvar. De andra deltagarna påverkas inte.</p>
-        <label htmlFor="start-over" className="mt-4 block text-sm font-semibold">Dag 1</label>
-        <input id="start-over" type="date" min={todayKey()} value={start} onChange={(e) => setStart(e.target.value)} className={`${input} mt-1 min-w-0 font-semibold`} />
+        {beforeGroupStart() ? <p className="mt-4 text-sm font-semibold">Dag 1 är {formatDate(GROUP_START)}, som för alla i gruppen.</p> : (
+          <>
+            <label htmlFor="start-over" className="mt-4 block text-sm font-semibold">Dag 1</label>
+            <input id="start-over" type="date" min={todayKey()} value={start} onChange={(e) => setStart(e.target.value)} className={`${input} mt-1 min-w-0 font-semibold`} />
+          </>
+        )}
         <button onClick={restart} disabled={!start} className={`${wide} mt-2 bg-red-600/10 text-red-600 dark:text-red-400`}>Börja om från dag 1</button>
       </section>
     </Sheet>
@@ -209,12 +213,12 @@ export function StartOver({ onClose }: { onClose(): void }) {
 
 /** Visas bara för den som ansvarar för gruppen. */
 function RestartAll() {
-  const [start, setStart] = useState(suggestedStart);
+  const [start, setStart] = useState(nextStart);
   const [working, setWorking] = useState(false);
   const restart = async () => {
     const ok = await askConfirm({
       title: 'Nollställa för alla?',
-      body: `Alla deltagare börjar om med dag 1 den ${formatDate(start)}. Pass, steg, poäng, fystest, utmärkelser och vikt raderas, utom för nya deltagare som redan har den startdagen. Det går inte att ångra.`,
+      body: `Alla deltagare börjar om med dag 1 den ${formatDate(start)}. Pass, steg, poäng, fystest, utmärkelser och vikt raderas. Det går inte att ångra.`,
       action: 'Nollställ',
     });
     if (!ok) return;
@@ -225,7 +229,8 @@ function RestartAll() {
   return (
     <section className="card mt-3 p-4">
       <h3 className="font-bold">Ny start för alla</h3>
-      <p className="mt-1 text-sm text-muted">Nollställer allt som är loggat, för alla deltagare. Konton, namn och inställningar ligger kvar. Nya deltagare som redan har samma dag 1 behåller sitt. Bara du ser det här valet.</p>
+      <p className="mt-1 text-sm text-muted">Nollställer allt som är loggat, för alla deltagare. Konton, namn och inställningar ligger kvar. Bara du ser det här valet.</p>
+      {beforeGroupStart() && <p className="mt-2 text-sm font-semibold">Natten till {formatDate(GROUP_START)} sker det av sig själv. Du behöver inte göra något.</p>}
       <label htmlFor="restart" className="mt-3 block text-sm font-semibold">Dag 1</label>
       <input id="restart" type="date" min={todayKey()} value={start} onChange={(e) => setStart(e.target.value)} className={`${input} mt-1 min-w-0 font-semibold`} />
       <button onClick={restart} disabled={!start || working} className={`${wide} mt-2 bg-red-600/10 text-red-600 dark:text-red-400`}>Nollställ för alla</button>

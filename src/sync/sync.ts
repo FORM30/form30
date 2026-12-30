@@ -32,6 +32,7 @@ export function buildRow(data: AppData, id: string, today = todayKey()): Partici
     streakDate: state.streakDate, weekSteps, weekExtras: weekExtras(data, today),
     round: data.round,
     since: data.history[0]?.startDate ?? data.startDate,
+    seen: today,
     month: monthSummary(days, today),
     averageSteps: stats.averageSteps, medals: earnedMedals(stats).length,
     weeks: Object.fromEntries(recent.map((week) => [week, summaries[week]])),

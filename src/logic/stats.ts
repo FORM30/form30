@@ -27,7 +27,7 @@ export const missedDays = (data: AppData, today: string): DayState[] =>
 
 /** Dagen med det fystest som går före de låsta passen. */
 export const waitingTest = (data: AppData, today: string): DayState | undefined =>
-  timeline(data, today).find((d) => d.test && !d.done && canRecord(diffDays(today, d.date), 0));
+  (today < data.startDate ? undefined : timeline(data, today).find((d) => d.test && !d.done && canRecord(1 + diffDays(today, d.date), 1)));
 
 export interface WeekSummary {
   points: number;

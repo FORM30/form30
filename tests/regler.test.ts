@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EXERCISES, BY_ID, CALM, EASIER, easierId, WARMUP } from '../src/data/exercises';
 import { INFO } from '../src/data/info';
 import { TEAM_GOALS } from '../src/data/teamGoals';
@@ -28,7 +28,7 @@ import { checkSignup, derive, loginName, typedName } from '../src/logic/account'
 import { merge, same } from '../src/logic/merge';
 import { groupUsage, moment, weekUsage, type Usage } from '../src/logic/usage';
 import * as timer from '../src/logic/timer';
-import { rank } from '../src/logic/ranking';
+import { isIdle, rank } from '../src/logic/ranking';
 import type { AppData, Mode } from '../src/types';
 
 const store = new Map<string, string>();
@@ -44,6 +44,13 @@ beforeAll(async () => {
   lib = await import('../src/state/store');
   sync = await import('../src/sync/sync');
 });
+
+// Samma klocka varje gång, så att testerna inte beror på vilken dag de körs. De som behöver en annan dag ställer om den.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-30T12:00:00'));
+});
+afterEach(() => void vi.useRealTimers());
 
 const start = '2027-01-04';
 const data = (patch: Partial<AppData> = {}): AppData => ({ ...lib.defaultData(), startDate: start, ...patch });
@@ -227,7 +234,7 @@ describe('poäng', () => {
     expect(computeSeason(d, start).points).toBe(100);
     const row = sync.buildRow(d, 'x', start);
     expect(JSON.stringify(row)).not.toMatch(/31|42|77|53|29|17/);
-    expect(Object.keys(row).sort()).toEqual(['average', 'averageSteps', 'id', 'medals', 'month', 'name', 'passes', 'points', 'round', 'since', 'streak', 'streakDate', 'weekExtras', 'weekSteps', 'weeks']);
+    expect(Object.keys(row).sort()).toEqual(['average', 'averageSteps', 'id', 'medals', 'month', 'name', 'passes', 'points', 'round', 'seen', 'since', 'streak', 'streakDate', 'weekExtras', 'weekSteps', 'weeks']);
   });
 });
 
@@ -375,7 +382,7 @@ describe('streak, missade pass och extra träning', () => {
     const length = (v: unknown) => JSON.stringify(v, null, 1).replace(/\n\s*/g, ' ').length;
     expect(Object.keys(row.weekSteps).length).toBe(6);
     expect(length(row.weekSteps)).toBeLessThan(600);
-    expect(length({ since: row.since, steps: row.averageSteps, medals: row.medals, weeks: row.weeks, month: row.month })).toBeLessThan(800);
+    expect(length({ since: row.since, seen: row.seen, steps: row.averageSteps, medals: row.medals, weeks: row.weeks, month: row.month })).toBeLessThan(800);
     expect(row.streak).toBeGreaterThan(300);
     expect(row.streak).toBeLessThan(3650);
   });
@@ -793,8 +800,11 @@ describe('fystestet ligger kvar tills det är gjort', () => {
   });
   it('gäller även den som är tidigt ute', () => {
     const before = addDays(start, -1);
-    expect([1, 2, 3].map((n) => [find(data(), n, before).test?.day ?? null, find(data(), n, before).locked])).toEqual([[1, false], [null, true], [null, false]]);
-    expect(find(data({ fitness: { 1: { values, savedAt: '' } } }), 2, before).locked).toBe(false);
+    // Före dag 1 räknas inget. Passen är inte låsta, eftersom de då bara kan köras som extra träning.
+    expect([1, 2, 3].map((n) => [find(data(), n, before).test?.day ?? null, find(data(), n, before).locked])).toEqual([[1, false], [null, false], [null, false]]);
+    expect([canRecord(1, 0), canRecord(2, 0), canRecord(1, -1), canRecord(1, 1), canRecord(3, 1)]).toEqual([false, false, false, true, true]);
+    expect([waitingTest(data(), before), waitingTest(data(), start)?.day]).toEqual([undefined, 1]);
+    expect(find(data(), 2, start).locked).toBe(true);
   });
   it('gäller dag 15, men låser inte passen före testet', () => {
     const d = data(until(13));
@@ -1190,13 +1200,14 @@ describe('konto och synk mellan enheter', () => {
     a.mergeCloud(parse(serialize(logged)), parse(serialize(fresh))!, 10);
     expect(lib.getData()).toMatchObject({ days: {}, fitness: {}, round: 1, startDate: later });
   });
-  it('föreslår gruppens dag 1 tills den är här, och därefter dagens datum', () => {
+  it('ger alla gruppens dag 1 till och med första veckan, och föreslår därefter dagens datum', () => {
     vi.useFakeTimers();
     const at = (time: string) => {
       vi.setSystemTime(new Date(time));
       return lib.defaultData().startDate;
     };
-    expect(['2026-12-31T10:00:00', '2027-01-03T23:59:00', '2027-01-04T00:01:00', '2027-01-09T10:00:00'].map(at)).toEqual([GROUP_START, GROUP_START, GROUP_START, '2027-01-09']);
+    expect(['2026-12-31T10:00:00', '2027-01-03T23:59:00', '2027-01-04T00:01:00', '2027-01-10T23:59:00', '2027-01-11T00:01:00'].map(at))
+      .toEqual([GROUP_START, GROUP_START, GROUP_START, GROUP_START, '2027-01-11']);
     // Gruppens omgång från databasen: en start som redan har varit ger den förvalda dagen, en kommande gäller.
     const joining = (time: string, round: string) => {
       vi.setSystemTime(new Date(time));
@@ -1206,6 +1217,7 @@ describe('konto och synk mellan enheter', () => {
     };
     expect(joining('2026-12-31T10:00:00', '2026-12-28')).toBe(GROUP_START);
     expect(joining('2027-01-03T20:00:00', GROUP_START)).toBe(GROUP_START);
+    expect(joining('2027-01-06T10:00:00', GROUP_START)).toBe(GROUP_START);
     expect(joining('2027-01-20T10:00:00', GROUP_START)).toBe('2027-01-20');
     expect(joining('2027-01-20T10:00:00', '2027-02-08')).toBe('2027-02-08');
     // Länken kan ha öppnats första gången för flera dagar sedan. En startdag längre fram och det som är loggat ligger kvar.
@@ -1219,52 +1231,157 @@ describe('konto och synk mellan enheter', () => {
       return lib.getData().startDate;
     };
     expect(back('2026-12-31T10:00:00', '2026-12-29')).toBe(GROUP_START);
-    expect(back('2027-01-06T10:00:00', GROUP_START)).toBe('2027-01-06');
+    expect(back('2027-01-06T10:00:00', GROUP_START)).toBe(GROUP_START);
+    expect(back('2027-01-12T10:00:00', GROUP_START)).toBe('2027-01-12');
     expect(back('2026-12-31T10:00:00', '2027-02-08')).toBe('2027-02-08');
     expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.saveSteps('2026-12-29', 5000))).toBe('2026-12-29');
     expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.saveFitness(1, [1, 1, 1, 1, 1, 1]))).toBe('2026-12-29');
     expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.markWelcomeSeen())).toBe('2026-12-29');
     vi.useRealTimers();
   });
-  it('låter den som redan har samma dag 1 behålla ett fystest som är gjort i förväg', () => {
+  it('nollställer allt som är gjort på prov när gruppens dag 1 är här, även utan nät', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2027-01-02T15:00:00'));
     const a = lib.actions;
-    const join = (startDate: string) => {
+    const now = (time: string) => vi.setSystemTime(new Date(time));
+    const empty = { startDate: GROUP_START, days: {}, fitness: {}, body: {}, activities: [], extras: [], stepWins: [], goalWeeks: [], seenMedals: [], history: [], season: 1 };
+    now('2026-12-31T10:00:00');
+    a.clearDevice();
+    a.setName('Anna');
+    a.setAccount({ user: 'Anna', code: 'X'.repeat(20), rev: 1, savedAt: '', password: 'hemligt-123', salt: 'ab' });
+    a.setMode('vuxen');
+    a.markWelcomeSeen();
+    expect(lib.getData().startDate).toBe(GROUP_START);
+    // Prova appen: en vanlig omgång från i dag, med poäng.
+    a.setStartDate(todayKey());
+    a.saveFitness(1, [10, 20, 30, 20, 10, 5]);
+    a.saveSteps('2026-12-31', 10_000);
+    a.completePass('2027-01-01', 'vuxen');
+    a.saveBody('2026-12-31', { weight: 80 });
+    a.addExtra('situps', 40);
+    a.markMedals(['pass:1']);
+    expect(computeSeason(lib.getData(), todayKey())).toMatchObject({ today: 1, points: 250, passes: 2 });
+    now('2027-01-03T23:59:30');
+    expect(a.continueSeason(todayKey())).toBe(false);
+    expect(computeSeason(lib.getData(), todayKey())).toMatchObject({ today: 4, points: 250 });
+    now('2027-01-04T00:00:10');
+    expect(a.continueSeason(todayKey())).toBe(true);
+    expect(lib.getData()).toMatchObject({ ...empty, name: 'Anna', round: 0, seenWelcome: true, account: { user: 'Anna', password: 'hemligt-123' } });
+    expect(computeSeason(lib.getData(), todayKey())).toMatchObject({ today: 1, points: 0, passes: 0, streak: 0 });
+    expect(a.continueSeason(todayKey())).toBe(false);
+    // Det som loggas på dag 1 ligger kvar när nystarten kommer från databasen, även om det händer flera gånger.
+    a.saveFitness(1, [12, 20, 30, 20, 10, 5]);
+    a.saveSteps(GROUP_START, 5_000);
+    for (const round of [1, 1, 2]) expect(a.applyRound(round, GROUP_START)).toBe(false);
+    expect(lib.getData()).toMatchObject({ round: 2, startDate: GROUP_START, fitness: { 1: { values: [12, 20, 30, 20, 10, 5] } }, days: { [GROUP_START]: { steps: 5_000 } } });
+    // En startdag före gruppens går inte att välja efteråt. Annars skulle allt nollställas igen.
+    a.setStartDate('2027-01-03');
+    expect(lib.getData().startDate).toBe(GROUP_START);
+    a.setStartDate('2027-01-05');
+    expect(lib.getData().startDate).toBe('2027-01-05');
+    vi.useRealTimers();
+  });
+  it('räknar aldrig ett fystest från före gruppens dag 1', () => {
+    vi.useFakeTimers();
+    const a = lib.actions;
+    const values = [10, 20, 30, 20, 10, 5];
+    const join = () => {
+      vi.setSystemTime(new Date('2027-01-02T15:00:00'));
       a.clearDevice();
       a.setName('Ny');
-      a.setStartDate(startDate);
       a.markWelcomeSeen();
     };
-    join(GROUP_START);
-    a.saveFitness(1, [10, 20, 30, 20, 10, 5]);
+    // Ett test och ett pass i förväg, som i versionen den 30 december kl. 11.
+    join();
+    a.saveFitness(1, values);
     a.completePass(addDays(GROUP_START, 1), 'vuxen');
-    vi.setSystemTime(new Date('2027-01-03T20:00:00'));
-    const { fitness, days } = lib.getData();
-    expect(a.applyRound(1, GROUP_START)).toBe(false);
-    expect(lib.getData()).toMatchObject({ fitness, days, round: 1, startDate: GROUP_START });
-    expect(sync.buildRow(lib.getData(), 'x', GROUP_START)).toMatchObject({ round: 1, points: 200, passes: 2 });
-    // Samma start en gång till ändrar inget, men en annan start nollställer.
-    expect(a.applyRound(1, GROUP_START)).toBe(false);
-    expect(a.applyRound(2, addDays(GROUP_START, 7))).toBe(true);
-    expect(lib.getData()).toMatchObject({ fitness: {}, days: {}, round: 2, startDate: addDays(GROUP_START, 7) });
-    // Den som har testat i veckan nollställs, även om startdagen har flyttats fram i schemat.
-    join('2026-12-28');
-    a.saveSteps('2026-12-30', 9000);
-    a.setStartDate(GROUP_START);
-    expect(a.applyRound(3, GROUP_START)).toBe(true);
-    expect(lib.getData().days).toEqual({});
-    // Det gäller även den som bara har gjort fystestet. Två dagar före starten är tidigast.
+    a.addActivity({ name: 'Löpning', minutes: 30 });
+    vi.setSystemTime(new Date('2027-01-04T07:00:00'));
+    a.saveSteps(GROUP_START, 3_000);
+    expect(a.applyRound(1, GROUP_START)).toBe(true);
+    expect(lib.getData()).toMatchObject({ startDate: GROUP_START, round: 1, fitness: {}, activities: [], days: { [GROUP_START]: { steps: 3_000 } } });
+    expect(Object.keys(lib.getData().days)).toEqual([GROUP_START]);
+    // Gränsen är midnatt.
     const tested = (time: string) => {
-      join(GROUP_START);
+      join();
       vi.setSystemTime(new Date(time));
-      a.saveFitness(1, [1, 1, 1, 1, 1, 1]);
-      vi.setSystemTime(new Date('2027-01-03T20:00:00'));
-      return a.applyRound(1, GROUP_START);
+      a.saveFitness(1, values);
+      vi.setSystemTime(new Date('2027-01-04T08:00:00'));
+      a.applyRound(1, GROUP_START);
+      return !!lib.getData().fitness[1];
     };
-    expect(tested('2027-01-01T23:59:00')).toBe(true);
-    expect(tested('2027-01-02T00:01:00')).toBe(false);
+    expect([tested('2027-01-03T23:59:59'), tested('2027-01-04T00:00:01')]).toEqual([false, true]);
+    // En egen startdag framåt i tiden blir gruppens. En provomgång som pågår får vara kvar till dess.
+    const own = (startDate: string) => {
+      join();
+      a.setStartDate(startDate);
+      expect(a.continueSeason(todayKey())).toBe(false);
+      return lib.getData().startDate;
+    };
+    expect(['2027-01-03', '2027-01-06', '2027-02-08', '2027-01-02', '2026-12-28'].map(own)).toEqual([GROUP_START, GROUP_START, GROUP_START, '2027-01-02', '2026-12-28']);
+    // Väljer den ansvarige en annan dag gäller den, även när den förvalda dagen passerar.
+    join();
+    expect(a.applyRound(1, '2027-01-11')).toBe(true);
+    for (const time of ['2027-01-02T16:00:00', '2027-01-05T08:00:00']) {
+      vi.setSystemTime(new Date(time));
+      a.continueSeason(todayKey());
+      expect(lib.getData()).toMatchObject({ startDate: '2027-01-11', round: 1 });
+    }
+    vi.setSystemTime(new Date('2027-01-02T15:00:00'));
+    // Den som inte har provat märker inget. Den som har en annan startdag får gruppens.
+    join();
+    expect(a.applyRound(1, GROUP_START)).toBe(false);
+    join();
+    a.setStartDate('2027-01-06');
+    expect(a.applyRound(1, GROUP_START)).toBe(true);
+    expect(lib.getData().startDate).toBe(GROUP_START);
     vi.useRealTimers();
+  });
+  it('slår ihop två enheter efter nystarten utan att provperioden kommer tillbaka', () => {
+    vi.useFakeTimers();
+    const a = lib.actions;
+    vi.setSystemTime(new Date('2026-12-31T10:00:00'));
+    a.clearDevice();
+    a.setName('Anna');
+    a.markWelcomeSeen();
+    a.setStartDate(todayKey());
+    a.saveFitness(1, [10, 20, 30, 20, 10, 5]);
+    a.saveSteps('2026-12-31', 9_000);
+    const trial = parse(serialize(lib.getData()))!;
+    // Måndag: den här enheten har loggat steg. Den andra har gjort testet, men databasen har inte hunnit starta om.
+    vi.setSystemTime(new Date('2027-01-04T18:00:00'));
+    a.continueSeason(todayKey());
+    a.saveSteps(GROUP_START, 8_000);
+    const other = { ...trial, startDate: GROUP_START, days: {}, fitness: { 1: { values: [15, 25, 35, 25, 15, 8], savedAt: '2027-01-04T06:00:00.000Z' } } };
+    a.mergeCloud(trial, other, 5);
+    const merged = { startDate: GROUP_START, days: { [GROUP_START]: { steps: 8_000 } }, fitness: { 1: { values: [15, 25, 35, 25, 15, 8] } } };
+    expect(lib.getData()).toMatchObject(merged);
+    expect(Object.keys(lib.getData().days)).toEqual([GROUP_START]);
+    // Den andra enheten har inte öppnats sedan provperioden. Den får inte lägga tillbaka något.
+    a.mergeCloud(parse(serialize(lib.getData()))!, trial, 6);
+    expect(Object.keys(lib.getData().days)).not.toContain('2026-12-31');
+    expect(lib.getData().startDate).toBe(GROUP_START);
+    vi.useRealTimers();
+  });
+  it('döljer den som saknar poäng och inte har öppnat appen på tre dagar, utan att flytta någon annan', () => {
+    const person = (id: string, points: number, patch: Partial<Participant> = {}): Participant => ({
+      id, name: id, points, passes: 0, streak: 0, streakDate: null, weekSteps: {}, average: 0, averageSteps: 0, since: GROUP_START, medals: 0,
+      weeks: points ? { '2027-W01': { points, passes: 1, done: 1 } } : {}, weekExtras: {}, month: { points, passes: 0, steps: 0 }, ...patch,
+    });
+    const rows = [
+      person('etta', 400, { seen: '2027-01-04' }), person('aktiv utan poäng', 0, { seen: '2027-01-07' }), person('i går', 0, { seen: '2027-01-06' }), person('två dagar', 0, { seen: '2027-01-05' }),
+      person('tre dagar', 0, { seen: '2027-01-04' }), person('aldrig öppnad efter nystarten', 0, { month: undefined }), person('börjar senare', 0, { seen: '2027-01-04', since: '2027-01-11' }),
+      person('äldre version', 0, { since: '' }), person('trea', 100, { seen: '2027-01-04' }),
+    ];
+    const hidden = (today: string, metric: 'Poäng' | 'Pass' | 'Steg' = 'Poäng') => rank(rows, metric, '2027-W01').filter((item) => isIdle(item, today)).map((item) => item.row.id).sort();
+    expect(hidden('2027-01-06')).toEqual([]);
+    expect(hidden('2027-01-07')).toEqual(['aldrig öppnad efter nystarten', 'tre dagar']);
+    expect(hidden('2027-01-08')).toEqual(['aldrig öppnad efter nystarten', 'tre dagar', 'två dagar']);
+    for (const metric of ['Pass', 'Steg'] as const) expect(hidden('2027-01-07', metric)).toEqual(hidden('2027-01-07'));
+    // Placeringarna är desamma med och utan de dolda.
+    const places = (list: Participant[]) => rank(list, 'Poäng', '2027-W01').filter((item) => item.value > 0).map((item) => [item.row.id, item.place]);
+    expect(places(rows.filter((row) => !hidden('2027-01-08').includes(row.id)))).toEqual(places(rows));
+    // Raden säger när appen senast öppnades. Det är det enda nya som skickas.
+    expect(sync.buildRow(data(), 'x', '2027-01-09').seen).toBe('2027-01-09');
   });
   it('håller lösenordet kvar i telefonen', () => {
     const a = lib.actions;
@@ -1289,6 +1406,8 @@ describe('konto och synk mellan enheter', () => {
     expect(lib.getData().account).toBeNull();
   });
   it('låter en person börja om utan att andras omgång ändras', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-20T10:00:00'));
     const a = lib.actions;
     a.clearDevice();
     a.applyRound(2, todayKey());
@@ -1310,6 +1429,7 @@ describe('konto och synk mellan enheter', () => {
     a.restore(parse(serialize(old))!, null);
     a.mergeCloud(parse(serialize(old)), parse(serialize(fresh))!, 6);
     expect(lib.getData()).toMatchObject({ days: {}, restart: 1 });
+    vi.useRealTimers();
   });
   it('rangordnar lika poäng efter steg och räknar de senaste 30 dagarna', () => {
     const pass = { pass: { kind: 'pass' as const, mode: 'vuxen' as const, at: '' } };

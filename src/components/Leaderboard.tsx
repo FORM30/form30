@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Check, Flame, HandHeart, Medal } from 'lucide-react';
 import { addDays, isoWeek, todayKey, weekdayIndex } from '../logic/date';
-import { rank, type Metric, type Ranked } from '../logic/ranking';
+import { isIdle, rank, type Metric, type Ranked } from '../logic/ranking';
 import { actions, useAppData } from '../state/store';
 import { liveStreak, missedYesterday, sendCheer } from '../sync/sync';
 import { showMessage } from './overlays';
@@ -145,7 +145,9 @@ export function Leaderboard({ rows, selfId }: { rows: Participant[]; selfId: str
   const list = rank(rows, metric, week);
   /** Den som har flest steg i snitt under perioden märks ut i listorna för poäng och pass. */
   const walker = metric === 'Steg' || rows.length < 2 ? undefined : rank(rows, 'Steg', week).find((item) => item.value > 0);
-  const shown = all ? list : list.slice(0, TOP);
+  /** Inaktiva utan poäng visas bara under Visa alla. Den egna raden döljs aldrig. */
+  const active = list.filter((item) => item.row.id === selfId || !isIdle(item, today));
+  const shown = all ? list : active.slice(0, TOP);
   const self = list.find((item) => item.row.id === selfId);
   const row = (item: Ranked) => <Row key={item.row.id} item={item} self={item.row.id === selfId} most={item.row.id === walker?.row.id} metric={metric} week={week} monday={monday} />;
 
@@ -162,9 +164,9 @@ export function Leaderboard({ rows, selfId }: { rows: Participant[]; selfId: str
       <ol className="mt-1 divide-y divide-line">{shown.map(row)}</ol>
       {/* Den egna platsen syns alltid, även utanför topp tio. */}
       {self && !shown.includes(self) && <ol className="mt-1 border-t-2 border-dashed border-line pt-1">{row(self)}</ol>}
-      {list.length > TOP && (
+      {list.length > Math.min(TOP, active.length) && (
         <button onClick={() => setAll(!all)} className="mt-2 h-11 w-full rounded-2xl bg-field text-sm font-semibold">
-          {all ? `Visa topp ${TOP}` : `Visa alla ${list.length}`}
+          {!all ? `Visa alla ${list.length}` : active.length > TOP ? `Visa topp ${TOP}` : 'Visa färre'}
         </button>
       )}
       {named && <Missed rows={rows.filter((r) => r.id !== selfId)} />}
