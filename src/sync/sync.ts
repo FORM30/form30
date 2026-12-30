@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { getData, subscribe } from '../state/store';
 import { addDays, isoWeek, todayKey } from '../logic/date';
-import { computeSeason, standing } from '../logic/scoring';
+import { computeSeason, standing, startDay } from '../logic/scoring';
 import { earnedMedals } from '../data/medals';
 import { computeStats, monthSummary, timeline, weekSummaries } from '../logic/stats';
 import { weekExtras } from '../logic/team';
@@ -31,7 +31,7 @@ export function buildRow(data: AppData, id: string, today = todayKey()): Partici
     id, name: data.name, ...standing(data, state), streak: state.streak,
     streakDate: state.streakDate, weekSteps, weekExtras: weekExtras(data, today),
     round: data.round,
-    since: data.history[0]?.startDate ?? data.startDate,
+    since: startDay(data, today),
     seen: today,
     month: monthSummary(days, today),
     averageSteps: stats.averageSteps, medals: earnedMedals(stats).length,

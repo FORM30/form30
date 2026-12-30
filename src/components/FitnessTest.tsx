@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check, Pause, Play, SkipForward, X } from 'lucide-react';
 import { KINDS, MOMENTS, TEST_LEAD_SECONDS, TEST_ORDER, TEST_REST_SECONDS, TEST_WORK_SECONDS } from '../data/fitness';
 import { actions, useAppData } from '../state/store';
-import type { TestDay } from '../types';
+import type { TestDay, TestRef } from '../types';
 import { BY_ID, WARMUP } from '../data/exercises';
 import { testDate, testResult, withBaseline } from '../logic/fitness';
 import { formatDate, todayKey } from '../logic/date';
@@ -30,6 +30,11 @@ function readDraft(key: string): string[] | null {
     return null;
   }
 }
+
+const isComplete = (values: string[]): boolean => TEST_ORDER.every((i) => values[i] !== '');
+
+/** Alla övningar är ifyllda men testet är inte sparat, till exempel om en äldre version stängdes på sista sidan. */
+export const isFilledIn = ({ season, day }: TestRef): boolean => isComplete(readDraft(draftKey(season, day)) ?? fill([]));
 
 /** warmup: uppvärmning. rest: vila, sedan startar övningen. work: övningen pågår. result: resultatet skrivs in medan vilan räknas. done: testet är sparat för första gången. */
 type Stage = 'warmup' | 'rest' | 'work' | 'result' | 'summary' | 'done';
@@ -195,14 +200,13 @@ export function FitnessTest({ day, season, late, date, start: begin, onClose }: 
   const submitResult = (event: FormEvent) => {
     event.preventDefault();
     if (values[index] === '') return;
-    if (last) {
-      setStage('summary');
-      return;
-    }
+    // Efter den sista övningen sparas testet direkt, så att det inte går att missa.
+    if (last) return complete ? save() : setStage('summary');
     setPlace(next);
     rest();
   };
 
+  const complete = isComplete(values);
   const save = () => {
     actions.saveFitness(day, values.map(Number), late, season, date);
     clearDraft();
@@ -281,9 +285,8 @@ export function FitnessTest({ day, season, late, date, start: begin, onClose }: 
   }
 
   if (stage === 'summary' || stage === 'done') {
-    const complete = TEST_ORDER.every((i) => values[i] !== '');
     return (
-      <Sheet title={`Fystest · Dag ${day}`} onClose={viewing ? discard : onClose}>
+      <Sheet title={`Fystest · Dag ${day}`} onClose={viewing ? discard : complete ? save : onClose}>
         <p className="mb-3 text-sm text-muted">Bara du ser resultatet.{!viewing && ' Övriga pass går på tid, så där behöver du inte räkna.'}</p>
         <ol className="card divide-y divide-line">
           {TEST_ORDER.map((i) => [i, MOMENTS[i]] as const).map(([i, m]) => (
@@ -332,7 +335,7 @@ export function FitnessTest({ day, season, late, date, start: begin, onClose }: 
             placeholder={moment.unit === 's' ? 'Sekunder' : 'Antal'} onChange={(e) => setValue(index, e.target.value)}
             className="mt-4 h-20 w-full rounded-2xl bg-field text-center text-4xl font-extrabold tabular-nums placeholder:text-2xl placeholder:font-semibold" />
           <button type="submit" disabled={values[index] === ''} className={`${primary} mt-3 w-full`}>
-            {last ? 'Visa sammanfattning' : 'Fortsätt'}
+            {last ? 'Spara fystest' : 'Fortsätt'}
           </button>
         </form>
         <button onClick={() => { setValue(index, ''); rest(); }} className="h-11 text-sm text-muted underline underline-offset-4">

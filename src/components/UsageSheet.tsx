@@ -46,7 +46,7 @@ export function UsageSheet({ onClose }: { onClose(): void }) {
             })}
           </ul>
           <p className="mt-3 px-1 text-xs text-muted">
-            Antalet gånger och prickarna gäller de senaste 7 dagarna. {today < COUNTED_WEEK && 'Räkningen började 29 december. '}En ny gång räknas efter en halvtimmes uppehåll. Bara du ser det här.
+            Visar när appen har öppnats, inte om något pass är gjort. Antalet gånger och prickarna gäller de senaste 7 dagarna. {today < COUNTED_WEEK && 'Räkningen började 29 december. '}En ny gång räknas efter en halvtimmes uppehåll. Bara du ser det här.
           </p>
         </>
       )}

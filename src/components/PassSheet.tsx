@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Hash, Hourglass, Info, Play, Timer, type LucideIcon } from 'lucide-react';
 import type { Mode } from '../types';
-import { ADVANCE_DAYS, canRecord, LATE_DAYS, PASS_POINTS, pointsForPass, type DayState } from '../logic/scoring';
+import { ADVANCE_DAYS, isOpen, LATE_DAYS, PASS_POINTS, pointsForPass, waitsToStart, type DayState } from '../logic/scoring';
 import { unlockAudio } from '../utils/audio';
 import { getExtraWorkout, getWorkout, totalSeconds, WARMUP_SECONDS, type Workout } from '../logic/program';
 import { EXTRA_NAME } from '../data/activities';
@@ -45,13 +45,16 @@ interface Props {
   onClose(): void;
 }
 
+/** Till den som kom med efter gruppens dag 1 och inte har börjat än. */
+const START_TEXT = 'Dagen du gör fystestet blir din startdag. Sedan följer du samma schema som de andra.';
 /** Ett missat fystest ligger kvar i stället för dagens pass. Tomt på testets egen dag. */
 export const movedTest = (day: DayState, season: number): string | undefined =>
   (day.test && !day.done && (day.test.day !== day.day || day.test.season !== season) ? `Testet från dag ${day.test.day} ersätter dagens pass.` : undefined);
 
 export function PassSheet({ day, season, mode, today, onStart, onTest, onClose }: Props) {
   const [selected, setSelected] = useState<Exercise | null>(null);
-  const { warmup, easier, seenHealth } = useAppData();
+  const data = useAppData();
+  const { warmup, easier, seenHealth } = data;
   const fitness = !!day?.test;
   const locked = !!day?.locked;
   const workout = day ? getWorkout(mode, day.day, season) : getExtraWorkout(mode, today, season);
@@ -62,17 +65,19 @@ export function PassSheet({ day, season, mode, today, onStart, onTest, onClose }
   const variants = !fitness && !workout.calm;
   const allEasier = variants && workout.exercises.every((id) => easier.includes(id));
 
-  const counts = !!day && !day.done && !locked && canRecord(day.day, today);
+  const counts = !!day && !day.done && !locked && isOpen(day, today);
   const late = counts && day.day < today;
   /** Ett missat fystest kan göras senare för resultatets skull. Ett kommande kan göras tidigast två dagar i förväg, och inget före dag 1. */
   const startable = !locked && (!fitness || (!day.done && today >= 1 && day.day <= today + ADVANCE_DAYS));
   const moved = day && movedTest(day, season);
   const note = !day ? 'Räknas som extra träning. Ger inga poäng.'
     : locked ? 'Fystestet kommer först, så att du kan följa din utveckling. Passet öppnas när testet är gjort.'
+    : fitness && counts && waitsToStart(data) ? START_TEXT
     : moved ? `${moved} Dagen efter är du i fas med schemat igen.`
     : late ? `Räknas på dag ${day.day}, ${formatDate(day.date)}. Ger ${pointsForPass(today - day.day)} p i efterhand.`
     : fitness ? (counts || day.done ? null : startable ? `Det har gått mer än ${LATE_DAYS} dagar. Resultatet sparas, men ger inga poäng.` : today < 1 && day.day === 1 ? 'Fystestet görs tidigast på startdagen.' : 'Fystestet kan göras tidigast två dagar i förväg.')
     : counts ? (day.day === today ? (workout.calm ? 'Lugn rörlighet. Ger 100 p som andra pass.' : 'Du väljer efteråt om det ska sparas.') : `Räknas på dag ${day.day}, ${formatDate(day.date)}.`)
+    : day.before ? 'Dagen ligger före din startdag. Passet räknas som extra träning, utan poäng.'
     : day.done ? 'Dagen är redan klar. Körs passet igen räknas det som extra träning, utan poäng.'
     : today < 1 ? 'Omgången har inte börjat. Nu räknas det som extra träning, utan poäng.'
     : day.day > today ? 'Räknas på sin dag tidigast två dagar i förväg. Nu räknas det som extra träning, utan poäng.'

@@ -1,5 +1,5 @@
-const VERSION = "ead8d9f855";
-const ASSETS = ["./","./apple-touch-icon.png","./assets/index-D3fOQOaA.js","./assets/index-DAEAtxjb.css","./assets/kor-Ce_M2XKN.mp3","./assets/lottie_light-CgDBHs6O.js","./assets/vila-ImkHEyo0.mp3","./genvag-lista.png","./genvag-pass.png","./genvag-steg.png","./icon-192.png","./icon-512.png","./icon-rund-512.png","./icon-rund.svg","./icon.svg","./index.html","./manifest-platta.webmanifest","./manifest.webmanifest"];
+const VERSION = "9feec8fb14";
+const ASSETS = ["./","./apple-touch-icon.png","./assets/index-Bt2ttBGq.css","./assets/index-CItVfsc-.js","./assets/kor-Ce_M2XKN.mp3","./assets/lottie_light-wm5FvNhv.js","./assets/vila-ImkHEyo0.mp3","./genvag-lista.png","./genvag-pass.png","./genvag-steg.png","./icon-192.png","./icon-512.png","./icon-rund-512.png","./icon-rund.svg","./icon.svg","./index.html","./manifest-platta.webmanifest","./manifest.webmanifest"];
 // Till och med versionen den 29 december 2026 kl. 15 stod versionen direkt efter form30-. Se hurry nedan.
 const CACHE = `form30-v2-${VERSION}`;
 const isEarly = (name) => /^form30-[0-9a-f]{10}$/.test(name);

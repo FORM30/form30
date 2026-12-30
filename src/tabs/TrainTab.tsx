@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { AppData } from '../types';
 import type { Nav } from '../nav';
 import { actions, restoreCount } from '../state/store';
-import { MAX_DAY_POINTS, MAX_STEP_POINTS, PASS_POINTS, pointsForPass, STEP_GOAL, type DayState, type SeasonState } from '../logic/scoring';
+import { MAX_DAY_POINTS, MAX_STEP_POINTS, PASS_POINTS, pointsForPass, STEP_GOAL, waitsToStart, type SeasonState } from '../logic/scoring';
 import { beforeGroupStart, getWorkout, PROGRAM_DAYS } from '../logic/program';
 import { addDays, diffDays, formatDate, formatMonth, todayKey } from '../logic/date';
 import { TEST_MINUTES } from '../data/fitness';
@@ -10,7 +10,8 @@ import { missedDays, timeline } from '../logic/stats';
 import { Frame } from '../components/Frame';
 import { InfoButton } from '../components/InfoButton';
 import { movedTest, testFacts, workoutFacts } from '../components/PassSheet';
-import { askConfirm, showSaved } from '../components/overlays';
+import { askConfirm } from '../components/overlays';
+import { StepsForm } from '../components/StepsForm';
 
 interface Props {
   data: AppData;
@@ -109,7 +110,7 @@ function TodayCard({ data, season, nav }: Props) {
   const { test } = day;
   if (test) {
     return (
-      <Frame eyebrow={eyebrow} done={!!day.done} topic="test" title="Fystest" text={movedTest(day, data.season) ?? 'Så många du orkar. Bara du ser resultatet.'} facts={testFacts()}>
+      <Frame eyebrow={eyebrow} done={!!day.done} topic="test" title="Fystest" text={waitsToStart(data) ? 'Dagen du gör testet blir din startdag.' : movedTest(day, data.season) ?? 'Så många du orkar. Bara du ser resultatet.'} facts={testFacts()}>
         <div className={row}>
           {day.done === 'test'
             ? <button className={`${secondary} ${missed ? 'h-13 short:h-12' : ''}`} onClick={() => nav.openTest(test)}>Visa resultat</button>
@@ -138,7 +139,7 @@ function StepsCard({ data, season }: { data: AppData; season: SeasonState }) {
   const [back, setBack] = useState(false);
   const today = season.today >= 1 && season.today <= PROGRAM_DAYS ? season.days[season.today - 1] : null;
   const before = timeline(data, todayKey()).find((d) => d.date === addDays(todayKey(), -1));
-  const missing = !!before && data.days[before.date]?.steps === undefined;
+  const missing = !!before && !before.before && data.days[before.date]?.steps === undefined;
   const yesterday = missing && back;
   const day = yesterday ? before : today;
   const counted = Math.min(day?.steps ?? 0, STEP_GOAL);
@@ -146,13 +147,13 @@ function StepsCard({ data, season }: { data: AppData; season: SeasonState }) {
   return (
     <section className="card p-5 short:p-4 tiny:p-3.5">
       <div className="flex items-center justify-between">
-        <label htmlFor="steps" className="font-bold">Antal steg {yesterday ? 'igår' : 'idag'}</label>
+        <h2 className="font-bold"><label htmlFor="steps">Antal steg {yesterday ? 'igår' : 'idag'}</label></h2>
         <div className="flex items-center gap-2">
           <p className="text-sm font-bold text-accent-text tabular-nums">{day?.stepPoints ?? 0} / {MAX_STEP_POINTS} p</p>
           <InfoButton topic="steg" />
         </div>
       </div>
-      <StepsForm key={day?.date} day={day} focus={yesterday} />
+      <StepsForm key={day?.date} date={day?.date} logged={day ? data.days[day.date]?.steps : undefined} focus={yesterday} />
       <div role="progressbar" aria-label="Steg mot dagens mål" aria-valuemin={0} aria-valuemax={STEP_GOAL} aria-valuenow={counted}
         className="mt-3 h-1.5 overflow-hidden rounded-full bg-field short:mt-2.5 tiny:hidden">
         <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(counted / STEP_GOAL) * 100}%` }} />
@@ -166,28 +167,5 @@ function StepsCard({ data, season }: { data: AppData; season: SeasonState }) {
         </div>
       )}
     </section>
-  );
-}
-
-function StepsForm({ day, focus }: { day: DayState | null; focus: boolean }) {
-  const [value, setValue] = useState(day?.steps ? String(day.steps) : '');
-  const save = (event: FormEvent) => {
-    event.preventDefault();
-    if (!day || value === '') return;
-    actions.saveSteps(day.date, Number(value));
-    (document.activeElement as HTMLElement | null)?.blur();
-    showSaved();
-  };
-  return (
-    <form onSubmit={save} className="mt-3 flex gap-2 short:mt-2">
-      <input id="steps" inputMode="numeric" pattern="[0-9]*" autoComplete="off" enterKeyHint="done" autoFocus={focus}
-        placeholder="Ange antal steg" value={value} disabled={!day}
-        onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 6))}
-        className="h-12 min-w-0 flex-1 rounded-2xl bg-field px-4 font-semibold tabular-nums disabled:opacity-50 short:h-11" />
-      <button type="submit" disabled={!day || value === ''}
-        className="h-12 rounded-2xl bg-ink px-5 font-semibold text-bg disabled:opacity-35 short:h-11">
-        Spara
-      </button>
-    </form>
   );
 }

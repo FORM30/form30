@@ -122,6 +122,11 @@ inte svarar får inte stoppa de andra.
 
 ## Om något går fel
 
+Fystestet sparas direkt när den sista övningen är ifylld. Ett utkast i telefonen med alla övningar ifyllda öppnas igen
+när appen startar (`isFilledIn` i `FitnessTest.tsx`), så att ett osparat test från en äldre version inte går förlorat.
+
+Fel antal steg ändras eller raderas i `StepsForm.tsx`, som är samma under Träna och Schema.
+
 Ett oväntat fel visar en ruta med knappen "Öppna igen" (`src/components/Crash.tsx`) i stället för en tom skärm. Startar
 appen inte alls visar `index.html` en kort text efter tio sekunder. Uppgifterna ligger kvar i båda fallen.
 Har en uppgift i telefonen fel form ersätts bara den, av `read` i `src/state/store.ts`.
@@ -147,13 +152,18 @@ Har en uppgift i telefonen fel form ersätts bara den, av `read` i `src/state/st
 
 Alla börjar samma dag, `GROUP_START` i `src/logic/program.ts` (måndag 4 januari 2027). Det som görs innan är på prov:
 
-- Nya deltagare får den dagen som dag 1 och kan inte välja en annan i guiden. Det gäller till och med gruppens första
-  vecka (`joinStart`). Därefter föreslås dagens datum.
+- Den som installerar till och med den dagen får den som dag 1. Ingen kan välja en annan.
 - Knappen Prova appen under Träna ger en vanlig omgång från i dag. Den som har en sådan ser Provperiod i sidhuvudet.
 - När dagen är här nollställs provomgången i telefonen, även utan nät (`continued` i `src/state/store.ts`).
 - Samma natt nollställer ett bokat jobb topplistan i databasen och höjer omgångens nummer (`supabase/cron.sql`). Då
   börjar även telefoner med en äldre version om, och inga gamla poäng kan skickas in.
 - Inget räknas före dag 1 (`canRecord`).
+
+Den som installerar efter gruppens dag 1 följer ändå gruppens schema (`groupSeason`), så att alla har samma pass samma
+dag. `joined` i `AppData` visar att personen kom med senare. Den egna startdagen lagras inte utan räknas fram av
+`startDay` i `src/logic/scoring.ts`: dagen då det första fystestet gjordes, eller det första passet i barnläge, och i dag
+tills dess. Dagarna före den (`DayState.before`) är inte missade och kan inte tas igen, men steg som är loggade då ger
+poäng. Den som inte har börjat alls gör alltid ett fystest först, även när nästa test är nära (`placeTests`).
 
 Det första kontot som skapas ansvarar för gruppen och ser "Ny start för alla" under Profil,
 Konto. Topplistan nollställs direkt i databasen (`form30_restart`). Varje telefon nollställer
@@ -185,7 +195,8 @@ Efter dag 30 börjar nästa säsong av sig själv och inget nollställs. Streake
 
 Alla ser "Börja om" under Profil. Den som ansvarar för gruppen har samma val under Konto, "Nollställ
 bara mig". Det nollställer bara den egna profilen (`startOver` i
-`src/state/store.ts`) och gäller på personens alla enheter.
+`src/state/store.ts`) och gäller på personens alla enheter. Schemat är fortfarande gruppens, och den nya startdagen är
+dagen då fystestet görs.
 
 ## Feedback
 

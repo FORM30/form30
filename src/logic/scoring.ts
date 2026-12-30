@@ -1,5 +1,5 @@
 import type { AppData, FitnessResult, SeasonSummary, TestRef } from '../types';
-import { addDays, diffDays } from './date';
+import { addDays, diffDays, todayKey } from './date';
 import { isFitnessDay, PROGRAM_DAYS, TEST_DAYS } from './program';
 
 export const STEP_GOAL = 10_000;
@@ -18,6 +18,9 @@ export const NEXT_SEASON_DAY = 21;
 /** Passet räknas om det görs högst två dagar före eller efter sin dag, men aldrig före dag 1. */
 export const canRecord = (day: number, today: number): boolean => today >= 1 && day >= today - LATE_DAYS && day <= today + ADVANCE_DAYS;
 
+/** Dagens pass kan göras och räknas nu. */
+export const isOpen = (d: DayState, today: number): boolean => !d.before && canRecord(d.day, today);
+
 export type DoneKind = 'pass' | 'test' | 'reserve';
 
 export interface DayState {
@@ -35,6 +38,8 @@ export interface DayState {
   test: TestRef | null;
   /** Passet öppnas först när ett tidigare fystest är gjort. */
   locked: boolean;
+  /** Ligger före personens egen startdag och räknas inte som missad. */
+  before: boolean;
 }
 
 export interface SeasonState {
@@ -51,6 +56,37 @@ export interface SeasonState {
 }
 
 export const dayNumber = (startDate: string, date: string): number => diffDays(startDate, date) + 1;
+
+/** Dagarna då personen har gjort ett pass eller ett fystest. Görs det i förväg gäller dagen då det gjordes. */
+function trainedOn(data: AppData): string[] {
+  const on = (day: string, time: string) => {
+    const made = time ? todayKey(new Date(time)) : day;
+    return made < day ? made : day;
+  };
+  const seasons = [...data.history, { startDate: data.startDate, fitness: data.fitness }];
+  return [
+    ...Object.entries(data.days).flatMap(([date, { pass }]) => (pass ? [on(date, pass.at)] : [])),
+    ...seasons.flatMap(({ startDate, fitness = {} }) =>
+      Object.entries(fitness).map(([day, test]) => on(test.date ?? addDays(startDate, Number(day) - 1), test.savedAt))),
+  ];
+}
+
+/** Kom med efter gruppens dag 1. */
+const cameLater = (data: AppData): boolean => !!data.joined && data.joined >= (data.history[0]?.startDate ?? data.startDate);
+/** Har kommit med efter gruppens dag 1 och inte börjat träna än. */
+export const waitsToStart = (data: AppData): boolean => cameLater(data) && trainedOn(data).length === 0;
+
+/**
+ * Personens egen startdag. Den som kom med efter gruppens dag 1 börjar den dag det första fystestet görs, eller det första
+ * passet i barnläge. Fram till dess är det i dag. Alla andra började på gruppens dag 1.
+ */
+export function startDay(data: AppData, today: string): string {
+  if (!cameLater(data)) return data.history[0]?.startDate ?? data.startDate;
+  return trainedOn(data).sort()[0] ?? today;
+}
+
+/** Personens egen säsong i ordningen. Den som kom med under gruppens säsong 2 är i sin första. */
+export const ownSeason = (data: AppData): number => data.history.filter((h) => h.season < data.season).length + 1;
 
 /** 5 p för varje hela 1 000 steg, högst 50 p. Varje dag räknas för sig. */
 export const stepPoints = (steps: number): number =>
@@ -82,8 +118,8 @@ interface PlacedTest {
   /** Dagen där testet ligger nu. */
   on: string;
   result?: FitnessResult;
-  /** Spärrar passen från testets egen dag tills det är gjort. */
-  blocks: boolean;
+  /** Spärrar passen från den här dagen tills testet är gjort. */
+  blocks: string | null;
 }
 
 /** Så nära nästa fystest görs inte ett missat, för då blir det två tätt efter varandra. */
@@ -92,7 +128,7 @@ const TEST_GAP = 3;
 /**
  * Säsongens fystest och det sista från förra säsongen, med dagen där vart och ett ligger. Ett missat test ersätter
  * dagens pass tills det är gjort. Schemat i övrigt flyttas inte. Den som redan har kört pass efter testets dag, i en
- * äldre version eller i barnläge, tvingas inte göra det i efterhand.
+ * äldre version eller i barnläge, tvingas inte göra det i efterhand. Den som inte har börjat alls gör alltid ett test först.
  */
 function placeTests(data: AppData, today: string): PlacedTest[] {
   const before = seasonBefore(data);
@@ -100,19 +136,24 @@ function placeTests(data: AppData, today: string): PlacedTest[] {
     ...(before ? [{ ref: { season: before.season, day: 30 } as TestRef, start: before.startDate, result: before.fitness?.[30] }] : []),
     ...TEST_DAYS.map((day) => ({ ref: { season: data.season, day }, start: data.startDate, result: data.fitness[day] })),
   ];
-  return all.flatMap(({ ref, start, result }) => {
+  const placed = all.flatMap(({ ref, start, result }): PlacedTest[] => {
     const own = addDays(start, ref.day - 1);
-    if (result) return [{ ref, own, on: result.date ?? own, result, blocks: false }];
-    if (!isFitnessDay(data.mode, ref.day, ref.season)) return [];
+    if (result) return [{ ref, own, on: result.date ?? own, result, blocks: null }];
+    if (!isFitnessDay(data.mode, ref.day, ref.season === data.season ? ownSeason(data) : ref.season)) return [];
     const next = addDays(own, ref.day === 1 ? 14 : 15);
     const passed = Object.entries(data.days).some(([date, log]) => date >= own && log.pass);
-    const blocks = !passed && diffDays(today, next) > TEST_GAP;
-    return [{ ref, own, on: blocks && own < today ? today : own, blocks }];
+    const waits = !passed && diffDays(today, next) > TEST_GAP;
+    return [{ ref, own, on: waits && own < today ? today : own, blocks: waits ? own : null }];
   });
+  if (today < data.startDate || placed.some((t) => t.blocks && t.on === today) || trainedOn(data).length > 0) return placed;
+  // Nästa test är så nära att det görs i dag i stället, som det första.
+  const next = placed.find((t) => !t.result && t.own > today);
+  return placed.map((t) => (t === next ? { ...t, on: today, blocks: today } : t));
 }
 
 export function computeSeason(data: AppData, todayDate: string): SeasonState {
   const today = dayNumber(data.startDate, todayDate);
+  const start = startDay(data, todayDate);
   const previous = previousSeason(data);
   const tests = placeTests(data, todayDate);
 
@@ -130,6 +171,7 @@ export function computeSeason(data: AppData, todayDate: string): SeasonState {
     const steps = day <= today ? log?.steps ?? 0 : 0;
     const walked = stepPoints(steps);
     const passPoints = done ? pointsForPass(late) : 0;
+    const before = date < start;
     return {
       day, date, steps,
       stepPoints: walked,
@@ -139,7 +181,8 @@ export function computeSeason(data: AppData, todayDate: string): SeasonState {
       late: !!done && late > 0,
       sick: !done && !!log?.sick,
       test: test?.ref ?? null,
-      locked: !done && canRecord(day, today) && tests.some((t) => t.blocks && t.own <= date && t.on !== date),
+      locked: !done && !before && canRecord(day, today) && tests.some((t) => t.blocks && t.blocks <= date && t.on !== date),
+      before,
     };
   });
 
@@ -187,7 +230,7 @@ export interface Standing {
 
 export function standing(data: AppData, season: SeasonState): Standing {
   const before = data.history.reduce((sum, h) => ({ points: sum.points + h.points, passes: sum.passes + h.passes }), { points: 0, passes: 0 });
-  const elapsed = season.days.filter((d) => d.day < season.today || (d.day === season.today && d.points > 0));
+  const elapsed = season.days.filter((d) => d.points > 0 ? d.day <= season.today : d.day < season.today && !d.before);
   const count = data.history.length * PROGRAM_DAYS + elapsed.length;
   const earned = before.points + elapsed.reduce((sum, d) => sum + d.points, 0);
   return {

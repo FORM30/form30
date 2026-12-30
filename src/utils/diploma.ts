@@ -42,9 +42,11 @@ export function drawDiploma(name: string, { season, state, stats, tests }: Diplo
   text('Fysstark', W / 2, 132, 34, '#F9572A', 800);
   text('Diplom', W / 2, 246, 104, '#18181B', 800);
   if (name) text(name, W / 2, 346, 60, '#18181B', 700);
-  text(`${state.passes} av ${PROGRAM_DAYS} pass genomförda · Säsong ${season}`, W / 2, name ? 402 : 330, 32, '#52525B');
+  /** Dagarna från och med personens startdag. */
+  const own = state.days.filter((d) => !d.before);
+  text(`${state.passes} av ${own.length} pass genomförda · Säsong ${season}`, W / 2, name ? 402 : 330, 32, '#52525B');
   const date = (key: string) => formatMonth(key, { day: 'numeric', month: 'long', year: 'numeric' });
-  text(`${date(state.days[0].date)} – ${date(state.days[PROGRAM_DAYS - 1].date)}`, W / 2, name ? 448 : 376, 28, '#6B6B73');
+  text(`${date((own[0] ?? state.days[0]).date)} – ${date(state.days[PROGRAM_DAYS - 1].date)}`, W / 2, name ? 448 : 376, 28, '#6B6B73');
 
   const facts: [string, string][] = [
     [`${number(state.points)} p`, 'Totalpoäng'],

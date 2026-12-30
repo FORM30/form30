@@ -27,13 +27,15 @@ export function renderReport(data: AppData, season: SeasonState): Promise<Blob> 
   g.fillRect(0, 0, W, H);
   text('Fysstark', 72, 130, 72, '#18181B', 800);
   text(`Månadsrapport · Säsong ${data.season}`, 72, 185, 32, '#6B6B73');
-  const period = `${formatDate(season.days[0].date)} – ${formatDate(season.days[29].date)}`;
+  /** Dagarna från och med personens startdag. */
+  const own = season.days.filter((d) => !d.before);
+  const period = `${formatDate((own[0] ?? season.days[0]).date)} – ${formatDate(season.days[29].date)}`;
   text(data.name ? `${data.name} · ${period}` : period, 72, 232, 32, '#6B6B73');
 
   const steps = season.days.reduce((sum, d) => sum + d.steps, 0);
   const stats: [string, string][] = [
     ['Totalpoäng', `${season.points.toLocaleString('sv-SE')} p`],
-    ['Genomförda pass', `${season.passes} / 30`],
+    ['Genomförda pass', `${season.passes} / ${own.length}`],
     ['Totalt antal steg', steps.toLocaleString('sv-SE')],
     ['Aktuell streak', `${season.streak} ${season.streak === 1 ? 'dag' : 'dagar'}`],
   ];
@@ -50,7 +52,7 @@ export function renderReport(data: AppData, season: SeasonState): Promise<Blob> 
   const first = season.days[0].date;
   text(periodTitle(first, season.days[PROGRAM_DAYS - 1].date), 104, 762, 28, '#FFFFFF', 700);
 
-  const tests = season.days.filter((d) => d.test).map((d) => d.day);
+  const tests = own.filter((d) => d.test).map((d) => d.day);
   const cells = calendarDates(first, PROGRAM_DAYS);
   const rows = cells.length / 7;
   const gap = 10;
@@ -63,7 +65,7 @@ export function renderReport(data: AppData, season: SeasonState): Promise<Blob> 
   cells.forEach((date, i) => {
     const x = column(i);
     const y = 826 + Math.floor(i / 7) * (height + gap);
-    const d = season.days.find((item) => item.date === date);
+    const d = own.find((item) => item.date === date);
     let color = '#52525B';
     if (d) {
       const fill = d.done === 'test' ? '#F9572A' : d.done ? '#22C55E' : d.sick ? '#FBBF24' : '';

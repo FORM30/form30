@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { TabId, TestRef } from './types';
+import type { AppData, TabId, TestRef } from './types';
 import type { Nav } from './nav';
 import { actions, useAppData, getData, restoreCount } from './state/store';
 import { earnedMedals } from './data/medals';
@@ -9,7 +9,7 @@ import { NewMedals } from './components/Medals';
 import { finishedSeasons } from './logic/diploma';
 import { DiplomaSheet } from './components/DiplomaSheet';
 import { CheerDialog } from './components/CheerDialog';
-import { canRecord, computeSeason, dayNumber } from './logic/scoring';
+import { computeSeason, dayNumber, isOpen } from './logic/scoring';
 import { beforeGroupStart, getExtraWorkout, getWorkout, GROUP_START, PROGRAM_DAYS } from './logic/program';
 import { addDays, diffDays, isoWeek, todayKey } from './logic/date';
 import { stepWins } from './logic/steps';
@@ -37,7 +37,7 @@ import { BottomNav } from './components/BottomNav';
 import { ExerciseLibrary } from './components/ExerciseLibrary';
 import { PassSheet } from './components/PassSheet';
 import { TrainingSheet } from './components/TrainingSheet';
-import { FitnessTest } from './components/FitnessTest';
+import { FitnessTest, isFilledIn } from './components/FitnessTest';
 import { WorkoutPlayer, type Session } from './components/WorkoutPlayer';
 import { Overlays, showMessage, useSaving } from './components/overlays';
 import { TrainTab } from './tabs/TrainTab';
@@ -45,6 +45,13 @@ import { ScheduleTab } from './tabs/ScheduleTab';
 import { ParticipantsTab } from './tabs/ParticipantsTab';
 import { ProgressTab } from './tabs/ProgressTab';
 import { ProfileTab } from './tabs/ProfileTab';
+
+type OpenTest = TestRef & { late: number; date?: string; start?: 'uppvarmning' | 'direkt' };
+/** Testet på en viss dag. date är dagen vars pass det ersätter, om det inte är testets egen dag. */
+function testOn(data: AppData, test: TestRef, date: string, today: string, start: OpenTest['start']): OpenTest {
+  const own = testDate(data, test);
+  return { ...test, late: Math.max(0, diffDays(own, today)), date: date === own ? undefined : date, start };
+}
 
 /** Dagens datum, uppdaterat vid midnatt och när appen öppnas igen. */
 function useToday() {
@@ -92,7 +99,11 @@ export function App() {
   const trail = useRef<TabId[]>([]);
   const [unread, setUnread] = useUnread(!!data.account);
   const [session, setSession] = useState<Session | null>(() => readFinished<Session>() ?? readRunning<Session>()?.session ?? null);
-  const [test, setTest] = useState<(TestRef & { late: number; date?: string; start?: 'uppvarmning' | 'direkt' }) | null>(null);
+  /** Ett ifyllt men osparat fystest öppnas igen, så att det inte går förlorat. */
+  const [test, setTest] = useState<OpenTest | null>(() => {
+    const waiting = data.seenWelcome && !session ? waitingTest(data, today) : undefined;
+    return waiting?.test && isFilledIn(waiting.test) ? testOn(data, waiting.test, waiting.date, today, 'direkt') : null;
+  });
   const [library, setLibrary] = useState(false);
   const [training, setTraining] = useState(false);
   /** Översikten: ett datum eller Extra pass. Genvägen Dagens pass öppnar den direkt, om passet inte redan är gjort. */
@@ -172,13 +183,12 @@ export function App() {
     setTraining(false);
     setOverview(null);
     if (test) {
-      const own = testDate(data, test);
-      setTest({ ...test, late: Math.max(0, diffDays(own, today)), date: date === own ? undefined : date, start: warmup ? 'uppvarmning' : 'direkt' });
+      setTest(testOn(data, test, date, today, warmup ? 'uppvarmning' : 'direkt'));
       return;
     }
     const workout = (extra ? getExtraWorkout : getWorkout)(mode, at.day, at.season);
     // Ett pass som inte kan räknas på sin egen dag blir extra träning i stället.
-    const target = !extra && !at.state?.done && !at.state?.locked && canRecord(at.day, at.today) ? 'day' : 'extra';
+    const target = !extra && at.state && !at.state.done && !at.state.locked && isOpen(at.state, at.today) ? 'day' : 'extra';
     setSession({ id: Date.now(), target, workout, mode, date, day: at.day, late });
   };
   const shown = overview && overview !== 'extra' ? place(overview) : null;

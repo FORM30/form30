@@ -23,7 +23,7 @@ export function locate(data: AppData, date: string): { season: number; startDate
 
 /** Missade dagar som kan tas igen nu, den äldsta först. Sjukdagar räknas inte som missade, och ett fystest som väntar går före. */
 export const missedDays = (data: AppData, today: string): DayState[] =>
-  timeline(data, today).filter((d) => d.date < today && d.date >= addDays(today, -LATE_DAYS) && !d.done && !d.sick && !d.locked);
+  timeline(data, today).filter((d) => d.date < today && d.date >= addDays(today, -LATE_DAYS) && !d.done && !d.sick && !d.locked && !d.before);
 
 /** Dagen med det fystest som går före de låsta passen. */
 export const waitingTest = (data: AppData, today: string): DayState | undefined =>
@@ -35,6 +35,9 @@ export interface WeekSummary {
   /** En bit per genomförd dag, måndag är den lägsta. */
   done: number;
 }
+
+/** Dagar som hör till personens tid i gruppen. Steg från en dag före startdagen räknas också. */
+export const takenPart = (days: DayState[]): DayState[] => days.filter((d) => !d.before || d.steps > 0);
 
 export function weekSummaries(days: DayState[]): Record<string, WeekSummary> {
   const weeks: Record<string, WeekSummary> = {};
@@ -53,7 +56,7 @@ export const MONTH_DAYS = 30;
 /** Senaste 30 dagarna, med i dag. Pass som gjorts i förväg räknas med. */
 export function monthSummary(days: DayState[], today: string): { points: number; passes: number; steps: number } {
   const from = addDays(today, 1 - MONTH_DAYS);
-  const recent = days.filter((d) => d.date >= from);
+  const recent = takenPart(days).filter((d) => d.date >= from);
   // Samma regel som för veckans snitt: i dag räknas när stegen är sparade, tidigare dagar alltid.
   const walked = recent.filter((d) => d.date < today || (d.date === today && d.steps > 0));
   return {
@@ -95,16 +98,17 @@ export interface Stats {
 }
 
 export function computeStats(data: AppData, today: string): Stats {
-  const days = timeline(data, today);
+  const days = takenPart(timeline(data, today));
   const past = days.filter((d) => d.date < today || (d.date === today && (d.done || d.steps > 0)));
   const sessions = extraSessions(data);
-  const passed = days.filter((d) => d.date < today || (d.date === today && d.done));
+  const own = days.filter((d) => !d.before);
+  const passed = own.filter((d) => d.date < today || (d.date === today && d.done));
 
   let streak = 0;
   let bestStreak = 0;
   let comebacks = 0;
   let missed = false;
-  for (const d of days.filter((x) => x.date <= today || x.done)) {
+  for (const d of own.filter((x) => x.date <= today || x.done)) {
     if (d.done) {
       streak++;
       if (missed) comebacks++;

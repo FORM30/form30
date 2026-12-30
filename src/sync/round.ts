@@ -21,7 +21,7 @@ export function newDay(): void {
 /** Nollställer telefonen om gruppen har börjat om sedan sist. */
 export async function syncRound(): Promise<void> {
   const row = await rpc<{ round: number; start: string } | null>('form30_round', {});
-  if (!row || row.round <= getData().round) return;
+  if (!row?.start) return;
   const known = getData().seenWelcome && !!getData().account;
   if (!actions.applyRound(row.round, row.start)) return;
   clearDrafts();

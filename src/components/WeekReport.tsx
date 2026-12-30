@@ -3,7 +3,7 @@ import { Trophy } from 'lucide-react';
 import type { AppData } from '../types';
 import type { Participant } from '../sync/types';
 import { addDays, formatDate, isoWeek } from '../logic/date';
-import { timeline, weekSummaries } from '../logic/stats';
+import { takenPart, timeline, weekSummaries } from '../logic/stats';
 import { rank } from '../logic/ranking';
 import { teamWeek } from '../logic/team';
 import { weeklyStepAverages } from '../logic/steps';
@@ -15,16 +15,16 @@ const number = (n: number) => n.toLocaleString('sv-SE');
 /** Förra veckan ska summeras om den ingick i en omgång och inte redan har visats. */
 export function weekToReport(data: AppData, today: string): string | null {
   const last = isoWeek(addDays(today, -7)).id;
-  return data.weekReport && data.seenWeek !== last && weekSummaries(timeline(data, today))[last] ? last : null;
+  return data.weekReport && data.seenWeek !== last && weekSummaries(takenPart(timeline(data, today)))[last] ? last : null;
 }
 
 export function WeekReport({ data, rows, today, onClose }: { data: AppData; rows: Participant[]; today: string; onClose(): void }) {
   const { id, week, monday } = isoWeek(addDays(today, -7));
-  const days = timeline(data, today);
+  const days = takenPart(timeline(data, today));
   const summaries = weekSummaries(days);
   const mine = summaries[id];
   const before = summaries[isoWeek(addDays(today, -14)).id];
-  const length = days.filter((d) => isoWeek(d.date).id === id).length;
+  const length = days.filter((d) => !d.before && isoWeek(d.date).id === id).length;
   const steps = weeklyStepAverages(data, today)[id] ?? 0;
   const sunday = addDays(monday, 6);
   /** Stegen räknas bara in om de skrivs in, så påminn den som brukar göra det. */

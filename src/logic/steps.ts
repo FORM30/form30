@@ -2,19 +2,21 @@ import type { AppData } from '../types';
 import type { Participant } from '../sync/types';
 import { addDays, isoWeek } from './date';
 import { PROGRAM_DAYS } from './program';
+import { startDay } from './scoring';
 
 /**
  * Snitt av faktiska steg per dag och kalendervecka, utan tak.
- * Dagens steg räknas först när de är sparade. Passerade dagar utan steg räknas som 0.
+ * Dagens steg räknas först när de är sparade. Passerade dagar utan steg räknas som 0, från och med startdagen.
  */
 export function weeklyStepAverages(data: AppData, today: string): Record<string, number> {
   const weeks: Record<string, { sum: number; days: number }> = {};
+  const from = startDay(data, today);
   const starts = [...data.history.map((h) => h.startDate), data.startDate];
   const dates = new Set(starts.flatMap((start) => Array.from({ length: PROGRAM_DAYS }, (_, i) => addDays(start, i))));
   for (const date of dates) {
     if (date > today) continue;
     const steps = data.days[date]?.steps;
-    if (date === today && steps === undefined) continue;
+    if (steps === undefined && (date === today || date < from)) continue;
     const week = (weeks[isoWeek(date).id] ??= { sum: 0, days: 0 });
     week.sum += steps ?? 0;
     week.days++;

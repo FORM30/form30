@@ -1,15 +1,18 @@
 import type { Mode, TestDay } from '../types';
 import { WARMUP } from '../data/exercises';
-import { addDays, todayKey } from './date';
+import { addDays, diffDays, todayKey } from './date';
 
 export const PROGRAM_DAYS = 30;
 /** Gruppens gemensamma dag 1. Allt som görs före den är på prov och nollställs för alla. */
 export const GROUP_START = '2027-01-04';
 export const beforeGroupStart = (): boolean => todayKey() < GROUP_START;
-/** Nästa möjliga dag 1: gruppens, och därefter dagens datum. */
+/** Förvald dag 1 när den ansvarige startar om alla. */
 export const nextStart = (): string => (beforeGroupStart() ? GROUP_START : todayKey());
-/** Den som går med under gruppens första vecka har samma dag 1 som alla andra. Därefter gäller dagens datum. */
-export const joinStart = (): string => (todayKey() < addDays(GROUP_START, 7) ? GROUP_START : todayKey());
+/** Säsongen som gruppen är i, räknat från gruppens dag 1. Alla har samma pass samma dag, även den som kommer med senare. */
+export function groupSeason(first: string, today: string): { season: number; startDate: string } {
+  const passed = Math.max(0, Math.floor(diffDays(first, today) / PROGRAM_DAYS));
+  return { season: passed + 1, startDate: addDays(first, passed * PROGRAM_DAYS) };
+}
 export const PREP_SECONDS = 10;
 export const WARMUP_SECONDS = 30;
 export const TEST_DAYS: TestDay[] = [1, 15, 30];
@@ -121,7 +124,7 @@ export const COOLDOWN_SECONDS = 30;
 export const COOLDOWN: Phase[] = ['framatfallning', 'hoftbojare', 'barnets', 'knavridning']
   .map((exercise, index) => ({ kind: 'cooldown', seconds: COOLDOWN_SECONDS, exercise, round: 1, index }));
 
-/** Fystest gäller vuxna. Från säsong 2 utgår testet på dag 1, eftersom det förra gjordes dagen innan. */
+/** Fystest gäller vuxna. Från personens andra säsong utgår testet på dag 1, eftersom det förra gjordes dagen innan. */
 export function isFitnessDay(mode: Mode, day: number, season = 1): day is TestDay {
   return mode === 'vuxen' && isTestDay(day) && !(day === 1 && season > 1);
 }

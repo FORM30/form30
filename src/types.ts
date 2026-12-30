@@ -85,8 +85,11 @@ export interface AppData {
   beeps: boolean;
   /** Uppvärmning före passen. */
   warmup: boolean;
+  /** Gruppens dag 1 i den här säsongen. Under provperioden den dag man började prova. */
   startDate: string;
   season: number;
+  /** Dagen man kom med, om det var efter gruppens dag 1. Annars tom. Den egna startdagen räknas fram i startDay. */
+  joined: string;
   /** Nyckel: datum YYYY-MM-DD. */
   days: Record<string, DayLog>;
   fitness: Partial<Record<TestDay, FitnessResult>>;

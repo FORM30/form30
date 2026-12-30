@@ -2,7 +2,7 @@ import type { AppData, FitnessResult } from '../types';
 import { addDays, diffDays, isoWeek, todayKey } from './date';
 import { withBaseline } from './fitness';
 import { PROGRAM_DAYS, TEST_DAYS } from './program';
-import { computeSeason, type SeasonState } from './scoring';
+import { computeSeason, startDay, type SeasonState } from './scoring';
 import { computeStats, type Stats } from './stats';
 
 export interface DiplomaData {
@@ -13,9 +13,10 @@ export interface DiplomaData {
   tests: [FitnessResult, FitnessResult] | null;
 }
 
-/** Säsonger med färdigt diplom: avslutade där något är loggat, eller den nuvarande när dag 30 är genomförd. */
+/** Säsonger med färdigt diplom: avslutade där något är loggat, eller den nuvarande när dag 30 är genomförd. Inte de som slutade före personens startdag. */
 export function finishedSeasons(data: AppData, today: string): number[] {
-  const done = data.history.filter((h) => h.points > 0 || h.passes > 0).map((h) => h.season);
+  const start = startDay(data, today);
+  const done = data.history.filter((h) => (h.points > 0 || h.passes > 0) && start < addDays(h.startDate, PROGRAM_DAYS)).map((h) => h.season);
   const last = diffDays(data.startDate, today) === PROGRAM_DAYS - 1 && !!computeSeason(data, today).days[PROGRAM_DAYS - 1].done;
   return last ? [...done, data.season] : done;
 }
@@ -28,7 +29,8 @@ export function diplomaData(data: AppData, season: number): DiplomaData {
   const end = addDays(startDate, PROGRAM_DAYS - 1);
   const inside = (date: string) => date >= startDate && date <= end;
   const scoped: AppData = {
-    ...data, season, startDate, fitness, history: [],
+    // joined bara om den egna startdagen ligger i säsongen, annars räknas den från sin första dag.
+    ...data, season, startDate, fitness, history: [], joined: startDay(data, end) > startDate ? startDate : '',
     days: Object.fromEntries(Object.entries(data.days).filter(([date]) => inside(date))),
     activities: data.activities.filter((a) => inside(a.date)),
     passbank: data.passbank.filter((p) => inside(todayKey(new Date(p.createdAt)))),

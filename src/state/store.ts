@@ -2,10 +2,12 @@ import { useSyncExternalStore } from 'react';
 import type { Account, AppData, BodyEntry, Mode, PushSettings, SeasonSummary, TestDay, TestRef, Theme } from '../types';
 import { addDays, diffDays, todayKey } from '../logic/date';
 import { testDate } from '../logic/fitness';
-import { GROUP_START, joinStart, PROGRAM_DAYS } from '../logic/program';
+import { beforeGroupStart, GROUP_START, groupSeason, PROGRAM_DAYS } from '../logic/program';
 import { asSeason, computeSeason } from '../logic/scoring';
+import { computeStats } from '../logic/stats';
 import { merge } from '../logic/merge';
 import { withTypedUser } from '../logic/account';
+import { earnedMedals } from '../data/medals';
 
 export const STORAGE_KEY = 'form30:v1';
 
@@ -26,8 +28,9 @@ export function defaultData(identity?: Pick<AppData, 'deviceId' | 'secret'>): Ap
     voice: true,
     beeps: true,
     warmup: true,
-    startDate: joinStart(),
+    startDate: GROUP_START,
     season: 1,
+    joined: '',
     days: {},
     fitness: {},
     passbank: [],
@@ -63,6 +66,12 @@ export function defaultData(identity?: Pick<AppData, 'deviceId' | 'secret'>): Ap
 /** Innehållet i lagringen så som det senast lästes eller skrevs härifrån. */
 let stored: string | null = null;
 
+/**
+ * Den som installerar får gruppens schema, så att alla har samma pass samma dag. Den som kommer med efter gruppens dag 1
+ * får dessutom en egen startdag, se startDay.
+ */
+const newcomer = (d: AppData, first: string, today: string): AppData => ({ ...d, ...groupSeason(first, today), joined: today > first ? today : '' });
+
 function persist(next: AppData) {
   const text = JSON.stringify(next);
   try {
@@ -97,7 +106,7 @@ function load(): AppData {
   } catch {
     /* Trasig eller spärrad lagring: börja om med tomma data. */
   }
-  const fresh = defaultData();
+  const fresh = newcomer(defaultData(), GROUP_START, todayKey());
   persist(fresh);
   return fresh;
 }
@@ -165,12 +174,19 @@ const recount = (d: AppData, date: string): AppData => (date >= d.startDate ? d 
   ...d, history: d.history.map((h) => (date < h.startDate || date >= addDays(h.startDate, PROGRAM_DAYS) ? h : settled(d, h))),
 });
 
+/** Nya, ändrade eller raderade steg. En stegutmärkelse som byggde på fel siffra firas när den verkligen är uppnådd. */
+function withSteps(d: AppData, date: string, steps: number | undefined): AppData {
+  const next = recount(patchDay(d, date, { steps }), date);
+  const earned = earnedMedals(computeStats(next, todayKey()));
+  return { ...next, seenMedals: next.seenMedals.filter((id) => !id.startsWith('steg') || earned.includes(id)) };
+}
+
 /** Provperioden är slut när gruppens dag 1 är här. Har den ansvarige redan startat om alla är det databasens datum som gäller. */
 const trialOver = (d: AppData, today: string) => d.round === 0 && today >= GROUP_START && d.startDate < GROUP_START;
 
 /** Alla börjar på gruppens dag 1. Det som är gjort på prov nollställs då, i telefonen, så att det fungerar utan nät. */
 function together(d: AppData, today: string): AppData {
-  if (trialOver(d, today)) return { ...emptied(d), startDate: GROUP_START };
+  if (trialOver(d, today)) return { ...emptied(d), startDate: GROUP_START, season: 1 };
   // Ingen annan startdag framåt i tiden så länge gruppen inte har börjat.
   return d.round === 0 && today < GROUP_START && d.startDate > today && d.startDate !== GROUP_START ? { ...d, startDate: GROUP_START } : d;
 }
@@ -180,8 +196,9 @@ function continued(d: AppData, today: string): AppData {
   let next = together(d, today);
   while (diffDays(next.startDate, today) >= PROGRAM_DAYS) {
     const { season, startDate, fitness } = next;
-    const summary = settled(next, { season, startDate, points: 0, passes: 0, fitness });
-    next = { ...next, season: season + 1, startDate: addDays(startDate, PROGRAM_DAYS), fitness: {}, history: [...next.history, summary] };
+    const moved = { ...next, season: season + 1, startDate: addDays(startDate, PROGRAM_DAYS), fitness: {} };
+    // Den som inte har börjat än har ingen säsong att summera, och kommer med i nästa i stället.
+    next = logged(next) === 0 ? { ...moved, joined: next.joined && moved.startDate } : { ...moved, history: [...next.history, settled(next, { season, startDate, points: 0, passes: 0, fitness })] };
   }
   return next;
 }
@@ -192,28 +209,39 @@ export const earliestStart = () => {
   return todayKey() >= GROUP_START && oldest < GROUP_START ? GROUP_START : oldest;
 };
 
-/** Tömmer allt som är loggat. Kontot, namnet och inställningarna ligger kvar. */
+/** Gruppens allra första dag, räknat från den pågående säsongen. */
+const firstDay = (d: AppData) => addDays(d.startDate, -PROGRAM_DAYS * (d.season - 1));
+
 /**
  * Nollställd med en ny dag 1. Har personen redan samma dag 1 ligger det som är loggat från och med den dagen kvar, till
  * exempel om telefonen var utan nät när nystarten skedde. Det som är gjort före dag 1 räknas aldrig.
  */
 function restarted(d: AppData, startDate: string): AppData {
-  const fresh = { ...emptied(d), startDate };
-  if (d.startDate !== startDate || d.season > 1) return fresh;
+  const fresh = { ...emptied(d), startDate, season: 1 };
+  if (firstDay(d) !== startDate) return fresh;
+  // Redan i en senare säsong räknat från samma dag 1.
+  if (d.season > 1) return d;
   const inTime = (time: string) => todayKey(new Date(time)) >= startDate;
   const recent = <T extends { date: string }>(list: T[]) => list.filter((item) => item.date >= startDate);
   const dated = <T,>(log: Record<string, T>, keep: (value: T) => boolean = () => true) =>
     Object.fromEntries(Object.entries(log).filter(([date, value]) => date >= startDate && keep(value)));
   return {
-    ...fresh, activities: recent(d.activities), extras: recent(d.extras), body: dated(d.body),
+    ...fresh, joined: d.joined, activities: recent(d.activities), extras: recent(d.extras), body: dated(d.body),
     days: dated(d.days, ({ pass }) => !pass || inTime(pass.at)),
     fitness: Object.fromEntries(Object.entries(d.fitness).filter(([, test]) => inTime(test.savedAt))),
   };
 }
 
+/** Samma objekt om startdagen redan stämmer, så att inget sparas i onödan. */
+const settle = (d: AppData, next: AppData): AppData =>
+  (d.startDate === next.startDate && d.season === next.season && d.joined === next.joined && d.round === next.round ? d : next);
+
 /** Så mycket är loggat. */
 const logged = (d: AppData) => [d.days, d.fitness, d.body, d.activities, d.extras].reduce((sum, log) => sum + Object.keys(log).length, 0);
+/** Håller på att installera. Den som får kontot raderat men har något loggat behåller sitt. */
+const isInstalling = (d: AppData) => !d.seenWelcome && d.history.length === 0 && logged(d) === 0;
 
+/** Tömmer allt som är loggat. Kontot, namnet och inställningarna ligger kvar. */
 function emptied(d: AppData): AppData {
   const { account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime, height, age, goalWeight, options, easier, sentCheers, seenCheers, seenWelcome, seenHealth, seenReminder, round, restart } = d;
   return {
@@ -255,18 +283,21 @@ export const actions = {
   /** Gemensam omstart: alla får samma startdag. Ger false om inget ändrades för den här personen. */
   applyRound: (round: number, startDate: string): boolean => {
     const d = getData();
+    if (isInstalling(d)) {
+      update((now) => settle(now, { ...newcomer(now, startDate, todayKey()), round }));
+      return false;
+    }
     if (d.round >= round) return false;
-    // Den som inte har skapat konto än får den förvalda startdagen om den gemensamma starten redan har varit.
-    const next = restarted(d, !d.seenWelcome && startDate < todayKey() ? joinStart() : startDate);
+    const next = restarted(d, startDate);
     restored++;
-    update((now) => ({ ...restarted(now, next.startDate), round }));
+    update((now) => ({ ...restarted(now, startDate), round }));
     actions.continueSeason(todayKey());
     return next.startDate !== d.startDate || logged(next) < logged(d);
   },
-  /** Egen omstart. Gäller bara den här personen, på alla dennes enheter. */
-  startOver: (startDate: string) => {
+  /** Egen omstart. Gäller bara den här personen, på alla dennes enheter. Schemat är fortfarande gruppens. */
+  startOver: () => {
     restored++;
-    update((d) => ({ ...emptied(d), restart: d.restart + 1, startDate }));
+    update((d) => ({ ...newcomer(emptied(d), beforeGroupStart() ? GROUP_START : firstDay(d), todayKey()), restart: d.restart + 1 }));
   },
   /** Lägger in det som har ändrats på en annan enhet, utan att röra det som bara gäller här. */
   mergeCloud: (base: Partial<AppData> | null, theirs: Partial<AppData>, rev: number) => {
@@ -289,15 +320,16 @@ export const actions = {
     actions.continueSeason(todayKey());
   },
   /** Utloggning: tömmer enheten. Nästa person får en egen rad i topplistan. */
-  clearDevice: () => { restored++; update((d) => ({ ...defaultData(), theme: d.theme })); },
+  clearDevice: () => { restored++; update((d) => ({ ...newcomer(defaultData(), GROUP_START, todayKey()), theme: d.theme })); },
   setBeeps: (beeps: boolean) => update((d) => ({ ...d, beeps })),
-  /** Högst 29 dagar bakåt, så att omgången fortfarande pågår. */
+  /** Provomgången före gruppens dag 1. Därefter har alla samma schema. */
   setStartDate: (startDate: string) => update((d) => (startDate >= earliestStart() ? { ...d, startDate } : d)),
-  /** Den som inte har börjat får den förvalda startdagen, även om länken öppnades första gången för flera dagar sedan. */
-  suggestStart: () => update((d) => (d.seenWelcome || d.startDate >= joinStart() || d.history.length > 0 || logged(d) > 0 ? d : { ...d, startDate: joinStart() })),
+  /** Den som installerar kommer med i dag, även om länken öppnades första gången för flera dagar sedan. */
+  suggestStart: () => update((d) => (isInstalling(d) ? settle(d, newcomer(d, d.round === 0 ? GROUP_START : firstDay(d), todayKey())) : d)),
   setReminderTime: (reminderTime: string) => update((d) => ({ ...d, reminderTime })),
 
-  saveSteps: (date: string, steps: number) => update((d) => recount(patchDay(d, date, { steps }), date)),
+  saveSteps: (date: string, steps: number) => update((d) => withSteps(d, date, steps)),
+  removeSteps: (date: string) => update((d) => (d.days[date]?.steps === undefined ? d : withSteps(d, date, undefined))),
 
   /** late: antal dagar för sent när passet startades. */
   completePass: (date: string, mode: Mode, late = 0) =>

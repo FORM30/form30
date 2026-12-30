@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Award, ChevronRight, Download, Lock, LockOpen } from 'lucide-react';
 import type { AppData, TestDay } from '../types';
 import type { Nav } from '../nav';
-import { ADVANCE_DAYS, canRecord, type SeasonState } from '../logic/scoring';
+import { ADVANCE_DAYS, isOpen, ownSeason, type SeasonState } from '../logic/scoring';
 import { WeekSteps } from '../components/WeekSteps';
 import { PROGRAM_DAYS, TEST_DAYS, testDays } from '../logic/program';
 import { MOMENTS, TEST_ORDER } from '../data/fitness';
@@ -67,7 +67,7 @@ function Overview({ data, season, nav }: Props) {
       <section className="rounded-3xl bg-dark p-5 text-white">
         <p className="text-sm text-zinc-400">Totalpoäng · Säsong {data.season}</p>
         <p className="mt-1 text-5xl font-extrabold tabular-nums">{season.points.toLocaleString('sv-SE')}</p>
-        <p className="mt-1 text-sm text-zinc-400">{season.passes} av {PROGRAM_DAYS} pass genomförda</p>
+        <p className="mt-1 text-sm text-zinc-400">{season.passes} av {season.days.filter((d) => !d.before).length} pass genomförda</p>
       </section>
       <div className="grid grid-cols-2 gap-3">
         <section className="card p-4">
@@ -124,11 +124,13 @@ function Tests({ data, season, nav }: Props) {
   }
   return (
     <ul className="space-y-2">
-      {TEST_DAYS.filter((day) => data.fitness[day] || testDays(data.mode, data.season).includes(day)).map((day: TestDay) => {
+      {TEST_DAYS.filter((day) => data.fitness[day] || testDays(data.mode, ownSeason(data)).includes(day)).map((day: TestDay) => {
         const done = !!data.fitness[day];
         /** Ett missat test ligger på en senare dag tills det är gjort. */
         const on = season.days.find((d) => d.test?.day === day && d.test.season === data.season) ?? season.days[day - 1];
-        const locked = !done && season.today < on.day && !canRecord(on.day, season.today);
+        // Ett test från tiden innan man kom med visas inte.
+        if (!done && on.before) return null;
+        const locked = !done && season.today < on.day && !isOpen(on, season.today);
         return (
           <li key={day}>
             <button disabled={locked} onClick={() => (done ? nav.openTest({ season: data.season, day }) : nav.openPass(on.date))} className="card flex w-full items-center gap-3 p-4 text-left disabled:opacity-55">

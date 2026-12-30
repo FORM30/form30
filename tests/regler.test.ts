@@ -7,7 +7,8 @@ import { TEAM_GOALS } from '../src/data/teamGoals';
 import { activeCount, teamTotals, teamWeek, weekExtras } from '../src/logic/team';
 import type { Participant } from '../src/sync/types';
 import { GROUP_START, buildPhases, COOLDOWN, getExtraWorkout, getWorkout, isFitnessDay, structureLabel, testDays, totalSeconds, type Workout } from '../src/logic/program';
-import { stepPoints, canRecord, computeSeason, pointsForPass, standing } from '../src/logic/scoring';
+import { stepPoints, canRecord, computeSeason, pointsForPass, standing, startDay, waitsToStart } from '../src/logic/scoring';
+import { weekToReport } from '../src/components/WeekReport';
 import { addDays, calendarDates, isoWeek, periodTitle, weekdayIndex, todayKey } from '../src/logic/date';
 import { stepWins, weeklyStepAverages } from '../src/logic/steps';
 import { FAQ } from '../src/data/faq';
@@ -705,7 +706,7 @@ describe('flest steg', () => {
   });
   it('sparar varje vecka en gång och ger en valör per vecka', () => {
     const a = lib.actions;
-    a.startOver(start);
+    a.startOver();
     a.addStepWins([]);
     a.addStepWins(['2027-W01']);
     const before = lib.getData();
@@ -718,7 +719,7 @@ describe('flest steg', () => {
     expect(levels(1)).toEqual(['flestasteg:1']);
     // Poängen påverkas inte.
     expect(sync.buildRow(lib.getData(), 'x', start).points).toBe(0);
-    a.startOver(start);
+    a.startOver();
     expect(lib.getData().stepWins).toEqual([]);
   });
   it('slås ihop mellan enheter, och en äldre version utan fältet tar inte bort något', () => {
@@ -816,7 +817,10 @@ describe('fystestet ligger kvar tills det är gjort', () => {
     expect([26, 27, 29].map((n) => waitingTest(missed, on(n))?.test?.day ?? null)).toEqual([15, null, 30]);
     expect(find(missed, 27, on(27))).toMatchObject({ test: null, locked: false });
     expect(find(missed, 15, on(27))).toMatchObject({ test: { day: 15 }, done: null });
-    expect([11, 12, 13].map((n) => waitingTest(data(), on(n))?.test?.day ?? null)).toEqual([1, null, 15]);
+    // Den som inte har gjort något test alls gör nästa test i dag i stället. Övriga pass är låsta så länge.
+    expect([11, 12, 13].map((n) => waitingTest(data(), on(n))?.test?.day ?? null)).toEqual([1, 15, 15]);
+    expect(find(data(), 12, on(12))).toMatchObject({ test: { day: 15 }, locked: false });
+    expect([13, 14].map((n) => find(data(), n, on(12)).locked)).toEqual([true, true]);
   });
   it('följer med över säsongsbytet när dag 30 har missats', () => {
     const a = lib.actions;
@@ -1082,6 +1086,280 @@ describe('säkerhetskopia', () => {
   });
 });
 
+describe('den som kommer med efter gruppens dag 1', () => {
+  const values = [10, 20, 30, 20, 10, 5];
+  const now = (time: string) => vi.setSystemTime(new Date(time));
+  const state = () => computeSeason(lib.getData(), todayKey());
+  const day = (date: string) => state().days.find((d) => d.date === date)!;
+  const row = () => sync.buildRow(lib.getData(), 'x');
+  /** Installerar en viss dag, efter att gruppen har börjat i databasen. */
+  const install = (time: string, mode: Mode = 'vuxen') => {
+    now(time);
+    const a = lib.actions;
+    a.clearDevice();
+    a.applyRound(1, GROUP_START);
+    a.setName('Kalle');
+    a.setMode(mode);
+    a.markWelcomeSeen();
+    return a;
+  };
+  /** Fystestet på dagens datum, som när det görs under Träna. */
+  const doTest = () => {
+    const { test, date } = waitingTest(lib.getData(), todayKey())!;
+    expect(date).toBe(todayKey());
+    lib.actions.saveFitness(test!.day, values, 0, test!.season, date === testDate(lib.getData(), test!) ? undefined : date);
+  };
+
+  it('installerar torsdag 7 januari, gör testet samma dag och är i fas med alla dagen efter', () => {
+    const a = install('2027-01-07T18:00:00');
+    expect(state().today).toBe(4);
+    expect(day('2027-01-07')).toMatchObject({ day: 4, test: { season: 1, day: 1 }, locked: false, before: false });
+    expect(row()).toMatchObject({ since: '2027-01-07', points: 0 });
+    // Inget annat pass kan göras före testet.
+    expect(['2027-01-08', '2027-01-09'].map((d) => day(d).locked)).toEqual([true, true]);
+    doTest();
+    expect(day('2027-01-07')).toMatchObject({ done: 'test', points: 100 });
+    now('2027-01-08T07:00:00');
+    expect(state()).toMatchObject({ today: 5, points: 100, streak: 1 });
+    expect(day('2027-01-08')).toMatchObject({ day: 5, test: null, locked: false, done: null });
+    // Samma pass som för den som var med från början.
+    expect(getWorkout(lib.getData().mode, 5, lib.getData().season)).toEqual(getWorkout('vuxen', 5));
+    // Dagarna innan räknas inte som missade och kan inte tas igen.
+    expect(missedDays(lib.getData(), todayKey())).toEqual([]);
+    expect(['2027-01-04', '2027-01-06', '2027-01-07'].map((d) => day(d).before)).toEqual([true, true, false]);
+    a.completePass('2027-01-08', 'vuxen');
+    a.saveSteps('2027-01-08', 10_000);
+    expect(row()).toMatchObject({ since: '2027-01-07', points: 250, passes: 2, streak: 2, averageSteps: 5_000 });
+    expect(computeStats(lib.getData(), todayKey())).toMatchObject({ completion: 100, comebacks: 0, passes: 2 });
+    // En dag som missas efter starten räknas som vanligt.
+    now('2027-01-10T09:00:00');
+    expect(missedDays(lib.getData(), todayKey()).map((d) => d.date)).toEqual(['2027-01-09']);
+  });
+  it('flyttar startdagen tills fystestet är gjort, och låser övriga pass så länge', () => {
+    const a = install('2027-01-07T18:00:00');
+    a.saveSteps('2027-01-07', 9_000);
+    for (const date of ['2027-01-07', '2027-01-08', '2027-01-09']) {
+      now(`${date}T17:00:00`);
+      expect([startDay(lib.getData(), todayKey()), waitsToStart(lib.getData()), waitingTest(lib.getData(), todayKey())?.date]).toEqual([date, true, date]);
+      expect(state().days.filter((d) => d.date > date && d.date <= addDays(date, 2)).every((d) => d.locked)).toBe(true);
+      expect(missedDays(lib.getData(), todayKey())).toEqual([]);
+    }
+    doTest();
+    now('2027-01-10T08:00:00');
+    expect([startDay(lib.getData(), todayKey()), waitsToStart(lib.getData()), row().since]).toEqual(['2027-01-09', false, '2027-01-09']);
+    // Dag 7 som för alla andra, och stegen från installationsdagen räknas.
+    expect(day('2027-01-10')).toMatchObject({ day: 7, locked: false, test: null });
+    expect(state().points).toBe(145);
+    expect(day('2027-01-07')).toMatchObject({ before: true, points: 45 });
+    expect(row().average).toBeLessThanOrEqual(150);
+    expect(row().weekSteps['2027-W01']).toBe(4_500);
+    expect(computeStats(lib.getData(), todayKey())).toMatchObject({ completion: 100, comebacks: 0 });
+  });
+  it('gör testet först även när nästa test är nära, och får då ett vanligt pass den dagen', () => {
+    for (const [installed, slot, own] of [['2027-01-15', 15, '2027-01-18'], ['2027-01-17', 15, '2027-01-18'], ['2027-01-30', 30, '2027-02-02'], ['2027-02-01', 30, '2027-02-02']] as const) {
+      install(`${installed}T10:00:00`);
+      expect(day(installed)).toMatchObject({ test: { day: slot }, locked: false });
+      expect(state().days.filter((d) => d.date > installed && d.date <= addDays(installed, 2)).every((d) => d.locked)).toBe(true);
+      doTest();
+      expect(day(installed)).toMatchObject({ done: 'test', points: 100 });
+      expect(day(own)).toMatchObject({ test: null, locked: false, before: false });
+      expect(row()).toMatchObject({ since: installed, points: 100 });
+    }
+    // Den som börjar på själva testdagen gör det testet.
+    install('2027-01-18T10:00:00');
+    expect(day('2027-01-18')).toMatchObject({ day: 15, test: { day: 15 }, before: false });
+    // Dag 20 är test 15 det som väntar.
+    install('2027-01-23T10:00:00');
+    expect(day('2027-01-23')).toMatchObject({ day: 20, test: { day: 15 } });
+  });
+  it('fungerar likadant i säsong 2, utan en tom säsong 1', () => {
+    install('2027-02-10T10:00:00');
+    expect(lib.getData()).toMatchObject({ season: 2, startDate: '2027-02-03', history: [], joined: '2027-02-10' });
+    expect(day('2027-02-10')).toMatchObject({ day: 8, test: { season: 2, day: 1 }, before: false });
+    expect(['2027-02-11', '2027-02-12'].map((d) => day(d).locked)).toEqual([true, true]);
+    doTest();
+    now('2027-02-11T10:00:00');
+    expect(day('2027-02-11')).toMatchObject({ day: 9, locked: false, test: null });
+    expect(row()).toMatchObject({ since: '2027-02-10', points: 100 });
+    expect(finishedSeasons(lib.getData(), todayKey())).toEqual([]);
+    // Hämtas gruppens omgång först efter guiden ligger det som är loggat kvar.
+    now('2027-02-10T10:00:00');
+    lib.actions.clearDevice();
+    lib.actions.markWelcomeSeen();
+    lib.actions.saveSteps('2027-02-10', 5_000);
+    expect(lib.actions.applyRound(1, GROUP_START)).toBe(false);
+    expect(lib.getData()).toMatchObject({ round: 1, season: 2, startDate: '2027-02-03', joined: '2027-02-10', days: { '2027-02-10': { steps: 5_000 } } });
+    // Installerar under säsong 1 men börjar först i säsong 2.
+    install('2027-01-28T10:00:00');
+    now('2027-02-05T10:00:00');
+    lib.actions.continueSeason(todayKey());
+    expect(lib.getData()).toMatchObject({ season: 2, startDate: '2027-02-03', history: [] });
+    expect(day('2027-02-05')).toMatchObject({ day: 3, test: { season: 2, day: 1 } });
+    // Startdagen är även då dagen för testet, och dagarna innan är inte missade.
+    expect([startDay(lib.getData(), todayKey()), missedDays(lib.getData(), todayKey())]).toEqual(['2027-02-05', []]);
+    doTest();
+    now('2027-02-06T10:00:00');
+    expect([row().since, day('2027-02-04').before, missedDays(lib.getData(), todayKey())]).toEqual(['2027-02-05', true, []]);
+    // Den som bara har loggat steg i säsong 1 får inget diplom för den, och börjar också med ett test.
+    install('2027-01-28T10:00:00');
+    lib.actions.saveSteps('2027-01-28', 9_000);
+    now('2027-02-05T10:00:00');
+    lib.actions.continueSeason(todayKey());
+    expect(lib.getData()).toMatchObject({ season: 2, history: [{ season: 1, points: 45, passes: 0 }] });
+    expect(finishedSeasons(lib.getData(), todayKey())).toEqual([]);
+    expect([row().since, waitsToStart(lib.getData()), !!day('2027-02-05').test, day('2027-02-06').locked]).toEqual(['2027-02-05', true, true, true]);
+    doTest();
+    expect(day('2027-02-05')).toMatchObject({ done: 'test', points: 100 });
+    now('2027-02-06T10:00:00');
+    expect([row().since, state().points, missedDays(lib.getData(), todayKey())]).toEqual(['2027-02-05', 100, []]);
+    expect(finishedSeasons(lib.getData(), todayKey())).toEqual([]);
+    // Den som började i säsong 1 fortsätter som alla andra, utan nytt test på dag 1.
+    install('2027-01-28T10:00:00');
+    doTest();
+    now('2027-02-03T10:00:00');
+    lib.actions.continueSeason(todayKey());
+    expect(lib.getData()).toMatchObject({ season: 2, history: [{ season: 1, points: 100, passes: 1 }] });
+    expect(day('2027-02-03')).toMatchObject({ day: 1, before: false });
+    expect(row().since).toBe('2027-01-28');
+  });
+  it('räknar diplomet från den egna startdagen', () => {
+    const a = install('2027-01-07T10:00:00');
+    doTest();
+    for (let i = 1; i < 57; i++) {
+      now(`${addDays('2027-01-07', i)}T12:00:00`);
+      a.continueSeason(todayKey());
+      if (waitingTest(lib.getData(), todayKey())?.date === todayKey()) doTest();
+      else a.completePass(todayKey(), 'vuxen');
+    }
+    expect(finishedSeasons(lib.getData(), todayKey())).toEqual([1, 2]);
+    const [first, second] = [1, 2].map((season) => diplomaData(lib.getData(), season));
+    expect([first.state.passes, first.state.days.filter((d) => !d.before).length, first.stats.completion, first.stats.bestStreak, first.stats.comebacks]).toEqual([27, 27, 100, 27, 0]);
+    expect([second.state.passes, second.state.days.filter((d) => !d.before).length, second.stats.completion, second.stats.bestStreak, second.stats.comebacks]).toEqual([30, 30, 100, 30, 0]);
+    expect(row()).toMatchObject({ since: '2027-01-07', passes: 57, points: 5_700, streak: 57 });
+    expect(row().average).toBeLessThanOrEqual(150);
+    // En missad första dag i säsong 2 räknas som missad, för då var personen redan med.
+    const { [`2027-02-03`]: _missed, ...days } = lib.getData().days;
+    expect(diplomaData({ ...lib.getData(), days }, 2).stats).toMatchObject({ comebacks: 1, bestStreak: 29 });
+  });
+  it('börjar i barnläge den dag det första passet görs', () => {
+    const a = install('2027-01-07T10:00:00', 'barn');
+    expect(day('2027-01-07')).toMatchObject({ test: null, locked: false, before: false });
+    now('2027-01-09T10:00:00');
+    expect(startDay(lib.getData(), todayKey())).toBe('2027-01-09');
+    expect(missedDays(lib.getData(), todayKey())).toEqual([]);
+    a.completePass('2027-01-09', 'barn');
+    // Ett pass i förväg flyttar inte startdagen framåt.
+    a.completePass('2027-01-10', 'barn');
+    now('2027-01-12T10:00:00');
+    expect(row()).toMatchObject({ since: '2027-01-09', points: 200 });
+    expect(missedDays(lib.getData(), todayKey()).map((d) => d.date)).toEqual(['2027-01-11']);
+  });
+  it('summerar bara veckor då personen var med', () => {
+    install('2027-01-13T10:00:00');
+    expect(weekToReport(lib.getData(), todayKey())).toBeNull();
+    doTest();
+    now('2027-01-18T10:00:00');
+    expect(weekToReport(lib.getData(), todayKey())).toBe('2027-W02');
+    // Flest steg kräver hela veckan.
+    const rows = [{ ...row(), id: 'jag', weekSteps: { '2027-W02': 20_000 } }, { ...row(), id: 'du', since: GROUP_START, weekSteps: { '2027-W02': 5_000 } }, { ...row(), id: 'hon', since: GROUP_START, weekSteps: { '2027-W02': 6_000 } }];
+    expect([stepWins(rows, 'jag', '2027-01-19'), stepWins(rows, 'hon', '2027-01-19')]).toEqual([[], ['2027-W02']]);
+  });
+  it('ändrar inget för den som var med från början', () => {
+    const a = lib.actions;
+    now('2027-01-02T10:00:00');
+    a.clearDevice();
+    a.setName('Gerhard');
+    a.markWelcomeSeen();
+    now('2027-01-05T10:00:00');
+    a.applyRound(1, GROUP_START);
+    // Måndagen är missad. Testet ersätter tisdagens pass, och sedan kan måndagen tas igen.
+    expect(lib.getData()).toMatchObject({ startDate: GROUP_START, joined: '' });
+    expect(row().since).toBe(GROUP_START);
+    doTest();
+    expect(missedDays(lib.getData(), todayKey()).map((d) => d.date)).toEqual([GROUP_START]);
+    // Uppgifter från en äldre version saknar fältet.
+    const { joined: _missing, ...old } = lib.getData();
+    expect(lib.read(JSON.stringify(old)).joined).toBe('');
+  });
+});
+
+describe('fystest som är ifyllt men inte sparat', () => {
+  it('känns igen när alla sex övningar har en siffra', async () => {
+    const { isFilledIn } = await import('../src/components/FitnessTest');
+    const draft = (values: unknown) => {
+      store.set('form30:fystest:1:1', typeof values === 'string' ? values : JSON.stringify(values));
+      return isFilledIn({ season: 1, day: 1 });
+    };
+    expect(TEST_ORDER).toHaveLength(6);
+    // Platsen för halva burpees är tom, för den övningen ingår inte längre.
+    expect(draft(MOMENTS.map((_, i) => (TEST_ORDER.includes(i) ? '8' : '')))).toBe(true);
+    expect(draft(['8', '18', '38', '28', '8', '', '0'])).toBe(true);
+    for (const missing of TEST_ORDER) expect(draft(MOMENTS.map((_, i) => (i === missing ? '' : '8')))).toBe(false);
+    expect([[], ['8', '18'], 'trasigt', 'null'].map(draft)).toEqual([false, false, false, false]);
+    store.delete('form30:fystest:1:1');
+    expect(isFilledIn({ season: 1, day: 1 })).toBe(false);
+  });
+});
+
+describe('steg som blev fel', () => {
+  it('kan ändras och raderas, och poängen räknas om', () => {
+    const a = lib.actions;
+    vi.setSystemTime(new Date('2027-01-06T10:00:00'));
+    a.clearDevice();
+    a.applyRound(1, GROUP_START);
+    a.setName('Anna');
+    a.markWelcomeSeen();
+    a.saveSteps(todayKey(), 100_000);
+    const points = () => computeSeason(lib.getData(), todayKey()).points;
+    expect(points()).toBe(50);
+    a.saveSteps(todayKey(), 6_000);
+    expect(points()).toBe(30);
+    const saved = parse(serialize(lib.getData()))!;
+    a.removeSteps(todayKey());
+    expect([points(), lib.getData().days[todayKey()]?.steps, sync.buildRow(lib.getData(), 'x').weekSteps]).toEqual([0, undefined, {}]);
+    // Inget sparas om det inte finns något att radera.
+    const before = lib.getData();
+    a.removeSteps(todayKey());
+    expect(lib.getData()).toBe(before);
+    // En annan enhet som har kvar stegen lägger inte tillbaka dem, och passet samma dag rörs inte.
+    a.mergeCloud(saved, saved, 2);
+    expect(lib.getData().days[todayKey()]?.steps).toBeUndefined();
+    a.completePass(todayKey(), 'vuxen');
+    a.saveSteps(todayKey(), 4_000);
+    a.removeSteps(todayKey());
+    expect(lib.getData().days[todayKey()]).toMatchObject({ pass: { mode: 'vuxen' } });
+    expect(points()).toBe(100);
+  });
+  it('firar en stegutmärkelse på nytt när den första byggde på fel siffra', () => {
+    const a = lib.actions;
+    vi.setSystemTime(new Date('2027-01-06T10:00:00'));
+    a.clearDevice();
+    a.applyRound(1, GROUP_START);
+    a.saveSteps(todayKey(), 100_000);
+    const fresh = () => earnedMedals(computeStats(lib.getData(), todayKey())).filter((id) => !lib.getData().seenMedals.includes(id));
+    expect(fresh()).toEqual(['stegdag:1', 'stegdag:2', 'stegdag:3', 'stegdag:4']);
+    a.markMedals([...fresh(), 'pass:1', 'streak:1', 'flestasteg:1']);
+    // Rättat till 10 000: bara den som stämmer är kvar, och utmärkelser för annat rörs inte.
+    a.saveSteps(todayKey(), 10_000);
+    expect(lib.getData().seenMedals).toEqual(['stegdag:1', 'pass:1', 'streak:1', 'flestasteg:1']);
+    expect(fresh()).toEqual([]);
+    a.removeSteps(todayKey());
+    expect(lib.getData().seenMedals).toEqual(['pass:1', 'streak:1', 'flestasteg:1']);
+    a.saveSteps(todayKey(), 12_000);
+    expect(fresh()).toEqual(['stegdag:1']);
+  });
+  it('räknar om en avslutad säsong när steg från den raderas', () => {
+    const a = lib.actions;
+    vi.setSystemTime(new Date('2027-02-02T10:00:00'));
+    a.restore(data({ days: { [start]: { steps: 5_000 }, '2027-02-02': { steps: 10_000 } }, seenWelcome: true }), null);
+    vi.setSystemTime(new Date('2027-02-03T10:00:00'));
+    a.continueSeason(todayKey());
+    expect(lib.getData().history[0].points).toBe(75);
+    a.removeSteps('2027-02-02');
+    expect(lib.getData().history[0].points).toBe(25);
+  });
+});
+
 describe('konto och synk mellan enheter', () => {
   const base = { steps: 1, days: { a: { steps: 1 }, b: { pass: { at: 'x' } } }, passbank: [{ id: '1' }, { id: '2' }], medals: ['m1'] };
   it('behåller det som har ändrats på båda enheterna', () => {
@@ -1200,27 +1478,28 @@ describe('konto och synk mellan enheter', () => {
     a.mergeCloud(parse(serialize(logged)), parse(serialize(fresh))!, 10);
     expect(lib.getData()).toMatchObject({ days: {}, fitness: {}, round: 1, startDate: later });
   });
-  it('ger alla gruppens dag 1 till och med första veckan, och föreslår därefter dagens datum', () => {
-    vi.useFakeTimers();
-    const at = (time: string) => {
-      vi.setSystemTime(new Date(time));
-      return lib.defaultData().startDate;
-    };
-    expect(['2026-12-31T10:00:00', '2027-01-03T23:59:00', '2027-01-04T00:01:00', '2027-01-10T23:59:00', '2027-01-11T00:01:00'].map(at))
-      .toEqual([GROUP_START, GROUP_START, GROUP_START, GROUP_START, '2027-01-11']);
-    // Gruppens omgång från databasen: en start som redan har varit ger den förvalda dagen, en kommande gäller.
-    const joining = (time: string, round: string) => {
+  it('ger den som installerar samma schema som alla andra, oavsett dag', () => {
+    const at = (time: string, round?: string) => {
       vi.setSystemTime(new Date(time));
       lib.actions.clearDevice();
-      lib.actions.applyRound(1, round);
-      return lib.getData().startDate;
+      if (round) lib.actions.applyRound(1, round);
+      const { startDate, season, joined, history } = lib.getData();
+      expect(history).toEqual([]);
+      return [startDate, season, joined];
     };
-    expect(joining('2026-12-31T10:00:00', '2026-12-28')).toBe(GROUP_START);
-    expect(joining('2027-01-03T20:00:00', GROUP_START)).toBe(GROUP_START);
-    expect(joining('2027-01-06T10:00:00', GROUP_START)).toBe(GROUP_START);
-    expect(joining('2027-01-20T10:00:00', GROUP_START)).toBe('2027-01-20');
-    expect(joining('2027-01-20T10:00:00', '2027-02-08')).toBe('2027-02-08');
-    // Länken kan ha öppnats första gången för flera dagar sedan. En startdag längre fram och det som är loggat ligger kvar.
+    for (const round of [undefined, GROUP_START]) {
+      expect(at('2026-12-31T10:00:00', round)).toEqual([GROUP_START, 1, '']);
+      expect(at('2027-01-03T23:59:00', round)).toEqual([GROUP_START, 1, '']);
+      expect(at('2027-01-04T00:01:00', round)).toEqual([GROUP_START, 1, '']);
+      expect(at('2027-01-05T10:00:00', round)).toEqual([GROUP_START, 1, '2027-01-05']);
+      expect(at('2027-02-02T10:00:00', round)).toEqual([GROUP_START, 1, '2027-02-02']);
+      expect(at('2027-02-03T10:00:00', round)).toEqual(['2027-02-03', 2, '2027-02-03']);
+      expect(at('2027-06-10T10:00:00', round)).toEqual(['2027-06-03', 6, '2027-06-10']);
+    }
+    // En ny start för alla från databasen gäller, både en kommande och en som har varit.
+    expect(at('2027-03-01T10:00:00', '2027-03-08')).toEqual(['2027-03-08', 1, '']);
+    expect(at('2027-03-10T10:00:00', '2027-03-08')).toEqual(['2027-03-08', 1, '2027-03-10']);
+    // Länken kan ha öppnats första gången för flera dagar sedan. Det som är loggat ligger kvar.
     const back = (time: string, stored: string, log = () => {}) => {
       vi.setSystemTime(new Date(`${stored}T10:00:00`));
       lib.actions.clearDevice();
@@ -1228,16 +1507,19 @@ describe('konto och synk mellan enheter', () => {
       log();
       vi.setSystemTime(new Date(time));
       lib.actions.suggestStart();
-      return lib.getData().startDate;
+      const { startDate, joined } = lib.getData();
+      return [startDate, joined];
     };
-    expect(back('2026-12-31T10:00:00', '2026-12-29')).toBe(GROUP_START);
-    expect(back('2027-01-06T10:00:00', GROUP_START)).toBe(GROUP_START);
-    expect(back('2027-01-12T10:00:00', GROUP_START)).toBe('2027-01-12');
-    expect(back('2026-12-31T10:00:00', '2027-02-08')).toBe('2027-02-08');
-    expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.saveSteps('2026-12-29', 5000))).toBe('2026-12-29');
-    expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.saveFitness(1, [1, 1, 1, 1, 1, 1]))).toBe('2026-12-29');
-    expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.markWelcomeSeen())).toBe('2026-12-29');
-    vi.useRealTimers();
+    expect(back('2026-12-31T10:00:00', '2026-12-29')).toEqual([GROUP_START, '']);
+    expect(back('2027-01-06T10:00:00', '2026-12-29')).toEqual([GROUP_START, '2027-01-06']);
+    expect(back('2027-01-08T10:00:00', GROUP_START)).toEqual([GROUP_START, '2027-01-08']);
+    expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.saveSteps('2026-12-29', 5000))).toEqual(['2026-12-29', '']);
+    expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.saveFitness(1, [1, 1, 1, 1, 1, 1]))).toEqual(['2026-12-29', '']);
+    expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.markWelcomeSeen())).toEqual(['2026-12-29', '']);
+    // Inget sparas i onödan när startdagen redan stämmer.
+    const before = lib.getData();
+    lib.actions.suggestStart();
+    expect(lib.getData()).toBe(before);
   });
   it('nollställer allt som är gjort på prov när gruppens dag 1 är här, även utan nät', () => {
     vi.useFakeTimers();
@@ -1395,7 +1677,7 @@ describe('konto och synk mellan enheter', () => {
     expect(serialize(lib.getData())).not.toContain('hemligt-123');
     expect(JSON.stringify(sync.buildRow(lib.getData(), 'x'))).not.toContain('hemligt-123');
     a.mergeCloud(null, parse(serialize(lib.getData()))!, 3);
-    a.startOver(todayKey());
+    a.startOver();
     expect(lib.getData().account).toMatchObject({ rev: 3, password: 'hemligt-123' });
     a.rememberPassword({});
     expect(localStorage.getItem('form30:v1')).not.toContain('hemligt-123');
@@ -1417,19 +1699,22 @@ describe('konto och synk mellan enheter', () => {
     a.completePass(todayKey(), 'vuxen');
     a.markCheersSeen(['berit:2027-01-02']);
     const old = lib.getData();
-    a.startOver(addDays(todayKey(), 1));
+    a.startOver();
     const fresh = lib.getData();
     // Hejaropen ligger kvar i databasen i två veckor. De som redan har visats ska inte dyka upp igen.
     expect(fresh.seenCheers).toEqual(['berit:2027-01-02']);
-    expect(fresh).toMatchObject({ name: 'Anna', height: 170, days: {}, round: 2, restart: 1, startDate: addDays(todayKey(), 1), seenWelcome: true, deviceId: old.deviceId });
+    expect(fresh).toMatchObject({ name: 'Anna', height: 170, days: {}, round: 2, restart: 1, startDate: todayKey(), joined: '', seenWelcome: true, deviceId: old.deviceId });
     // Den gemensamma starten körs inte en gång till, och gamla pass från en annan telefon kommer inte tillbaka.
     a.applyRound(2, todayKey());
     a.mergeCloud(parse(serialize(old)), parse(serialize({ ...old, name: 'Annan' }))!, 5);
-    expect(lib.getData()).toMatchObject({ days: {}, restart: 1, startDate: addDays(todayKey(), 1) });
+    expect(lib.getData()).toMatchObject({ days: {}, restart: 1, startDate: todayKey() });
     a.restore(parse(serialize(old))!, null);
     a.mergeCloud(parse(serialize(old)), parse(serialize(fresh))!, 6);
     expect(lib.getData()).toMatchObject({ days: {}, restart: 1 });
-    vi.useRealTimers();
+    // En vecka senare börjar man om mitt i gruppens schema, med en ny egen startdag.
+    vi.setSystemTime(new Date('2027-01-27T10:00:00'));
+    a.startOver();
+    expect(lib.getData()).toMatchObject({ days: {}, restart: 2, startDate: '2027-01-20', season: 1, joined: '2027-01-27' });
   });
   it('rangordnar lika poäng efter steg och räknar de senaste 30 dagarna', () => {
     const pass = { pass: { kind: 'pass' as const, mode: 'vuxen' as const, at: '' } };
