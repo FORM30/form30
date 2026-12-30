@@ -1,6 +1,6 @@
 /* Översikten före start: Starta och valen överst, sedan information. Alla pass och fystest öppnas här, även kommande dagar. */
 import { useState } from 'react';
-import { Hash, Hourglass, Info, Play, Timer, type LucideIcon } from 'lucide-react';
+import { Hash, Hourglass, Info, Lock, Play, Timer, type LucideIcon } from 'lucide-react';
 import type { Mode } from '../types';
 import { ADVANCE_DAYS, isOpen, LATE_DAYS, PASS_POINTS, pointsForPass, waitsToStart, type DayState } from '../logic/scoring';
 import { unlockAudio } from '../utils/audio';
@@ -10,6 +10,7 @@ import { formatDate } from '../logic/date';
 import { BY_ID, chosen, WARMUP, type Exercise } from '../data/exercises';
 import { KINDS, MOMENTS, TEST_MINUTES, TEST_ORDER } from '../data/fitness';
 import { actions, useAppData } from '../state/store';
+import { needsAccount, useViewing } from '../utils/viewing';
 import { ExerciseModal } from './ExerciseLibrary';
 import { Facts, type Fact } from './Facts';
 import { Done } from './Frame';
@@ -84,6 +85,7 @@ export function PassSheet({ day, season, mode, today, onStart, onTest, onClose }
     : `Det har gått mer än ${LATE_DAYS} dagar. Passet räknas som extra träning, utan poäng.`;
 
   const [notice, setNotice] = useState(false);
+  const { on: viewing } = useViewing();
   const start = () => {
     unlockAudio();
     onStart();
@@ -93,9 +95,11 @@ export function PassSheet({ day, season, mode, today, onStart, onTest, onClose }
     <>
       <Sheet title={fitness ? 'Fystest' : day ? workout.name : EXTRA_NAME} eyebrow={day ? `Dag ${day.day} · ${formatDate(day.date)}` : 'Extra träning'} onClose={onClose}
         top={startable ? (
-          <button onClick={seenHealth ? start : () => setNotice(true)} className={primary}>
-            <Play size={20} strokeWidth={2} /> Starta
-          </button>
+          viewing ? <button onClick={needsAccount} className={primary}><Lock size={19} strokeWidth={2} /> Skapa konto för att starta</button> : (
+            <button onClick={seenHealth ? start : () => setNotice(true)} className={primary}>
+              <Play size={20} strokeWidth={2} /> Starta
+            </button>
+          )
         ) : locked && <button onClick={onTest} className={primary}>Gör fystestet först</button>}>
         {startable && <StartOptions warmupChoice={!workout.calm || fitness} />}
         {variants && (

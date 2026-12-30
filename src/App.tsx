@@ -25,6 +25,8 @@ import { onOpenFeedback, wantsFeedback } from './utils/notice';
 import { launch } from './utils/launch';
 import { asksInstall, insideApp, isInstalled } from './utils/platform';
 import { rememberTab, takeTab } from './utils/updates';
+import { needsAccount, startViewing, stopViewing, useViewing } from './utils/viewing';
+import { exampleData } from './data/example';
 import { pushSupport, savePush, usePermission } from './utils/push';
 import { readFinished, readRunning } from './utils/drafts';
 import { InstallPage } from './components/Install';
@@ -40,6 +42,7 @@ import { TrainingSheet } from './components/TrainingSheet';
 import { FitnessTest, isFilledIn } from './components/FitnessTest';
 import { WorkoutPlayer, type Session } from './components/WorkoutPlayer';
 import { Overlays, showMessage, useSaving } from './components/overlays';
+import { AccountQuestion, HiddenList, ViewingBar } from './components/Viewing';
 import { TrainTab } from './tabs/TrainTab';
 import { ScheduleTab } from './tabs/ScheduleTab';
 import { ParticipantsTab } from './tabs/ParticipantsTab';
@@ -116,6 +119,12 @@ export function App() {
   const [outside, setOutside] = useState(!!insideApp);
   /** Första sidan på en telefon där appen inte är öppnad från hemskärmen. Ett öppet pass går före. */
   const [installing, setInstalling] = useState(() => !session && asksInstall());
+  const welcome = !data.seenWelcome || (connected && !data.account);
+  /** Tittar runt utan konto. */
+  const { on, asking } = useViewing();
+  const viewing = on && welcome;
+  /** Formuläret som öppnas direkt i välkomstguiden för den som kommer från visningsläget. */
+  const [form, setForm] = useState<'konto' | 'loggain'>();
   const sync = useSync();
   const saving = useSaving();
   const main = useRef<HTMLElement>(null);
@@ -144,6 +153,7 @@ export function App() {
     if (button) button.click();
     else if (dialog?.dataset.stay) showMessage(dialog.dataset.stay);
     else if (!dialog && (trail.current.length > 0 || tab !== 'trana')) showTab(trail.current.pop() ?? 'trana');
+    else if (!dialog && viewing) stopViewing();
     else return false;
     return true;
   };
@@ -151,7 +161,7 @@ export function App() {
   back.current = goBack;
   /** På installationssidan och inne i Messenger finns inget att backa i. Där går tillbaka direkt till föregående sida. */
   const leaves = useRef(false);
-  leaves.current = outside || installing;
+  leaves.current = (outside || installing) && !viewing;
   useEffect(() => startBackButton(() => back.current(), () => showMessage(`Tryck en gång till för att ${isInstalled() ? 'stänga appen' : 'lämna sidan'}.`), () => leaves.current), []);
   useEffect(() => onOpenFeedback(() => {
     showTab('profil');
@@ -174,6 +184,7 @@ export function App() {
     return { ...at, today: dayNumber(at.startDate, today), state: timeline(data, today).find((d) => d.date === date) };
   };
   const start = (kind: string) => {
+    if (needsAccount()) return;
     const { mode, warmup } = getData();
     const extra = kind === 'extra';
     const date = extra ? today : kind;
@@ -203,21 +214,43 @@ export function App() {
     openDiploma: setDiploma,
   };
 
-  const welcome = !data.seenWelcome || (connected && !data.account);
+  const look = () => {
+    // Sidan kan ha legat öppen i flera dagar.
+    actions.suggestStart();
+    trail.current = [];
+    showTab('trana');
+    startViewing();
+  };
+  /** Tillbaka till första sidan: installationen, Safari eller Chrome, eller formuläret i appen. */
+  const join = (existing = false) => {
+    setLibrary(false);
+    setTraining(false);
+    setOverview(null);
+    setForm(existing ? 'loggain' : 'konto');
+    stopViewing();
+  };
+  // Kontot kan ha skapats i appen medan den här fliken var öppen.
+  useEffect(() => { if (!welcome) stopViewing(); }, [welcome]);
+  /** I exemplet under Utveckling leder allt som går att trycka på till frågan om konto. */
+  const ask = () => void needsAccount();
+  const example = viewing && tab === 'utveckling' ? exampleData(today) : null;
+  const exampleSeason = example && computeSeason(example, today);
+
   const busy = welcome || outside || installing || saving || !!session || test !== null || training || overview !== null;
   const cheers = busy ? [] : sync.cheers.filter((c) => !data.seenCheers.includes(`${c.from}:${c.day}`));
   const report = busy || cheers.length > 0 ? null : weekToReport(data, today);
   const selfId = sync.selfId || data.deviceId;
   // Den här och förra veckans gemensamma mål, och veckorna med flest steg. Utmärkelserna delas ut var i appen man än är.
   useEffect(() => {
-    if (sync.status !== 'synkad' && sync.status !== 'ejAnsluten') return;
+    // Utan konto hämtas inte de andras rader, och då finns inget att jämföra med.
+    if (welcome || (sync.status !== 'synkad' && sync.status !== 'ejAnsluten')) return;
     const rows = [...sync.rows.filter((r) => r.id !== selfId && r.name), buildRow(data, selfId, today)];
     for (const day of [today, addDays(today, -7)]) {
       const week = teamWeek(rows, isoWeek(day).monday);
       if (week.reached === TEAM_GOALS.length && week.helpers.some((r) => r.id === selfId)) actions.addGoalWeek(week.id);
     }
     actions.addStepWins(stepWins(rows, selfId, today));
-  }, [sync.status, sync.rows, data.extras, today]);
+  }, [welcome, sync.status, sync.rows, data.extras, today]);
   const newMedals = busy ? [] : earnedMedals(computeStats(data, today)).filter((id) => !data.seenMedals.includes(id));
   /** Rutorna visas en i taget: hejarop, veckan, utmärkelser, diplom och sist frågan om påminnelse. */
   const quiet = !busy && cheers.length === 0 && !report && newMedals.length === 0;
@@ -237,19 +270,22 @@ export function App() {
   return (
     <div className="app-height fixed inset-x-0 top-0 flex flex-col overflow-hidden">
       <main ref={main} className="safe-top flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto flex min-h-full max-w-[460px] flex-col px-4 pb-[calc(env(safe-area-inset-bottom,0px)+88px)] wide:max-w-[964px]">
-          <TopBar streak={season.streak} trial={beforeGroupStart() && data.startDate < GROUP_START} />
+        <div className={`mx-auto flex min-h-full max-w-[460px] flex-col px-4 wide:max-w-[964px] ${viewing ? 'pb-[calc(env(safe-area-inset-bottom,0px)+154px)]' : 'pb-[calc(env(safe-area-inset-bottom,0px)+88px)]'}`}>
+          <TopBar streak={(exampleSeason ?? season).streak} trial={beforeGroupStart() && data.startDate < GROUP_START} />
           {tab === 'trana' && <TrainTab data={data} season={season} nav={nav} />}
           {tab === 'schema' && <ScheduleTab data={data} season={season} nav={nav} />}
-          {tab === 'deltagare' && <ParticipantsTab data={data} nav={nav} />}
-          {tab === 'utveckling' && <ProgressTab data={data} season={season} nav={nav} />}
+          {tab === 'deltagare' && (viewing ? <HiddenList onJoin={() => join()} /> : <ParticipantsTab data={data} nav={nav} />)}
+          {tab === 'utveckling' && (example && exampleSeason
+            ? <ProgressTab example data={example} season={exampleSeason} nav={{ ...nav, goTo: ask, openTest: ask, openPass: ask, openTraining: ask, openDiploma: ask }} />
+            : <ProgressTab data={data} season={season} nav={nav} />)}
           {tab === 'profil' && (
-            <ProfileTab key={restoreCount()} data={data} onOpenLibrary={nav.openLibrary} unread={unread} onUnread={setUnread}
+            <ProfileTab key={restoreCount()} data={data} viewing={viewing} onOpenLibrary={nav.openLibrary} unread={unread} onUnread={setUnread}
               inbox={inbox} onInboxOpened={() => setInbox(false)} />
           )}
         </div>
       </main>
       <BottomNav active={tab} dot={unread > 0 ? 'profil' : undefined} onChange={setTab} />
+      {viewing && <ViewingBar onJoin={() => join()} />}
 
       {library && <ExerciseLibrary onClose={() => setLibrary(false)} />}
       {training && <TrainingSheet onClose={() => setTraining(false)} onOpenExtra={nav.openExtra} />}
@@ -271,9 +307,10 @@ export function App() {
           rows={[...sync.rows.filter((r) => r.id !== selfId && r.name), buildRow(data, selfId, today)]} />
       )}
       {askReminder && <ReminderDialog again={lostPush} />}
-      {welcome && !outside && !installing && <Welcome onClose={() => setTab('trana')} />}
-      {installing && <InstallPage onStay={() => setInstalling(false)} />}
-      {outside && <OpenOutside host={insideApp!} user={data.account?.user} onStay={() => setOutside(false)} />}
+      {welcome && !viewing && !outside && !installing && <Welcome first={form} onLook={look} onClose={() => { setForm(undefined); setTab('trana'); }} />}
+      {installing && !viewing && <InstallPage onLook={welcome ? look : undefined} onStay={() => setInstalling(false)} />}
+      {outside && !viewing && <OpenOutside host={insideApp!} user={data.account?.user} onLook={welcome ? look : undefined} onStay={() => setOutside(false)} />}
+      {viewing && asking && <AccountQuestion onJoin={join} />}
       <Overlays />
     </div>
   );

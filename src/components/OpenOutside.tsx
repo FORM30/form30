@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { ADDRESS, HAVE_APP, homeScreen, isApple, outsideLink } from '../utils/platform';
 import { showMessage } from './overlays';
+import { LookButton } from './Viewing';
 
 const primary = 'flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent font-bold text-white';
 const quiet = 'grid h-11 w-full place-items-center text-sm font-semibold text-muted';
@@ -38,10 +39,11 @@ export function OutsideHelp() {
   );
 }
 
-/** user: den som redan är inloggad här inne får stanna, till exempel för att läsa av sin återställningskod. */
-export function OpenOutside({ host, user, onStay }: { host: string; user?: string; onStay(): void }) {
+/** user: den som redan är inloggad här inne får stanna, till exempel för att läsa av sin återställningskod. onLook: att titta runt utan konto går bra även här. */
+export function OpenOutside({ host, user, onLook, onStay }: { host: string; user?: string; onLook?(): void; onStay(): void }) {
   const [tried, setTried] = useState(false);
   const browser = isApple ? 'Safari' : 'Chrome';
+  const haveApp = <a href={outsideLink(ADDRESS, 'app')} className={quiet}>Jag har redan appen</a>;
   const steps = [
     <>Tryck på <strong>Öppna i {browser}</strong>. Får du en fråga väljer du <strong>{isApple ? 'Öppna' : 'Fortsätt'}</strong>.</>,
     isApple ? <>Lägg till appen på {homeScreen}.</> : <>Tryck på <strong>Installera appen</strong>.</>,
@@ -76,8 +78,14 @@ export function OpenOutside({ host, user, onStay }: { host: string; user?: strin
       <div className="safe-bottom px-4 pt-2">
         <div className="mx-auto w-full max-w-[460px]">
           <OutsideButton onTry={() => setTried(true)} />
+          {onLook && (
+            <div className="mt-2 flex items-center gap-2">
+              <LookButton onClick={onLook} />
+              {!isApple && haveApp}
+            </div>
+          )}
           <div className="mt-1 flex">
-            {!isApple && <a href={outsideLink(ADDRESS, 'app')} className={quiet}>Jag har redan appen</a>}
+            {!onLook && !isApple && haveApp}
             {(user || tried) && <button onClick={onStay} className={quiet}>Fortsätt här ändå</button>}
           </div>
         </div>

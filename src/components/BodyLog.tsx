@@ -6,6 +6,7 @@ import type { Nav } from '../nav';
 import { actions } from '../state/store';
 import { addDays, formatDate, todayKey } from '../logic/date';
 import { bodySeries, inRange, LIMITS, parseNumber, type BodyMetric } from '../logic/body';
+import { needsAccount } from '../utils/viewing';
 import { BodyChart } from './BodyChart';
 import { InfoButton } from './InfoButton';
 import { askConfirm, showMessage, showSaved } from './overlays';
@@ -54,6 +55,7 @@ export function BodyLog({ data, nav }: { data: AppData; nav: Nav }) {
 
   const save = (event: FormEvent) => {
     event.preventDefault();
+    if (needsAccount()) return;
     const [w, m] = [parseNumber(weight), parseNumber(waist)];
     if (weight && (w === null || !inRange(w, LIMITS.weight))) return showMessage(`Ange en vikt mellan ${LIMITS.weight[0]} och ${LIMITS.weight[1]} kg.`);
     if (waist && (m === null || !inRange(m, LIMITS.waist))) return showMessage(`Ange ett midjemått mellan ${LIMITS.waist[0]} och ${LIMITS.waist[1]} cm.`);
@@ -67,6 +69,7 @@ export function BodyLog({ data, nav }: { data: AppData; nav: Nav }) {
   };
 
   const remove = async (day: string) => {
+    if (needsAccount()) return;
     if (await askConfirm({ title: 'Radera värdena?', body: `Loggningen den ${formatDate(day)} tas bort.`, action: 'Radera' })) actions.removeBody(day);
   };
 

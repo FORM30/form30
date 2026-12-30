@@ -7,6 +7,7 @@ import { getExtraWorkout, structureLabel } from '../logic/program';
 import { extraSessions, locate } from '../logic/stats';
 import { actions, useAppData } from '../state/store';
 import type { ActivityOption, LoggedActivity } from '../types';
+import { needsAccount } from '../utils/viewing';
 import { askConfirm, showSaved } from './overlays';
 import { Sheet } from './Sheet';
 
@@ -34,13 +35,14 @@ export function TrainingSheet({ onClose, onOpenExtra }: { onClose(): void; onOpe
   };
 
   const add = (option: ActivityOption) => {
+    if (needsAccount()) return;
     actions.addActivity(option);
     showSaved();
   };
 
   const create = (event: FormEvent) => {
     event.preventDefault();
-    if (!name.trim() || !Number(minutes)) return;
+    if (!name.trim() || !Number(minutes) || needsAccount()) return;
     actions.addOption(name, Number(minutes));
     setName('');
     setMinutes('');

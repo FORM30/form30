@@ -6,6 +6,7 @@ import { MAX_DAY_POINTS, MAX_STEP_POINTS, PASS_POINTS, pointsForPass, STEP_GOAL,
 import { beforeGroupStart, getWorkout, PROGRAM_DAYS } from '../logic/program';
 import { addDays, diffDays, formatDate, formatMonth, todayKey } from '../logic/date';
 import { TEST_MINUTES } from '../data/fitness';
+import { needsAccount } from '../utils/viewing';
 import { missedDays, timeline } from '../logic/stats';
 import { Frame } from '../components/Frame';
 import { InfoButton } from '../components/InfoButton';
@@ -71,6 +72,7 @@ function BeforeStart({ data, season, nav }: Props) {
   const start = formatMonth(data.startDate, { weekday: 'long', day: 'numeric', month: 'long' });
   const what = test ? `ett fystest på cirka ${TEST_MINUTES} minuter` : `passet ${getWorkout(data.mode, 1, data.season).name}`;
   const tryOut = async () => {
+    if (needsAccount()) return;
     const ok = await askConfirm({
       title: 'Prova appen?',
       body: `Du får en provomgång från i dag. ${test ? 'Fystest, pass' : 'Pass'}, steg och poäng fungerar som vanligt. Natten till ${start} nollställs allt för alla i gruppen. Då börjar du om med dag 1${test ? ' och ett nytt fystest' : ''}.`,

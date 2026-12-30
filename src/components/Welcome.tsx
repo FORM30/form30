@@ -15,6 +15,7 @@ import { InfoButton } from './InfoButton';
 import { InstallSteps } from './Install';
 import { PasswordInput } from './PasswordInput';
 import { RecoveryCode } from './Settings';
+import { LookButton } from './Viewing';
 
 const wholeDate = (key: string) => formatMonth(key, { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -77,8 +78,8 @@ function Rows({ items }: { items: [LucideIcon, string, string][] }) {
   );
 }
 
-/** replay: öppnad från Profil. Då visas bara det som är läsning. */
-export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose(): void }) {
+/** replay: öppnad från Profil. Då visas bara det som är läsning. first: öppnar formuläret direkt. onLook: tittar runt utan konto. */
+export function Welcome({ replay = false, first, onLook, onClose }: { replay?: boolean; first?: 'konto' | 'loggain'; onLook?(): void; onClose(): void }) {
   const data = useAppData();
   const [name, setName] = useState(data.name);
   const [password, setPassword] = useState('');
@@ -92,12 +93,12 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
   const path: Step[] = replay ? ['start', ...install, 'flikar']
     : ['start', ...install, 'konto', ...(PREVIEW ? [] : ['kod'] as Step[]), 'upplagg', 'flikar'];
   // Efter att kontot har skapats går det inte att backa till formuläret, inte heller om sidan laddas om.
-  const [step, show] = useState<Step>(!replay && data.account ? 'kod' : 'start');
+  const [step, show] = useState<Step>(!replay && data.account ? 'kod' : first ?? 'start');
   const setStep = (to: Step) => {
     setError('');
     show(to);
   };
-  const [wantsLogin, setWantsLogin] = useState(false);
+  const [wantsLogin, setWantsLogin] = useState(first === 'loggain');
   const at = path.indexOf(step === 'loggain' || step === 'glomt' ? 'konto' : step);
 
   const next = () => {
@@ -186,13 +187,14 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
       title: 'Välkommen till Fysstark', text: '30 dagar med korta pass hemma.',
       body: (
         <>
-          <div aria-hidden className="card mb-3 h-[clamp(130px,26dvh,250px)] overflow-hidden"><ExerciseMedia id="krysshopp" playing /></div>
+          <div aria-hidden className={`card mb-3 overflow-hidden ${onLook ? 'h-[clamp(104px,16dvh,250px)]' : 'h-[clamp(130px,26dvh,250px)]'}`}><ExerciseMedia id="krysshopp" playing /></div>
           <Rows items={PROMISES} />
         </>
       ),
       footer: (
         <>
           <button onClick={() => (replay ? next() : begin(false))} className={primary}>{replay ? 'Nästa' : 'Kom igång'}</button>
+          {onLook && <div className="mt-2"><LookButton onClick={onLook} /></div>}
           {!replay && connected && <button onClick={() => begin(true)} className={quiet}>Jag har redan ett konto</button>}
         </>
       ),

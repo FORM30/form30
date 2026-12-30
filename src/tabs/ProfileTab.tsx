@@ -118,6 +118,8 @@ function BodyFacts({ data }: { data: AppData }) {
 
 interface Props {
   data: AppData;
+  /** Utan konto finns inget eget att ställa in. Då visas bara det som är läsning, och hur appen ser ut och låter. */
+  viewing: boolean;
   onOpenLibrary(): void;
   /** Obesvarad feedback. Alltid 0 för andra än den som ansvarar för gruppen. */
   unread: number;
@@ -127,7 +129,7 @@ interface Props {
   onInboxOpened(): void;
 }
 
-export function ProfileTab({ data, onOpenLibrary, unread, onUnread, inbox, onInboxOpened }: Props) {
+export function ProfileTab({ data, viewing, onOpenLibrary, unread, onUnread, inbox, onInboxOpened }: Props) {
   const [name, setName] = useState(data.name);
   const allowed = usePermission() === 'granted';
   const [sheet, setSheet] = useState<'notiser' | 'ljud' | 'konto' | 'lage' | 'utseende' | 'installera' | 'guide' | 'omstart' | 'feedback' | null>(null);
@@ -150,28 +152,32 @@ export function ProfileTab({ data, onOpenLibrary, unread, onUnread, inbox, onInb
 
   return (
     <div className="space-y-3 wide:columns-2 wide:gap-3 wide:*:break-inside-avoid">
-      <form onSubmit={save} className="card p-4">
-        <label htmlFor="name" className="font-bold">{data.account ? 'Namn i topplistan' : 'Användarnamn'}</label>
-        <div className="mt-2 flex gap-2">
-          <input id="name" value={name} maxLength={40} autoComplete="nickname" onChange={(e) => setName(e.target.value)}
-            placeholder="Visas för Deltagare" className="h-12 min-w-0 flex-1 rounded-2xl bg-field px-4" />
-          <button type="submit" disabled={name.trim() === data.name} className="h-12 rounded-2xl bg-ink px-5 font-semibold text-bg disabled:opacity-35">
-            Spara
-          </button>
-        </div>
-      </form>
+      {!viewing && (
+        <>
+          <form onSubmit={save} className="card p-4">
+            <label htmlFor="name" className="font-bold">{data.account ? 'Namn i topplistan' : 'Användarnamn'}</label>
+            <div className="mt-2 flex gap-2">
+              <input id="name" value={name} maxLength={40} autoComplete="nickname" onChange={(e) => setName(e.target.value)}
+                placeholder="Visas för Deltagare" className="h-12 min-w-0 flex-1 rounded-2xl bg-field px-4" />
+              <button type="submit" disabled={name.trim() === data.name} className="h-12 rounded-2xl bg-ink px-5 font-semibold text-bg disabled:opacity-35">
+                Spara
+              </button>
+            </div>
+          </form>
 
-      <BodyFacts key={data.height === null && data.age === null ? 'tom' : 'ifylld'} data={data} />
+          <BodyFacts key={data.height === null && data.age === null ? 'tom' : 'ifylld'} data={data} />
+        </>
+      )}
 
       <section className="card divide-y divide-line overflow-hidden">
-        <LinkRow icon={CircleUserRound} label="Konto" value={data.account?.user} onClick={() => setSheet('konto')} />
-        <LinkRow icon={Bell} label="Notiser" value={data.push.on && allowed ? 'På' : 'Av'} onClick={() => setSheet('notiser')} />
+        {!viewing && <LinkRow icon={CircleUserRound} label="Konto" value={data.account?.user} onClick={() => setSheet('konto')} />}
+        {!viewing && <LinkRow icon={Bell} label="Notiser" value={data.push.on && allowed ? 'På' : 'Av'} onClick={() => setSheet('notiser')} />}
         <LinkRow icon={Volume2} label="Ljud och pass" onClick={() => setSheet('ljud')} />
         <LinkRow icon={UserRound} label="Träningsläge" value={data.mode === 'vuxen' ? 'Vuxen (15 min)' : 'Barn (10 min)'} onClick={() => setSheet('lage')} />
         <LinkRow icon={SunMoon} label="Utseende" value={data.theme === 'morkt' ? 'Mörkt' : 'Ljust'} onClick={() => setSheet('utseende')} />
         {!PREVIEW && !isInstalled() && <LinkRow icon={Smartphone} label={`Lägg till på ${homeScreen}`} onClick={() => setSheet('installera')} />}
         <LinkRow icon={BookOpen} label="Välkomstguide" onClick={() => setSheet('guide')} />
-        <LinkRow icon={RotateCcw} label="Börja om" value="Nollställer bara dig" onClick={() => setSheet('omstart')} />
+        {!viewing && <LinkRow icon={RotateCcw} label="Börja om" value="Nollställer bara dig" onClick={() => setSheet('omstart')} />}
         <LinkRow icon={Library} label={`Övningsbibliotek (${EXERCISES.length})`} onClick={onOpenLibrary} />
       </section>
 
@@ -195,9 +201,11 @@ export function ProfileTab({ data, onOpenLibrary, unread, onUnread, inbox, onInb
       {sheet === 'installera' && <InstallGuide onClose={close} />}
 
       <h2 className="pt-2 font-bold wide:break-after-avoid">Regler &amp; FAQ</h2>
-      <section className="card overflow-hidden">
-        <LinkRow icon={MessageSquare} label="Lämna feedback" value={unread ? `${unread} att läsa` : undefined} onClick={() => setSheet('feedback')} />
-      </section>
+      {!viewing && (
+        <section className="card overflow-hidden">
+          <LinkRow icon={MessageSquare} label="Lämna feedback" value={unread ? `${unread} att läsa` : undefined} onClick={() => setSheet('feedback')} />
+        </section>
+      )}
       <Accordion items={FAQ} />
 
       <p className="text-center text-[11px] text-muted">Version {__BUILD__}</p>

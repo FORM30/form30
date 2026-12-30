@@ -86,9 +86,10 @@ export async function syncNow(): Promise<void> {
       published = await adapter.publish(row).then(() => true, () => false);
       if (published) sent = signature;
     }
-    set({ rows: await adapter.list(), status: published ? 'synkad' : 'fel', updatedAt: new Date() });
+    // Utan konto är listan dold, även i visningsläget. Då hämtas den inte heller.
+    set({ rows: account ? await adapter.list() : [], status: published ? 'synkad' : 'fel', updatedAt: new Date() });
     // Hejarop är en bekvämlighet: listan gäller även om de inte gick att hämta.
-    if (row.name) set({ cheers: await adapter.cheers().catch(() => state.cheers) });
+    if (row.name && account) set({ cheers: await adapter.cheers().catch(() => state.cheers) });
   } catch {
     set({ status: 'fel' });
   } finally {

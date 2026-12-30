@@ -1807,3 +1807,42 @@ describe('två fönster på samma telefon', () => {
     expect((await open()).getData()).toMatchObject({ voice: false, beeps: false, days: { [today]: { steps: 5000 } } });
   });
 });
+
+describe('Visningsläget', () => {
+  it('visar samma exempel vilken dag det än är, räknat med samma regler som riktiga resultat', async () => {
+    const { exampleData } = await import('../src/data/example');
+    for (const today of ['2026-12-30', '2027-01-04', '2027-01-20', '2027-03-28', '2028-02-29']) {
+      const data = exampleData(today);
+      const season = computeSeason(data, today);
+      expect([today, season.today, season.points, season.passes, season.streak]).toEqual([today, 17, 2245, 15, 7]);
+      expect(season.days.filter((d) => d.day < 17 && !d.done).map((d) => d.day)).toEqual([9]);
+      expect(TEST_ORDER.every((i) => improvement(data.fitness, 15, i)! > 0)).toBe(true);
+      expect(earnedMedals(computeStats(data, today)).length).toBeGreaterThan(5);
+      expect(bodySeries(data, 'bmi').length).toBe(5);
+    }
+  });
+  it('lagrar inget av exemplet', async () => {
+    const { exampleData } = await import('../src/data/example');
+    const before = localStorage.getItem('form30:v1');
+    exampleData('2026-12-30');
+    expect(localStorage.getItem('form30:v1')).toBe(before);
+    expect(lib.getData().name).not.toBe('Exempel');
+  });
+  it('frågar om konto bara när läget är på', async () => {
+    const { needsAccount, startViewing, stopViewing } = await import('../src/utils/viewing');
+    expect(needsAccount()).toBe(false);
+    startViewing();
+    expect(needsAccount()).toBe(true);
+    stopViewing();
+    expect(needsAccount()).toBe(false);
+  });
+  it('har spärren på allt som sparar från flikarna som går att öppna utan konto', () => {
+    const file = (name: string) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+    // Antal ställen per fil. Kommer det en ny knapp som sparar ska den ha spärren, och då höjs siffran här.
+    for (const [name, count] of [['App.tsx', 1], ['tabs/TrainTab.tsx', 1], ['tabs/ScheduleTab.tsx', 1], ['tabs/ProgressTab.tsx', 1], ['components/StepsForm.tsx', 1],
+      ['components/TrainingSheet.tsx', 2], ['components/BodyLog.tsx', 2]] as const) {
+      expect([name, file(name).split('needsAccount()').length - 1 - (name === 'App.tsx' ? 1 : 0)]).toEqual([name, count]);
+    }
+    expect(file('sync/sync.ts')).toContain('account ? await adapter.list() : []');
+  });
+});

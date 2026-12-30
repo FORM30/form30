@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { actions } from '../state/store';
 import { formatDate } from '../logic/date';
 import { stepPoints } from '../logic/scoring';
+import { needsAccount } from '../utils/viewing';
 import { askConfirm, showMessage, showSaved } from './overlays';
 
 interface Props {
@@ -55,7 +56,7 @@ export function StepsForm({ date, logged, label, focus = false }: Props) {
 
   const save = (event: FormEvent) => {
     event.preventDefault();
-    if (!date || value === '') return;
+    if (!date || value === '' || needsAccount()) return;
     setEditing(false);
     input.current?.blur();
     if (Number(value) === logged) return;

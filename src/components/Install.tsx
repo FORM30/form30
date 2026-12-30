@@ -6,6 +6,7 @@ import { APP_LINK, failedToOpen, HAVE_APP, homeScreen, insideApp, install, isApp
 import { OutsideButton, OutsideHelp } from './OpenOutside';
 import { askConfirm } from './overlays';
 import { Sheet } from './Sheet';
+import { LookButton } from './Viewing';
 
 /** Text, hjälp om det inte syns och ikonen som den ser ut på telefonen. */
 interface Step { text: string; help?: string; icon?: LucideIcon; state?: 'nu' | 'klar' }
@@ -137,9 +138,11 @@ function Steps({ items }: { items: Step[] }) {
   );
 }
 
-/** Första sidan när länken öppnas på en telefon. onStay: fortsätter i webbläsaren. */
-export function InstallPage({ onStay }: { onStay(): void }) {
+/** Första sidan när länken öppnas på en telefon. onStay: fortsätter i webbläsaren. onLook: tittar runt utan konto. */
+export function InstallPage({ onStay, onLook }: { onStay(): void; onLook?(): void }) {
   const { title, intro, text, steps, note, button, working } = useView();
+  /** Den som redan har installerat ska öppna appen. */
+  const { installed } = useInstall();
   /** På iPhone sparar appen på hemskärmen för sig, skild från webbläsaren. På Android är de samma. */
   const stay = async () => {
     const ok = !isApple || await askConfirm({
@@ -170,6 +173,7 @@ export function InstallPage({ onStay }: { onStay(): void }) {
       <div className="safe-bottom px-4 pt-2">
         <div className="relative mx-auto w-full max-w-[460px]">
           {button}
+          {onLook && !installed && !failedToOpen && <div className="mt-2"><LookButton onClick={onLook} /></div>}
           <button onClick={() => void stay()} className={quiet}>Fortsätt här i webbläsaren</button>
           {pointer && <ArrowDown aria-hidden size={26} strokeWidth={2} className={`pointer-events-none text-accent motion-safe:animate-bounce ${pointer.startsWith('right') ? `absolute bottom-1 ${pointer}` : 'mx-auto'}`} />}
         </div>

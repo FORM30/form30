@@ -11,6 +11,7 @@ import { InfoButton } from '../components/InfoButton';
 import { askConfirm, showSaved } from '../components/overlays';
 import { testResult } from '../logic/fitness';
 import { clearDrafts } from '../utils/drafts';
+import { needsAccount } from '../utils/viewing';
 import { StepsForm } from '../components/StepsForm';
 import { movedTest, testFacts, workoutFacts } from '../components/PassSheet';
 
@@ -160,7 +161,7 @@ function DayCard({ data, season, day, nav }: Props & { day: DayState }) {
         </button>
         {reached && !day.done && !day.before && (
           <div className="relative">
-            <button onClick={() => { actions.toggleSick(day.date); showSaved(); }} className={`${button} bg-field px-12`}>
+            <button onClick={() => { if (needsAccount()) return; actions.toggleSick(day.date); showSaved(); }} className={`${button} bg-field px-12`}>
               <Thermometer size={16} strokeWidth={1.75} /> {day.sick ? 'Ta bort sjukdag' : 'Sjukdag'}
             </button>
             <div className="absolute inset-y-0 right-3 flex items-center"><InfoButton topic="sjuk" /></div>

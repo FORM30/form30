@@ -12,11 +12,13 @@ import { computeStats, timeline, extraSessions } from '../logic/stats';
 import { weeklyStepAverages } from '../logic/steps';
 import { MedalGrid } from '../components/Medals';
 import { Statistics } from '../components/Statistics';
+import { ExampleNote } from '../components/Viewing';
 import { BodyLog } from '../components/BodyLog';
 import { bodyLogVisible } from '../logic/body';
 import { finishedSeasons } from '../logic/diploma';
 import { renderReport } from '../utils/report';
 import { saveFile } from '../utils/download';
+import { needsAccount } from '../utils/viewing';
 import { showMessage } from '../components/overlays';
 
 const SUBTABS = ['Översikt', 'Utmärkelser', 'Fystest'] as const;
@@ -25,6 +27,8 @@ interface Props {
   data: AppData;
   season: SeasonState;
   nav: Nav;
+  /** Uppgifterna är påhittade och visas i visningsläget. */
+  example?: boolean;
 }
 
 export function ProgressTab(props: Props) {
@@ -39,6 +43,7 @@ export function ProgressTab(props: Props) {
           </button>
         ))}
       </div>
+      {props.example && <ExampleNote />}
       {sub === 'Översikt' && <Overview {...props} />}
       {sub === 'Utmärkelser' && <MedalGrid stats={computeStats(props.data, todayKey())} />}
       {sub === 'Fystest' && <><Tests {...props} /><History data={props.data} /></>}
@@ -48,6 +53,7 @@ export function ProgressTab(props: Props) {
 
 function Overview({ data, season, nav }: Props) {
   const exportReport = async () => {
+    if (needsAccount()) return;
     try {
       const blob = await renderReport(data, season);
       if (!(await saveFile(`fysstark-rapport-sasong-${data.season}.png`, blob, { share: true }))) {

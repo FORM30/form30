@@ -84,6 +84,19 @@ under Deltagare delar därför `?fysstark`, som öppnar samma app men alltid få
 `og:url`, för då används den sparade. Har bilden bytts kan den gamla rensas på
 developers.facebook.com/tools/debug med Scrape Again. Texten i inbjudan står i `src/utils/invite.ts`.
 
+## Visningsläge
+
+Den som har fått länken kan titta runt i appen utan konto. Knappen "Titta runt först" finns på installationssidan, på sidan
+som visas inne i Messenger och i välkomstguiden. `src/utils/viewing.ts` håller reda på läget, som gäller fliken i webbläsaren
+(`form30:visning` i sessionStorage). `src/components/Viewing.tsx` har raden längst ner, frågan om konto och det som visas i
+stället för topplistan. Den som har ett konto berörs aldrig.
+
+- Allt som sparar eller startar något kontrollerar först `needsAccount()`. Nya knappar av det slaget ska göra det också.
+- Topplistan och veckomålet är dolda och hämtas inte heller till telefonen utan konto (`syncNow` i `src/sync/sync.ts`).
+- Utveckling visar ett påhittat exempel (`src/data/example.ts`). Det skickas bara till fliken och hamnar aldrig i lagringen.
+- "Skapa konto" leder till första sidan: installationen i en telefons webbläsare, vägen till Safari eller Chrome inne i
+  Messenger och annars direkt till formuläret.
+
 ## Appikonen
 
 Ikonen ritas i `public/icon.svg`. `icon-192.png`, `icon-512.png` och `apple-touch-icon.png` (180) är samma bild.
