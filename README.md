@@ -39,8 +39,13 @@ delningsbilden. Allt annat i appen utgår från adressen den är öppnad på.
 En telefon ser adresserna som två olika appar. Den som vill byta installerar från den nya, loggar in med sitt konto och
 tar sedan bort den gamla. Annars kommer notiserna dubbelt.
 
-Domänen är köpt hos Strato och pekar på GitHub Pages: A `185.199.108.153` och AAAA `2606:50c0:8000::153`. Den ska vara
-angiven i repots Settings, Pages, innan den pekar dit. Sidan är dold för sökmotorer med `noindex` i `index.html`.
+Knappen Bjud in delar alltid `https://fysstark.se/`, även från den första adressen (`src/utils/invite.ts`).
+
+Domänen är köpt hos Strato och pekar på GitHub Pages sedan den 30 december 2026: A `185.199.108.153`, AAAA
+`2606:50c0:8000::153` och `www` som CNAME till `form30.github.io`. Filen `CNAME` i repot `FORM30/fysstark` talar om för
+GitHub vilken domän som gäller och får inte tas bort. GitHub förnyar certifikatet av sig självt, för både namnet med och
+utan www. Efter en ändring av posterna kan ett nytt behöva begäras: ta bort `CNAME`, lägg in, vänta på bygget och lägg
+tillbaka den. Sidan är dold för sökmotorer med `noindex` i `index.html`.
 
 ## Databas (konton, topplista och hejarop)
 
