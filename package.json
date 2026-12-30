@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:preview": "vite build --mode preview",
     "release": "npm run build && rm -rf docs && cp -r dist docs && touch docs/.nojekyll",
+    "release:fysstark": "node scripts/fysstark.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },

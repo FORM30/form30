@@ -7,7 +7,8 @@ Appen hette tidigare FORM 30. Adressen, repot, databasen och lagringen heter for
 - Språket i appen är korrekt, saklig svenska. Inga emojis. Endast tunna linjeikoner.
 - Kör `npm test` och `npm run build` efter ändringar.
 - Ändringar i databasen och i sparade uppgifter ska fungera för telefoner med en äldre version. Se "Uppdatera utan att störa deltagarna" i README.
-- Lägg ut en ny version: `npm test`, `npm run release`, lägg in i repot. Byt aldrig adress eller VAPID-nycklar.
+- Appen ligger på två adresser med samma databas: `https://form30.github.io/form30/` (det här repot) och `https://fysstark.se/` (repot `FORM30/fysstark`, bara färdigbyggda filer). Båda ska alltid ha samma version.
+- Lägg ut en ny version: `npm test`, `npm run release`, `npm run release:fysstark -- <klon av FORM30/fysstark>`, lägg in i båda repona. Byt aldrig adress eller VAPID-nycklar.
 - Lösenord och återställningskod får aldrig skickas till databasen eller loggas.
 - Fält i `AppData` slås ihop mellan enheter. Nya listor ska ha poster med `id`.
 

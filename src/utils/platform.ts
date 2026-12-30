@@ -13,9 +13,12 @@ export const isAndroid = /Android/.test(agent) || (!!agent && hiddenAndroid(agen
 export const isPhone = isApple || isAndroid;
 /** Som platsen heter på telefonen. */
 export const homeScreen = isAndroid ? 'startskärmen' : 'hemskärmen';
-/** Appen bytte namn den 29 december 2026. På iPhone står det gamla namnet kvar under ikonen tills appen läggs till på nytt. */
-export const OLD_NAME = 'Den kan ha kvar sitt gamla namn, FORM 30.';
-export const HAVE_APP = `Har du redan appen? Öppna den från hemskärmen. ${OLD_NAME}`;
+/**
+ * Appen bytte namn den 29 december 2026. På iPhone står det gamla namnet kvar under ikonen tills appen läggs till på nytt.
+ * Den som installerar från fysstark.se har aldrig haft det gamla namnet.
+ */
+export const OLD_NAME = typeof location !== 'undefined' && location.hostname === 'fysstark.se' ? '' : ' Den kan ha kvar sitt gamla namn, FORM 30.';
+export const HAVE_APP = `Har du redan appen? Öppna den från hemskärmen.${OLD_NAME}`;
 
 export const isInstalled = (): boolean =>
   matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;

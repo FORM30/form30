@@ -72,14 +72,14 @@ function useView(): View {
     return {
       title: 'Öppna appen från startskärmen', text: 'Webbläsaren kunde inte öppna den åt dig.',
       steps: [
-        { text: 'Gå till startskärmen och tryck på Fysstark.', help: `${FIND} ${OLD_NAME}` },
+        { text: 'Gå till startskärmen och tryck på Fysstark.', help: `${FIND}${OLD_NAME}` },
         { text: 'Går det inte?', help: 'Tryck på de tre prickarna i Chrome och välj Öppna Fysstark. Är appen nyss installerad kan den behöva en minut till.', icon: EllipsisVertical },
       ],
     };
   }
   const nextTime = `Nästa gång öppnar du den från startskärmen. ${FIND}`;
   if (installed === 'redan') {
-    return { title: 'Appen finns på telefonen', text: 'Öppna den i stället för webbsidan.', steps: [{ text: 'Tryck på Öppna Fysstark.', help: `${nextTime} ${OLD_NAME}`, state: 'nu' }], button: open };
+    return { title: 'Appen finns på telefonen', text: 'Öppna den i stället för webbsidan.', steps: [{ text: 'Tryck på Öppna Fysstark.', help: `${nextTime}${OLD_NAME}`, state: 'nu' }], button: open };
   }
   if (installed) {
     return {

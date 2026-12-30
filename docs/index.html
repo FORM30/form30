@@ -10,6 +10,8 @@
     <meta name="apple-mobile-web-app-title" content="Fysstark" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="description" content="30 dagar med korta pass hemma. 15 minuter om dagen, utan utrustning. Samla poäng och följ varandra i topplistan." />
+    <!-- Dold för sökmotorer så länge vem som helst som hittar sidan kan skapa ett konto. -->
+    <meta name="robots" content="noindex" />
     <!-- Förhandsvisningen när länken delas. Bilden ligger i public/media/dela.png. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Fysstark" />
@@ -25,6 +27,8 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png?3" />
     <script>
+      // Installation och notiser kräver en säker anslutning.
+      if (location.protocol === 'http:' && location.hostname === 'fysstark.se') location.replace('https:' + location.href.slice(5));
       try {
         if (JSON.parse(localStorage.getItem('form30:v1') || '{}').theme === 'morkt') {
           document.documentElement.dataset.appearance = 'morkt';
@@ -35,7 +39,7 @@
         document.querySelector('link[rel="manifest"]')?.setAttribute('href', './manifest-platta.webmanifest');
       }
     </script>
-    <script type="module" crossorigin src="./assets/index-Bb86c55O.js"></script>
+    <script type="module" crossorigin src="./assets/index-C7SLaI0o.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-Bt2ttBGq.css">
   </head>
   <body>

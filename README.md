@@ -25,6 +25,23 @@ sätt: ändra, kör `npm test` och `npm run release`, lägg in i repot. Adressen
 
 Repot är publikt men innehåller inga hemligheter och inga uppgifter om deltagarna.
 
+### Två adresser
+
+Appen ligger på två adresser med samma databas. Konton och topplista är gemensamma.
+
+- `https://form30.github.io/form30/` är den första adressen. Den ligger i det här repot, i `docs/`.
+- `https://fysstark.se/` är den egna adressen. Den ligger i repot `FORM30/fysstark`, som bara har färdigbyggda filer.
+
+Lägg alltid ut samma version på båda. Kör `npm run release:fysstark -- <mapp med klonen>` efter `npm run release` och
+lägg in ändringen i båda repona. `scripts/fysstark.mjs` kopierar `docs/` och byter adressen i manifesten och i
+delningsbilden. Allt annat i appen utgår från adressen den är öppnad på.
+
+En telefon ser adresserna som två olika appar. Den som vill byta installerar från den nya, loggar in med sitt konto och
+tar sedan bort den gamla. Annars kommer notiserna dubbelt.
+
+Domänen är köpt hos Strato och pekar på GitHub Pages: A `185.199.108.153` och AAAA `2606:50c0:8000::153`. Den ska vara
+angiven i repots Settings, Pages, innan den pekar dit. Sidan är dold för sökmotorer med `noindex` i `index.html`.
+
 ## Databas (konton, topplista och hejarop)
 
 1. Skapa ett projekt på supabase.com.
