@@ -1,6 +1,6 @@
 /* Konto och synk mellan enheter. Allt krypteras i telefonen innan det skickas. */
 import { useSyncExternalStore } from 'react';
-import type { AppData } from '../types';
+import type { Account, AppData } from '../types';
 import { actions, getData, subscribe } from '../state/store';
 import { decrypt, encrypt, newCode, parse, serialize, storageKey } from '../logic/backup';
 import { derive, loginName, newSalt, typedName } from '../logic/account';
@@ -149,7 +149,7 @@ export async function createAccount(name: string, password: string): Promise<Sig
     if (result !== 'klar') return result;
     setBase(text);
     actions.setName(name);
-    actions.setAccount({ user: loginName(name), code, rev: 1, savedAt: new Date().toISOString() });
+    actions.setAccount({ user: loginName(name), code, rev: 1, savedAt: new Date().toISOString(), password, salt });
     set('sparad');
     return 'klar';
   } catch {
@@ -157,13 +157,15 @@ export async function createAccount(name: string, password: string): Promise<Sig
   }
 }
 
-async function open(user: string, code: string): Promise<LoginResult> {
+type Secret = Pick<Account, 'password' | 'salt'>;
+
+async function open(user: string, code: string, secret: Secret): Promise<LoginResult> {
   const row = await rpc<Stored | null>('form30_backup_load', { p_key: await storageKey(code), p_known: 0 });
   const text = row?.payload && await decrypt(row.payload, code);
   const data = text && parse(text);
   if (!row || !data) return 'saknas';
   setBase(text);
-  actions.restore(data, { user, code, rev: row.rev, savedAt: new Date().toISOString() });
+  actions.restore(data, { user, code, rev: row.rev, savedAt: new Date().toISOString(), ...secret });
   await syncRound();
   set('sparad');
   return 'klar';
@@ -176,26 +178,37 @@ export async function login(name: string, password: string): Promise<LoginResult
     if (!salt) return 'saknas';
     const { proof, key } = await derive(password, salt);
     const reply = await rpc<{ status: 'klar' | 'losenord' | 'last'; wrapped?: string }>('form30_account_login', { p_user: user, p_proof: proof });
-    return reply.wrapped ? await open(typedName(name), await decrypt(reply.wrapped, key)) : reply.status;
+    return reply.wrapped ? await open(typedName(name), await decrypt(reply.wrapped, key), { password, salt }) : reply.status;
   } catch {
     return 'fel';
   }
 }
 
 /** Kräver återställningskoden, som även ligger sparad i en inloggad telefon. */
-export async function setPassword(code: string, password: string): Promise<string | null> {
+export async function setPassword(code: string, password: string): Promise<{ user: string; salt: string } | null> {
   const salt = newSalt();
   const { proof, key } = await derive(password, salt);
-  return rpc<string | null>('form30_account_password', {
+  const user = await rpc<string | null>('form30_account_password', {
     p_key: await storageKey(code), p_proof: proof, p_salt: salt, p_wrapped: await encrypt(code, key),
   });
+  if (!user) return null;
+  if (getData().account?.code === code) actions.rememberPassword({ password, salt });
+  return { user, salt };
+}
+
+/** Har lösenordet bytts på en annan enhet glöms det här, så att ögat aldrig visar ett gammalt. */
+export async function checkPassword(): Promise<void> {
+  const { account } = getData();
+  if (!connected || !account?.password) return;
+  const salt = await rpc<string | null>('form30_account_salt', { p_user: loginName(account.user) }).catch(() => null);
+  if (salt && salt !== account.salt && getData().account?.salt === account.salt) actions.rememberPassword({});
 }
 
 /** Glömt lösenord: koden ger ett nytt lösenord och loggar in. */
 export async function recover(code: string, password: string): Promise<LoginResult> {
   try {
-    const user = await setPassword(code, password);
-    return user ? await open(user, code) : 'saknas';
+    const changed = await setPassword(code, password);
+    return changed ? await open(changed.user, code, { password, salt: changed.salt }) : 'saknas';
   } catch {
     return 'fel';
   }

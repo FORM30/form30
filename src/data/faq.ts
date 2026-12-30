@@ -98,7 +98,7 @@ export const FAQ: FaqItem[] = [
     'Poäng, steg, streak, extra träning, utmärkelser och egna alternativ ligger kvar. Topplistan fortsätter som vanligt, vecka för vecka.',
     'Från säsong 2 har alla vanliga pass **40 sekunders arbete och 20 sekunders vila** redan från dag 1.',
     'När dag 30 är genomförd eller har passerat får du ett **diplom** med poäng, utmärkelser och förändring i fystestet. Det finns kvar under Utveckling.',
-    'Den som ansvarar för gruppen kan välja **ny start för alla**. Då nollställs allt som är loggat och alla får samma dag 1. Konto, namn och inställningar ligger kvar.',
+    'Den som ansvarar för gruppen kan välja **ny start för alla**. Då nollställs allt som är loggat och alla får samma dag 1. Konto, namn och inställningar ligger kvar. Är du ny och har redan den startdagen behåller du ditt.',
     'Vill du själv starta om väljer du **Börja om** under Profil och vilket datum som är dag 1. Konto, namn och inställningar ligger kvar, och de andra påverkas inte. **Radera kontot** finns under Profil, Konto. Inget av dem kan ångras.',
   ] },
   { icon: 'kopia', title: 'Konto & så sparas dina uppgifter', body: [
@@ -106,7 +106,8 @@ export const FAQ: FaqItem[] = [
     'Allt sparas direkt i telefonen, även **utan nät**, och skickas till kontot så snart det finns uppkoppling.',
     '**Ny telefon eller rensad webbläsare:** öppna länken och logga in. Då hämtas allt.',
     'Du kan vara inloggad på **flera enheter** samtidigt. Ändringarna slås ihop.',
-    '**Glömt lösenordet?** Välj ett nytt med din **återställningskod**. Den visas när kontot skapas, går att spara som bild och finns under Profil, Konto. Är du inloggad på en annan enhet kan du byta lösenord där.',
+    'Ditt **lösenord** visas som asterisker under Profil, Konto. Tryck på **ögat** för att se det. Det sparas bara i telefonen, och bara när du skapar kontot, loggar in eller byter lösenord där. Den som har din upplåsta telefon kan alltså se det.',
+    '**Glömt lösenordet?** Välj ett nytt med din **återställningskod**. Den visas när kontot skapas, går att spara som bild och finns under Profil, Konto. Är du inloggad på en annan enhet kan du visa eller byta lösenordet där.',
     'Uppgifterna **krypteras** i telefonen innan de skickas. Ingen annan kan läsa vikt, midjemått, längd, ålder eller fystest. Den som ansvarar för gruppen ser när du senast använde appen och hur ofta, och kan radera ett konto, men inte läsa det.',
     'Topplistan får bara namn, poäng, pass, streak, steg, antal utmärkelser och bidrag till veckomålet.',
     'Nya versioner av appen hämtas av sig själva. Dina uppgifter påverkas inte och länken är alltid densamma.',

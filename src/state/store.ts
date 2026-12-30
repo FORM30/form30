@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import type { Account, AppData, BodyEntry, Mode, PushSettings, SeasonSummary, TestDay, TestRef, Theme } from '../types';
 import { addDays, diffDays, todayKey } from '../logic/date';
 import { testDate } from '../logic/fitness';
-import { PROGRAM_DAYS } from '../logic/program';
-import { asSeason, computeSeason } from '../logic/scoring';
+import { PROGRAM_DAYS, suggestedStart } from '../logic/program';
+import { ADVANCE_DAYS, asSeason, computeSeason } from '../logic/scoring';
 import { merge } from '../logic/merge';
 import { withTypedUser } from '../logic/account';
 
@@ -26,7 +26,7 @@ export function defaultData(identity?: Pick<AppData, 'deviceId' | 'secret'>): Ap
     voice: true,
     beeps: true,
     warmup: true,
-    startDate: todayKey(),
+    startDate: suggestedStart(),
     season: 1,
     days: {},
     fitness: {},
@@ -202,6 +202,9 @@ export const actions = {
   markWelcomeSeen: () => update((d) => ({ ...d, seenWelcome: true })),
   /** Utan konto visas välkomstguiden igen. */
   setAccount: (account: Account | null) => update((d) => withTypedUser({ ...d, account, seenWelcome: !!account && d.seenWelcome })),
+  /** Lösenordet stannar i telefonen. Utan värden går det inte att visa. */
+  rememberPassword: ({ password, salt }: Pick<Account, 'password' | 'salt'>) =>
+    update((d) => (d.account ? { ...d, account: { ...d.account, password, salt } } : d)),
   markSaved: (rev: number) => update((d) => (d.account ? { ...d, account: { ...d.account, rev, savedAt: new Date().toISOString() } } : d)),
   /** Byter ut allt mot en kopia. Notiser måste slås på igen på en ny telefon. */
   restore: (copy: Partial<AppData>, account: Account | null) => {
@@ -214,13 +217,23 @@ export const actions = {
   },
   setEasier: (ids: string[], on: boolean) =>
     update((d) => ({ ...d, easier: on ? [...new Set([...d.easier, ...ids])] : d.easier.filter((id) => !ids.includes(id)) })),
-  /** Gemensam omstart: alla får samma startdag. */
-  applyRound: (round: number, startDate: string) => {
-    if (getData().round >= round) return;
+  /** Gemensam omstart: alla får samma startdag. Ger false om inget behövde nollställas. */
+  applyRound: (round: number, startDate: string): boolean => {
+    const { round: known, seenWelcome, startDate: own, season, days, fitness } = getData();
+    if (known >= round) return false;
+    // Den som redan har samma dag 1 behåller sitt, till exempel ett fystest som är gjort i förväg. Inget äldre följer med.
+    const inAdvance = addDays(startDate, -ADVANCE_DAYS);
+    const older = Object.keys(days).some((date) => date < startDate)
+      || Object.values(fitness).some(({ savedAt }) => todayKey(new Date(savedAt)) < inAdvance);
+    if (seenWelcome && own === startDate && season === 1 && !older) {
+      update((d) => ({ ...d, round }));
+      return false;
+    }
     restored++;
-    // Den som inte har börjat än får dagens datum om den gemensamma starten redan har varit.
-    update((d) => ({ ...emptied(d), round, startDate: !d.seenWelcome && startDate < todayKey() ? todayKey() : startDate }));
+    // Den som inte har börjat än får den förvalda startdagen om den gemensamma starten redan har varit.
+    update((d) => ({ ...emptied(d), round, startDate: !d.seenWelcome && startDate < todayKey() ? suggestedStart() : startDate }));
     actions.continueSeason(todayKey());
+    return true;
   },
   /** Egen omstart. Gäller bara den här personen, på alla dennes enheter. */
   startOver: (startDate: string) => {
@@ -252,6 +265,10 @@ export const actions = {
   setBeeps: (beeps: boolean) => update((d) => ({ ...d, beeps })),
   /** Högst 29 dagar bakåt, så att omgången fortfarande pågår. */
   setStartDate: (startDate: string) => update((d) => (startDate >= earliestStart() ? { ...d, startDate } : d)),
+  /** Den som inte har börjat får den förvalda startdagen, även om länken öppnades första gången för flera dagar sedan. */
+  suggestStart: () => update((d) => (
+    d.seenWelcome || d.startDate >= suggestedStart() || d.history.length > 0 || Object.keys(d.days).length > 0 || Object.keys(d.fitness).length > 0
+      ? d : { ...d, startDate: suggestedStart() })),
   setReminderTime: (reminderTime: string) => update((d) => ({ ...d, reminderTime })),
 
   saveSteps: (date: string, steps: number) => update((d) => recount(patchDay(d, date, { steps }), date)),

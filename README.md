@@ -147,7 +147,12 @@ Har en uppgift i telefonen fel form ersätts bara den, av `read` i `src/state/st
 
 Det första kontot som skapas ansvarar för gruppen och ser "Ny start för alla" under Profil,
 Konto. Topplistan nollställs direkt i databasen (`form30_restart`). Varje telefon nollställer
-sig själv nästa gång den har nät (`src/sync/round.ts`) och behåller konto och inställningar.
+sig själv nästa gång den har nät (`src/sync/round.ts`) och behåller konto och inställningar. Den som redan har samma
+dag 1, och inget loggat före den, behåller sitt. Annars skulle ett fystest som gjorts i förväg försvinna.
+
+Nya deltagare får gruppens dag 1 förvald (`GROUP_START` i `src/logic/program.ts`) fram till den dagen, och därefter
+dagens datum. Det gäller även den som öppnade länken tidigare utan att skapa konto (`suggestStart`). Samma datum är
+förvalt i Börja om och Ny start för alla. En kommande start i databasen går före.
 Byt ansvarig i tabellen `form30_accounts`, kolumnen `leader`.
 
 ## Radera en deltagare
@@ -208,8 +213,12 @@ räknas ett bevis för databasen och en nyckel som låser upp kontots återstäl
 Ingen, inte heller den som sköter databasen, kan läsa dem eller återskapa en kod.
 
 Användarnamnet visas som det skrevs, men databasen har det med små bokstäver (`loginName`), så att det inte spelar
-någon roll vid inloggning. Ögat i lösenordsfälten (`PasswordInput.tsx`) visar bara det man skriver just då. Lösenordet
-sparas ingenstans. Den som är inloggad kan alltid välja ett nytt under Profil, Konto.
+någon roll vid inloggning. Ögat i lösenordsfälten (`PasswordInput.tsx`) visar det man skriver just då.
+
+Under Profil, Konto, visas det nuvarande lösenordet som asterisker, och ögat visar det. Därför sparas det i telefonen
+(`account.password`) vid nytt konto, inloggning och byte. `account` ingår aldrig i kontots kopia, i filen eller i
+topplistan. Har lösenordet bytts på en annan enhet skiljer sig saltet från databasens, och då glöms det här
+(`checkPassword`). Den som loggade in före den versionen byter lösenord en gång för att kunna visa det.
 
 Telefonen sparar alltid lokalt först. Varje kopia har ett versionsnummer. Har en annan enhet
 hunnit före hämtas den versionen, ändringarna slås ihop (`src/logic/merge.ts`) och sparas igen.

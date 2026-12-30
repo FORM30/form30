@@ -152,4 +152,8 @@ export interface Account {
   /** Den senaste version av kopian som den här enheten har sett. */
   rev: number;
   savedAt: string;
+  /** Visas med ögat under Konto. Finns bara i telefonen, efter inloggning, nytt konto eller byte här. */
+  password?: string;
+  /** Lösenordets salt. Har databasen ett annat är lösenordet bytt på en annan enhet. */
+  salt?: string;
 }

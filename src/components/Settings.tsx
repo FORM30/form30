@@ -1,12 +1,13 @@
 /* Undersidorna i Profil: notiser, ljud och pass och konto. */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ChevronRight, Copy, Download, ImageDown, Trash2, Upload, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Copy, Download, Eye, EyeOff, ImageDown, Trash2, Upload, type LucideIcon } from 'lucide-react';
 import { actions, useAppData } from '../state/store';
 import { checkSignup } from '../logic/account';
 import { formatCode, parse, serialize } from '../logic/backup';
 import { formatDate, todayKey } from '../logic/date';
+import { suggestedStart } from '../logic/program';
 import { isLeader, restartAll } from '../sync/round';
-import { deleteAccount, importCopy, logout, setPassword, useAccountStatus } from '../sync/account';
+import { checkPassword, deleteAccount, importCopy, logout, setPassword, useAccountStatus } from '../sync/account';
 import { listMembers, removeMember, type Member } from '../sync/members';
 import { signal, speak, unlockAudio } from '../utils/audio';
 import { saveFile } from '../utils/download';
@@ -180,7 +181,7 @@ export function RecoveryCode({ user, code, hint = '' }: { user: string; code: st
 
 /** Egen omstart. De andra deltagarna påverkas inte. */
 export function StartOver({ onClose }: { onClose(): void }) {
-  const [start, setStart] = useState(todayKey);
+  const [start, setStart] = useState(suggestedStart);
   const restart = async () => {
     const ok = await askConfirm({
       title: 'Börja om?',
@@ -208,12 +209,12 @@ export function StartOver({ onClose }: { onClose(): void }) {
 
 /** Visas bara för den som ansvarar för gruppen. */
 function RestartAll() {
-  const [start, setStart] = useState(todayKey);
+  const [start, setStart] = useState(suggestedStart);
   const [working, setWorking] = useState(false);
   const restart = async () => {
     const ok = await askConfirm({
       title: 'Nollställa för alla?',
-      body: `Alla deltagare börjar om med dag 1 den ${formatDate(start)}. Pass, steg, poäng, fystest, utmärkelser och vikt raderas. Det går inte att ångra.`,
+      body: `Alla deltagare börjar om med dag 1 den ${formatDate(start)}. Pass, steg, poäng, fystest, utmärkelser och vikt raderas, utom för nya deltagare som redan har den startdagen. Det går inte att ångra.`,
       action: 'Nollställ',
     });
     if (!ok) return;
@@ -224,7 +225,7 @@ function RestartAll() {
   return (
     <section className="card mt-3 p-4">
       <h3 className="font-bold">Ny start för alla</h3>
-      <p className="mt-1 text-sm text-muted">Nollställer allt som är loggat, för alla deltagare. Konton, namn och inställningar ligger kvar. Bara du ser det här valet.</p>
+      <p className="mt-1 text-sm text-muted">Nollställer allt som är loggat, för alla deltagare. Konton, namn och inställningar ligger kvar. Nya deltagare som redan har samma dag 1 behåller sitt. Bara du ser det här valet.</p>
       <label htmlFor="restart" className="mt-3 block text-sm font-semibold">Dag 1</label>
       <input id="restart" type="date" min={todayKey()} value={start} onChange={(e) => setStart(e.target.value)} className={`${input} mt-1 min-w-0 font-semibold`} />
       <button onClick={restart} disabled={!start || working} className={`${wide} mt-2 bg-red-600/10 text-red-600 dark:text-red-400`}>Nollställ för alla</button>
@@ -276,6 +277,31 @@ function RemoveMembers() {
   );
 }
 
+/** Det nuvarande lösenordet som asterisker. Ögat visar det. */
+function CurrentPassword({ password }: { password?: string }) {
+  const [shown, setShown] = useState(false);
+  const Icon = shown ? EyeOff : Eye;
+  return (
+    <div className="mt-3 border-t border-line pt-3">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-muted">Lösenord</p>
+          <p className="text-lg font-bold wrap-anywhere">
+            {shown && password ? password : <><span aria-hidden>**********</span><span className="sr-only">Dolt</span></>}
+          </p>
+        </div>
+        <button type="button" aria-label={shown ? 'Dölj ditt lösenord' : 'Visa ditt lösenord'} onClick={() => setShown(!shown)}
+          className="-mr-2 grid size-11 shrink-0 place-items-center text-muted">
+          <Icon size={20} strokeWidth={1.75} />
+        </button>
+      </div>
+      {shown && !password && (
+        <p role="status" className="mt-1 text-sm text-muted">Lösenordet sparades inte i telefonen när du loggade in. Byt lösenord nedan, så går det att visa här. Du kan välja samma igen.</p>
+      )}
+    </div>
+  );
+}
+
 export function AccountSettings({ onClose }: { onClose(): void }) {
   const data = useAppData();
   const status = useAccountStatus();
@@ -288,6 +314,7 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
   const file = useRef<HTMLInputElement>(null);
   const { account } = data;
   useEffect(() => void isLeader().then(setLeader), []);
+  useEffect(() => void checkPassword(), []);
 
   const changePassword = async (event: FormEvent) => {
     event.preventDefault();
@@ -352,6 +379,7 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
             <p className="mt-1 text-sm text-muted">
               {status === 'fel' ? 'Ingen kontakt just nu. Nytt försök görs automatiskt.' : status === 'sparar' ? 'Sparar' : `Senast sparat ${time(account.savedAt)}`}
             </p>
+            <CurrentPassword key={account.salt} password={account.password} />
           </section>
 
           <section className="card mt-3 p-4">
@@ -362,7 +390,7 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
 
           <form onSubmit={changePassword} className="card mt-3 p-4">
             <label htmlFor="new-password" className="font-bold">Byt lösenord</label>
-            <p className="mt-1 text-sm text-muted">Det nuvarande går inte att visa. Har du glömt det väljer du ett nytt här.</p>
+            <p className="mt-1 text-sm text-muted">Välj ett nytt här. Du behöver inte kunna det gamla.</p>
             <input type="text" autoComplete="username" value={account.user} readOnly hidden />
             <PasswordInput id="new-password" autoComplete="new-password" placeholder="Nytt lösenord, minst 8 tecken" value={password} hide={working}
               onChange={(e) => setNew(e.target.value)} className="mt-3" box={input} />

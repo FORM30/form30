@@ -6,7 +6,7 @@ import { INFO } from '../src/data/info';
 import { TEAM_GOALS } from '../src/data/teamGoals';
 import { activeCount, teamTotals, teamWeek, weekExtras } from '../src/logic/team';
 import type { Participant } from '../src/sync/types';
-import { buildPhases, COOLDOWN, getExtraWorkout, getWorkout, isFitnessDay, structureLabel, testDays, totalSeconds, type Workout } from '../src/logic/program';
+import { GROUP_START, buildPhases, COOLDOWN, getExtraWorkout, getWorkout, isFitnessDay, structureLabel, testDays, totalSeconds, type Workout } from '../src/logic/program';
 import { stepPoints, canRecord, computeSeason, pointsForPass, standing } from '../src/logic/scoring';
 import { addDays, calendarDates, isoWeek, periodTitle, weekdayIndex, todayKey } from '../src/logic/date';
 import { stepWins, weeklyStepAverages } from '../src/logic/steps';
@@ -397,7 +397,8 @@ describe('streak, missade pass och extra träning', () => {
   it('tar inte emot ett startdatum som gör att omgången redan är slut', () => {
     const a = lib.actions;
     a.clearDevice();
-    const today = lib.getData().startDate;
+    const today = todayKey();
+    a.setStartDate(today);
     a.setStartDate(addDays(today, -30));
     expect(lib.getData().startDate).toBe(today);
     a.setStartDate(addDays(today, -29));
@@ -1166,6 +1167,7 @@ describe('konto och synk mellan enheter', () => {
   it('nollställer allt som är loggat vid ny start men behåller konto och inställningar', () => {
     const a = lib.actions;
     a.clearDevice();
+    a.setStartDate(todayKey());
     a.setName('Anna');
     a.markWelcomeSeen();
     a.setVoice(false);
@@ -1187,6 +1189,104 @@ describe('konto och synk mellan enheter', () => {
     a.restore(parse(serialize(logged))!, logged.account);
     a.mergeCloud(parse(serialize(logged)), parse(serialize(fresh))!, 10);
     expect(lib.getData()).toMatchObject({ days: {}, fitness: {}, round: 1, startDate: later });
+  });
+  it('föreslår gruppens dag 1 tills den är här, och därefter dagens datum', () => {
+    vi.useFakeTimers();
+    const at = (time: string) => {
+      vi.setSystemTime(new Date(time));
+      return lib.defaultData().startDate;
+    };
+    expect(['2026-12-31T10:00:00', '2027-01-03T23:59:00', '2027-01-04T00:01:00', '2027-01-09T10:00:00'].map(at)).toEqual([GROUP_START, GROUP_START, GROUP_START, '2027-01-09']);
+    // Gruppens omgång från databasen: en start som redan har varit ger den förvalda dagen, en kommande gäller.
+    const joining = (time: string, round: string) => {
+      vi.setSystemTime(new Date(time));
+      lib.actions.clearDevice();
+      lib.actions.applyRound(1, round);
+      return lib.getData().startDate;
+    };
+    expect(joining('2026-12-31T10:00:00', '2026-12-28')).toBe(GROUP_START);
+    expect(joining('2027-01-03T20:00:00', GROUP_START)).toBe(GROUP_START);
+    expect(joining('2027-01-20T10:00:00', GROUP_START)).toBe('2027-01-20');
+    expect(joining('2027-01-20T10:00:00', '2027-02-08')).toBe('2027-02-08');
+    // Länken kan ha öppnats första gången för flera dagar sedan. En startdag längre fram och det som är loggat ligger kvar.
+    const back = (time: string, stored: string, log = () => {}) => {
+      vi.setSystemTime(new Date(`${stored}T10:00:00`));
+      lib.actions.clearDevice();
+      lib.actions.setStartDate(stored);
+      log();
+      vi.setSystemTime(new Date(time));
+      lib.actions.suggestStart();
+      return lib.getData().startDate;
+    };
+    expect(back('2026-12-31T10:00:00', '2026-12-29')).toBe(GROUP_START);
+    expect(back('2027-01-06T10:00:00', GROUP_START)).toBe('2027-01-06');
+    expect(back('2026-12-31T10:00:00', '2027-02-08')).toBe('2027-02-08');
+    expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.saveSteps('2026-12-29', 5000))).toBe('2026-12-29');
+    expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.saveFitness(1, [1, 1, 1, 1, 1, 1]))).toBe('2026-12-29');
+    expect(back('2026-12-31T10:00:00', '2026-12-29', () => lib.actions.markWelcomeSeen())).toBe('2026-12-29');
+    vi.useRealTimers();
+  });
+  it('låter den som redan har samma dag 1 behålla ett fystest som är gjort i förväg', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-02T15:00:00'));
+    const a = lib.actions;
+    const join = (startDate: string) => {
+      a.clearDevice();
+      a.setName('Ny');
+      a.setStartDate(startDate);
+      a.markWelcomeSeen();
+    };
+    join(GROUP_START);
+    a.saveFitness(1, [10, 20, 30, 20, 10, 5]);
+    a.completePass(addDays(GROUP_START, 1), 'vuxen');
+    vi.setSystemTime(new Date('2027-01-03T20:00:00'));
+    const { fitness, days } = lib.getData();
+    expect(a.applyRound(1, GROUP_START)).toBe(false);
+    expect(lib.getData()).toMatchObject({ fitness, days, round: 1, startDate: GROUP_START });
+    expect(sync.buildRow(lib.getData(), 'x', GROUP_START)).toMatchObject({ round: 1, points: 200, passes: 2 });
+    // Samma start en gång till ändrar inget, men en annan start nollställer.
+    expect(a.applyRound(1, GROUP_START)).toBe(false);
+    expect(a.applyRound(2, addDays(GROUP_START, 7))).toBe(true);
+    expect(lib.getData()).toMatchObject({ fitness: {}, days: {}, round: 2, startDate: addDays(GROUP_START, 7) });
+    // Den som har testat i veckan nollställs, även om startdagen har flyttats fram i schemat.
+    join('2026-12-28');
+    a.saveSteps('2026-12-30', 9000);
+    a.setStartDate(GROUP_START);
+    expect(a.applyRound(3, GROUP_START)).toBe(true);
+    expect(lib.getData().days).toEqual({});
+    // Det gäller även den som bara har gjort fystestet. Två dagar före starten är tidigast.
+    const tested = (time: string) => {
+      join(GROUP_START);
+      vi.setSystemTime(new Date(time));
+      a.saveFitness(1, [1, 1, 1, 1, 1, 1]);
+      vi.setSystemTime(new Date('2027-01-03T20:00:00'));
+      return a.applyRound(1, GROUP_START);
+    };
+    expect(tested('2027-01-01T23:59:00')).toBe(true);
+    expect(tested('2027-01-02T00:01:00')).toBe(false);
+    vi.useRealTimers();
+  });
+  it('håller lösenordet kvar i telefonen', () => {
+    const a = lib.actions;
+    a.clearDevice();
+    a.setName('Anna');
+    a.setAccount({ user: 'anna', code: 'X'.repeat(20), rev: 1, savedAt: '', password: 'hemligt-123', salt: 'ab' });
+    a.markWelcomeSeen();
+    a.markSaved(2);
+    expect(lib.getData().account).toMatchObject({ user: 'Anna', rev: 2, password: 'hemligt-123', salt: 'ab' });
+    // Varken kontots kopia, filen eller raden i topplistan får innehålla det.
+    expect(serialize(lib.getData())).not.toContain('hemligt-123');
+    expect(JSON.stringify(sync.buildRow(lib.getData(), 'x'))).not.toContain('hemligt-123');
+    a.mergeCloud(null, parse(serialize(lib.getData()))!, 3);
+    a.startOver(todayKey());
+    expect(lib.getData().account).toMatchObject({ rev: 3, password: 'hemligt-123' });
+    a.rememberPassword({});
+    expect(localStorage.getItem('form30:v1')).not.toContain('hemligt-123');
+    a.rememberPassword({ password: 'nytt-hemligt', salt: 'cd' });
+    a.clearDevice();
+    expect(localStorage.getItem('form30:v1')).not.toContain('nytt-hemligt');
+    a.rememberPassword({ password: 'utan-konto', salt: 'ef' });
+    expect(lib.getData().account).toBeNull();
   });
   it('låter en person börja om utan att andras omgång ändras', () => {
     const a = lib.actions;

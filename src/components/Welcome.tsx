@@ -1,9 +1,10 @@
 /* Välkomstguiden: konto, läge och startdag. Visas tills man är klar. Installationen kommer före, i Install.tsx. */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, CalendarDays, ChartColumn, Clock, Dumbbell, Home, LoaderCircle, Trophy, User, Users, X, type LucideIcon } from 'lucide-react';
 import { checkSignup, MIN_PASSWORD } from '../logic/account';
 import { readCode } from '../logic/backup';
-import { formatDate, todayKey } from '../logic/date';
+import { formatMonth, todayKey } from '../logic/date';
+import { GROUP_START } from '../logic/program';
 import { actions, useAppData } from '../state/store';
 import { createAccount, login, recover, type LoginResult, type SignupResult } from '../sync/account';
 import { connected } from '../sync/supabase';
@@ -13,6 +14,8 @@ import { InfoButton } from './InfoButton';
 import { InstallSteps } from './Install';
 import { PasswordInput } from './PasswordInput';
 import { RecoveryCode } from './Settings';
+
+const wholeDate = (key: string) => formatMonth(key, { weekday: 'long', day: 'numeric', month: 'long' });
 
 type Step = 'start' | 'hemskarm' | 'konto' | 'loggain' | 'glomt' | 'kod' | 'upplagg' | 'flikar';
 
@@ -92,7 +95,10 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
     : at > 0 && (replay || step === 'hemskarm' || step === 'konto' || step === 'loggain' || (step === 'upplagg' && PREVIEW) || step === 'flikar')
       ? () => setStep(path[at - 1]) : null;
 
+  useEffect(actions.suggestStart, []);
   const begin = (existing: boolean) => {
+    // Sidan kan ha legat öppen i flera dagar.
+    actions.suggestStart();
     setWantsLogin(existing);
     const target = path[1];
     setStep(target === 'konto' && existing ? 'loggain' : target);
@@ -262,7 +268,9 @@ export function Welcome({ replay = false, onClose }: { replay?: boolean; onClose
           <section className="card mt-3 p-4">
             <label htmlFor="welcome-start" className="font-bold">Startdag</label>
             <p className="text-[13px] text-muted">
-              Dag 1 är {formatDate(data.startDate)}.{data.mode === 'vuxen' && ' Då gör du ett fystest, så att du kan följa din utveckling.'}
+              Dag 1 är {wholeDate(data.startDate)}{data.startDate === GROUP_START && ', samma dag som gruppen'}.
+              {data.mode === 'vuxen' && ' Då gör du ett fystest, så att du kan följa din utveckling.'}
+              {data.startDate !== GROUP_START && todayKey() < GROUP_START && ` Gruppen börjar ${wholeDate(GROUP_START)}.`}
             </p>
             <input id="welcome-start" type="date" min={todayKey()} value={data.startDate} onChange={(e) => actions.setStartDate(e.target.value)}
               className="mt-3 h-12 w-full min-w-0 rounded-2xl bg-field px-4 font-semibold" />

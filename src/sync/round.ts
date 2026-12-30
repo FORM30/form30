@@ -11,7 +11,7 @@ export async function syncRound(): Promise<void> {
   const row = await rpc<{ round: number; start: string } | null>('form30_round', {});
   if (!row || row.round <= getData().round) return;
   const known = getData().seenWelcome && !!getData().account;
-  actions.applyRound(row.round, row.start);
+  if (!actions.applyRound(row.round, row.start)) return;
   clearDrafts();
   if (known) showInfo('Ny start för alla', [`Dag 1 är ${formatDate(getData().startDate)}. Pass, steg och poäng är nollställda.`, 'Ditt konto, namn och dina inställningar ligger kvar.']);
 }
