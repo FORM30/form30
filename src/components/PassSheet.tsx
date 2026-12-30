@@ -49,7 +49,7 @@ interface Props {
 const START_TEXT = 'Dagen du gör fystestet blir din startdag. Sedan följer du samma schema som de andra.';
 /** Ett missat fystest ligger kvar i stället för dagens pass. Tomt på testets egen dag. */
 export const movedTest = (day: DayState, season: number): string | undefined =>
-  (day.test && !day.done && (day.test.day !== day.day || day.test.season !== season) ? `Testet från dag ${day.test.day} ersätter dagens pass.` : undefined);
+  (day.test && !day.done && (day.test.day !== day.day || day.test.season !== season) ? `Testet från dag ${day.test.day} är inte gjort. Gör det idag.` : undefined);
 
 export function PassSheet({ day, season, mode, today, onStart, onTest, onClose }: Props) {
   const [selected, setSelected] = useState<Exercise | null>(null);
@@ -73,7 +73,7 @@ export function PassSheet({ day, season, mode, today, onStart, onTest, onClose }
   const note = !day ? 'Räknas som extra träning. Ger inga poäng.'
     : locked ? 'Fystestet kommer först, så att du kan följa din utveckling. Passet öppnas när testet är gjort.'
     : fitness && counts && waitsToStart(data) ? START_TEXT
-    : moved ? `${moved} Dagen efter är du i fas med schemat igen.`
+    : moved ? `${moved} Det ersätter dagens pass. Dagen efter är du i fas med schemat igen.`
     : late ? `Räknas på dag ${day.day}, ${formatDate(day.date)}. Ger ${pointsForPass(today - day.day)} p i efterhand.`
     : fitness ? (counts || day.done ? null : startable ? `Det har gått mer än ${LATE_DAYS} dagar. Resultatet sparas, men ger inga poäng.` : today < 1 && day.day === 1 ? 'Fystestet görs tidigast på startdagen.' : 'Fystestet kan göras tidigast två dagar i förväg.')
     : counts ? (day.day === today ? (workout.calm ? 'Lugn rörlighet. Ger 100 p som andra pass.' : 'Du väljer efteråt om det ska sparas.') : `Räknas på dag ${day.day}, ${formatDate(day.date)}.`)

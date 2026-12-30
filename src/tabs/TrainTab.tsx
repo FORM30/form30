@@ -34,9 +34,9 @@ export function TrainTab({ data, season, nav }: Props) {
   );
 }
 
-/** Dagens poäng uppdelade på pass och steg, i proportion till vad de kan ge. */
+/** Dagens poäng uppdelade på pass och steg. */
 function PointsCard({ pass, steps }: { pass: number; steps: number }) {
-  const parts: [string, number, number][] = [['Pass', pass, PASS_POINTS], ['Steg', steps, MAX_STEP_POINTS]];
+  const parts: [string, number, number][] = [['Passpoäng', pass, PASS_POINTS], ['Stegpoäng', steps, MAX_STEP_POINTS]];
   return (
     <section className="card p-5 short:p-4 tiny:p-3.5">
       <div className="flex items-center justify-between whitespace-nowrap">
@@ -46,13 +46,15 @@ function PointsCard({ pass, steps }: { pass: number; steps: number }) {
           <InfoButton topic="poang" />
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-[2fr_1fr] gap-2 short:mt-2.5">
+      <div className="mt-3 grid grid-cols-2 gap-3 short:mt-2.5">
         {parts.map(([label, value, max]) => (
           <div key={label}>
             <div className="h-1.5 overflow-hidden rounded-full bg-field">
               <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(value / max) * 100}%` }} />
             </div>
-            <p className="mt-1.5 text-xs text-muted tabular-nums tiny:hidden">{label} {value} / {max}</p>
+            <p className="mt-1.5 flex flex-wrap justify-between text-xs text-muted tabular-nums tiny:hidden">
+              <span>{label}</span>{' '}<span className="font-semibold text-ink">{value} / {max} p</span>
+            </p>
           </div>
         ))}
       </div>
