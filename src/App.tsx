@@ -30,6 +30,8 @@ import { readFinished, readRunning } from './utils/drafts';
 import { InstallPage } from './components/Install';
 import { Welcome } from './components/Welcome';
 import { OpenOutside } from './components/OpenOutside';
+import { Moved } from './components/Moved';
+import { hasMoved } from './config/address';
 import { ReminderDialog } from './components/ReminderDialog';
 import { WeekReport, weekToReport } from './components/WeekReport';
 import { TopBar } from './components/TopBar';
@@ -88,6 +90,21 @@ function useUnread(account: boolean) {
   return [unread, setUnread] as const;
 }
 
+/** Den nya adressen fungerar och appen är öppnad från den gamla. Den som väljer att stanna får frågan igen nästa gång appen startar. */
+function useMoved() {
+  const [moved, setMoved] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (moved !== null) return;
+    const check = () => {
+      if (document.visibilityState === 'visible') void hasMoved().then((yes) => { if (yes) setMoved(true); });
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [moved]);
+  return [moved === true, setMoved] as const;
+}
+
 export function App() {
   const data = useAppData();
   const today = useToday();
@@ -116,6 +133,7 @@ export function App() {
   const [outside, setOutside] = useState(!!insideApp);
   /** Första sidan på en telefon där appen inte är öppnad från hemskärmen. Ett öppet pass går före. */
   const [installing, setInstalling] = useState(() => !session && asksInstall());
+  const [moved, setMoved] = useMoved();
   const sync = useSync();
   const saving = useSaving();
   const main = useRef<HTMLElement>(null);
@@ -204,7 +222,7 @@ export function App() {
   };
 
   const welcome = !data.seenWelcome || (connected && !data.account);
-  const busy = welcome || outside || installing || saving || !!session || test !== null || training || overview !== null;
+  const busy = welcome || outside || installing || moved || saving || !!session || test !== null || training || overview !== null;
   const cheers = busy ? [] : sync.cheers.filter((c) => !data.seenCheers.includes(`${c.from}:${c.day}`));
   const report = busy || cheers.length > 0 ? null : weekToReport(data, today);
   const selfId = sync.selfId || data.deviceId;
@@ -273,6 +291,7 @@ export function App() {
       {askReminder && <ReminderDialog again={lostPush} />}
       {welcome && !outside && !installing && <Welcome onClose={() => setTab('trana')} />}
       {installing && <InstallPage onStay={() => setInstalling(false)} />}
+      {moved && !session && !test && <Moved user={data.account?.user} onStay={() => setMoved(false)} />}
       {outside && <OpenOutside host={insideApp!} user={data.account?.user} onStay={() => setOutside(false)} />}
       <Overlays />
     </div>

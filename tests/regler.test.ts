@@ -537,9 +537,37 @@ describe('surfplatta, genvägar och delad länk', () => {
     const left = sources.flatMap((f) => file(`src/${f}`).split('\n').filter((line) => /\bFORM(\b|\d)/.test(line)).map((line) => `${f}: ${line.trim()}`));
     expect(left.map((l) => l.split(':')[0]).sort()).toEqual(['config/database.ts', 'sync/feedback.ts', 'utils/platform.ts']);
     expect(sources.filter((f) => file(`src/${f}`).includes('Fys<span className="text-accent">stark</span>')).sort())
-      .toEqual(['components/Install.tsx', 'components/OpenOutside.tsx', 'components/TopBar.tsx', 'components/Welcome.tsx']);
+      .toEqual(['components/Install.tsx', 'components/Moved.tsx', 'components/OpenOutside.tsx', 'components/TopBar.tsx', 'components/Welcome.tsx']);
     expect(file('src/state/store.ts')).toContain("'form30:v1'");
     expect(file('public/sw.js')).toContain('`form30-v2-${VERSION}`');
+  });
+  it('visar vägen till den nya adressen först när den fungerar, och bara från den gamla', async () => {
+    const { hasMoved, HOME } = await import('../src/config/address');
+    const asked: string[] = [];
+    const at = (hostname: string, reply: () => unknown) => {
+      vi.stubGlobal('location', { hostname });
+      vi.stubGlobal('fetch', async (url: string, options: RequestInit) => {
+        expect(options.redirect).toBe('error');
+        asked.push(url);
+        return reply();
+      });
+      return hasMoved();
+    };
+    const page = (name: string, ok = true) => () => ({ ok, json: async () => ({ name }) });
+    try {
+      expect(await at('form30.github.io', page('Fysstark'))).toBe(true);
+      expect(asked).toEqual([`${HOME}manifest.webmanifest`]);
+      // Adressen är inte köpt, inte klar, eller visar någon annans sida.
+      expect(await at('form30.github.io', () => { throw new TypeError('Failed to fetch'); })).toBe(false);
+      expect(await at('form30.github.io', page('Fysstark', false))).toBe(false);
+      expect(await at('form30.github.io', page('Strato'))).toBe(false);
+      expect(await at('form30.github.io', () => ({ ok: true, json: async () => { throw new SyntaxError(); } }))).toBe(false);
+      asked.length = 0;
+      for (const host of ['fysstark.se', 'localhost', 'claude.ai']) expect(await at(host, page('Fysstark'))).toBe(false);
+      expect(asked).toEqual([]);
+    } finally {
+      for (const name of ['location', 'fetch'] as const) Reflect.deleteProperty(globalThis, name);
+    }
   });
   it('har en bild när länken delas, i den storlek som anges', () => {
     const html = file('index.html');

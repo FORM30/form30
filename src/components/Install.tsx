@@ -121,7 +121,7 @@ function useView(): View {
   };
 }
 
-function Steps({ items }: { items: Step[] }) {
+export function Steps({ items }: { items: Step[] }) {
   return (
     <ol className="space-y-3 text-sm short:space-y-2.5">
       {items.map(({ text, help, icon: Icon, state }, i) => (
