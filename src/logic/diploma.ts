@@ -33,6 +33,7 @@ export function diplomaData(data: AppData, season: number): DiplomaData {
     activities: data.activities.filter((a) => inside(a.date)),
     passbank: data.passbank.filter((p) => inside(todayKey(new Date(p.createdAt)))),
     goalWeeks: data.goalWeeks.filter((w) => w >= isoWeek(startDate).id && w <= isoWeek(end).id),
+    stepWins: data.stepWins.filter((w) => w.id >= isoWeek(startDate).id && w.id <= isoWeek(end).id),
   };
   const results = withBaseline(data, season, fitness);
   const tests = TEST_DAYS.flatMap((d) => (results[d] ? [results[d] as FitnessResult] : []));

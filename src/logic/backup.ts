@@ -58,7 +58,7 @@ export function parse(text: string): Partial<AppData> | null {
     const file: unknown = JSON.parse(text);
     if (!isObject(file) || file.app !== 'form30' || !isObject(file.data)) return null;
     const d = file.data;
-    const lists = ['passbank', 'options', 'history', 'extras', 'activities', 'goalWeeks', 'seenMedals'];
+    const lists = ['passbank', 'options', 'history', 'extras', 'activities', 'goalWeeks', 'stepWins', 'seenMedals'];
     const ok = d.version === 1 && typeof d.deviceId === 'string' && typeof d.secret === 'string'
       && /^\d{4}-\d{2}-\d{2}$/.test(String(d.startDate)) && isObject(d.days) && isObject(d.fitness)
       && lists.every((key) => d[key] === undefined || Array.isArray(d[key]));

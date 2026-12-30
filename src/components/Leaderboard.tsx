@@ -73,18 +73,23 @@ function Missed({ rows }: { rows: Participant[] }) {
 
 const number = (n: number) => n.toLocaleString('sv-SE');
 
-/** Veckodagarnas första bokstav, i linje med prickarna på raderna. Dagens bokstav är mörkare. */
-function WeekLetters({ today }: { today: number | null }) {
+/** Rubriker över raderna: veckodagarnas första bokstav i linje med prickarna, och att stegen är ett snitt. Dagens bokstav är mörkare. */
+function Headings({ week, today }: { week: boolean; today: number | null }) {
   return (
-    <div aria-hidden className="mt-3 ml-11 flex gap-1 text-[10px] leading-none font-semibold text-muted max-[359px]:gap-0.5 max-[359px]:text-[9px]">
-      {DAYS.map((day, i) => (
-        <span key={day} className={`flex w-2.5 justify-center max-[359px]:w-2 ${i === today ? 'font-extrabold text-ink' : ''}`}>{day[0].toUpperCase()}</span>
-      ))}
+    <div className="mt-3 ml-11 flex justify-between text-[10px] leading-none font-semibold text-muted max-[359px]:text-[9px]">
+      {week && (
+        <span aria-hidden className="flex gap-1 max-[359px]:gap-0.5">
+          {DAYS.map((day, i) => (
+            <span key={day} className={`flex w-2.5 justify-center max-[359px]:w-2 ${i === today ? 'font-extrabold text-ink' : ''}`}>{day[0].toUpperCase()}</span>
+          ))}
+        </span>
+      )}
+      <span className="ml-auto">Steg i snitt per dag</span>
     </div>
   );
 }
 
-function Row({ item, self, metric, week, monday }: { item: Ranked; self: boolean; metric: Metric; week: string | null; monday: string }) {
+function Row({ item, self, most, metric, week, monday }: { item: Ranked; self: boolean; most: boolean; metric: Metric; week: string | null; monday: string }) {
   const { row, place, value } = item;
   const done = week ? row.weeks[week]?.done ?? 0 : 0;
   /** Dagar innan personen hade börjat är inte missade. De visas som ett streck. */
@@ -96,7 +101,10 @@ function Row({ item, self, metric, week, monday }: { item: Ranked; self: boolean
         {value > 0 ? place : '–'}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{row.name || 'Du'}{self && row.name && <span className="font-normal text-muted"> (du)</span>}</p>
+        <p className="flex items-center gap-1.5 font-semibold">
+          <span className="truncate">{row.name || 'Du'}{self && row.name && <span className="font-normal text-muted"> (du)</span>}</span>
+          {most && <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent-text max-[339px]:hidden">Flest steg</span>}
+        </p>
         <div className="mt-1 flex items-center gap-3 text-xs text-muted max-[359px]:gap-1.5">
           {week && (
             <span role="img" className="flex gap-1 max-[359px]:gap-0.5"
@@ -135,9 +143,11 @@ export function Leaderboard({ rows, selfId }: { rows: Participant[]; selfId: str
   const week = period === '30 dagar' ? null : id;
 
   const list = rank(rows, metric, week);
+  /** Den som har flest steg i snitt under perioden märks ut i listorna för poäng och pass. */
+  const walker = metric === 'Steg' || rows.length < 2 ? undefined : rank(rows, 'Steg', week).find((item) => item.value > 0);
   const shown = all ? list : list.slice(0, TOP);
   const self = list.find((item) => item.row.id === selfId);
-  const row = (item: Ranked) => <Row key={item.row.id} item={item} self={item.row.id === selfId} metric={metric} week={week} monday={monday} />;
+  const row = (item: Ranked) => <Row key={item.row.id} item={item} self={item.row.id === selfId} most={item.row.id === walker?.row.id} metric={metric} week={week} monday={monday} />;
 
   return (
     <section aria-label="Topplista" className="card p-4">
@@ -148,7 +158,7 @@ export function Leaderboard({ rows, selfId }: { rows: Participant[]; selfId: str
       <Choice label="Visa" items={METRICS} active={metric} onChange={setMetric} strong />
       <Choice label="Period" items={PERIODS} active={period} onChange={setPeriod} />
 
-      {week && <WeekLetters today={period === 'Denna vecka' ? weekdayIndex(today) : null} />}
+      <Headings week={!!week} today={period === 'Denna vecka' ? weekdayIndex(today) : null} />
       <ol className="mt-1 divide-y divide-line">{shown.map(row)}</ol>
       {/* Den egna platsen syns alltid, även utanför topp tio. */}
       {self && !shown.includes(self) && <ol className="mt-1 border-t-2 border-dashed border-line pt-1">{row(self)}</ol>}

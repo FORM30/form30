@@ -100,6 +100,8 @@ export interface AppData {
   activities: LoggedActivity[];
   /** ISO-veckor då gruppens veckomål nåddes och man själv bidrog. */
   goalWeeks: string[];
+  /** Hela veckor då man hade flest steg i gruppen. id är ISO-veckan. */
+  stepWins: { id: string }[];
   /** Utmärkelser som redan har visats. */
   seenMedals: string[];
   reminderTime: string;

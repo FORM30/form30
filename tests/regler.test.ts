@@ -9,7 +9,7 @@ import type { Participant } from '../src/sync/types';
 import { buildPhases, COOLDOWN, getExtraWorkout, getWorkout, isFitnessDay, structureLabel, testDays, totalSeconds, type Workout } from '../src/logic/program';
 import { stepPoints, canRecord, computeSeason, pointsForPass, standing } from '../src/logic/scoring';
 import { addDays, calendarDates, isoWeek, periodTitle, weekdayIndex, todayKey } from '../src/logic/date';
-import { weeklyStepAverages } from '../src/logic/steps';
+import { stepWins, weeklyStepAverages } from '../src/logic/steps';
 import { FAQ } from '../src/data/faq';
 import { KINDS, MOMENTS, TEST_MINUTES, TEST_ORDER, TEST_REST_SECONDS, TEST_WORK_SECONDS } from '../src/data/fitness';
 import { MOVES } from '../src/data/moves';
@@ -649,6 +649,83 @@ describe('steglista', () => {
     const d = data({ days: steps([6000]) });
     expect(weeklyStepAverages(d, addDays(start, 1))).toEqual({ '2027-W01': 6000 });
     expect(weeklyStepAverages(d, addDays(start, 2))).toEqual({ '2027-W01': 3000 });
+  });
+});
+
+describe('flest steg', () => {
+  const week = (count: number) => Array.from({ length: 7 }, () => count);
+  const row = (name: string, list: number[], today: string, patch: Partial<AppData> = {}) => sync.buildRow(data({ name, days: steps(list), ...patch }), name, today);
+  const monday = addDays(start, 7);
+  const tuesday = addDays(start, 8);
+
+  it('ger högst 50 p, men avgör vid lika poäng', () => {
+    const rows = [row('Anna', [10_000], start), row('Bo', [17_653], start)];
+    expect(rows.map((r) => r.points)).toEqual([50, 50]);
+    expect(rank(rows, 'Poäng', isoWeek(start).id).map((r) => r.row.name)).toEqual(['Bo', 'Anna']);
+  });
+  it('delar ut utmärkelsen på tisdagen till den som gick mest hela veckan', () => {
+    const group = (today: string) => [row('Anna', week(14_000), today), row('Bo', week(9000), today)];
+    expect(stepWins(group(addDays(start, 6)), 'Anna', addDays(start, 6))).toEqual([]);
+    expect(stepWins(group(monday), 'Anna', monday)).toEqual([]);
+    expect(stepWins(group(tuesday), 'Anna', tuesday)).toEqual(['2027-W01']);
+    expect(stepWins(group(tuesday), 'Bo', tuesday)).toEqual([]);
+  });
+  it('räknar med söndagens steg som fylls i på måndagen', () => {
+    const rows = [row('Anna', week(10_000), tuesday), row('Bo', [...week(9500).slice(1), 20_000], tuesday)];
+    expect(stepWins(rows, 'Anna', tuesday)).toEqual([]);
+    expect(stepWins(rows, 'Bo', tuesday)).toEqual(['2027-W01']);
+  });
+  it('kräver hela veckan och minst två som har gått', () => {
+    const sunday = addDays(start, 6);
+    const late = row('Cia', [], tuesday, { startDate: sunday, days: { [sunday]: { steps: 30_000 } } });
+    expect(late.weekSteps['2027-W01']).toBe(30_000);
+    const anna = row('Anna', week(14_000), tuesday);
+    expect(stepWins([anna, row('Bo', week(9000), tuesday), late], 'Cia', tuesday)).toEqual([]);
+    expect(stepWins([anna, row('Bo', week(9000), tuesday), late], 'Anna', tuesday)).toEqual(['2027-W01']);
+    expect(stepWins([anna, row('Bo', [], tuesday), late], 'Anna', tuesday)).toEqual([]);
+    expect(stepWins([], 'Anna', tuesday)).toEqual([]);
+  });
+  it('ger alla i topp utmärkelsen vid lika', () => {
+    const rows = [row('Anna', week(12_000), tuesday), row('Bo', week(12_000), tuesday), row('Cia', week(8000), tuesday)];
+    expect(['Anna', 'Bo', 'Cia'].map((id) => stepWins(rows, id, tuesday).length)).toEqual([1, 1, 0]);
+  });
+  it('hämtar ikapp veckor när appen inte har öppnats', () => {
+    const today = addDays(start, 23);
+    const rows = [row('Anna', [...week(14_000), ...week(5000), ...week(14_000)], today), row('Bo', Array.from({ length: 21 }, () => 9000), today)];
+    expect(stepWins(rows, 'Anna', today).sort()).toEqual(['2027-W01', '2027-W03']);
+    expect(stepWins(rows, 'Bo', today)).toEqual(['2027-W02']);
+  });
+  it('sparar varje vecka en gång och ger en valör per vecka', () => {
+    const a = lib.actions;
+    a.startOver(start);
+    a.addStepWins([]);
+    a.addStepWins(['2027-W01']);
+    const before = lib.getData();
+    a.addStepWins(['2027-W01']);
+    expect(lib.getData()).toBe(before);
+    a.addStepWins(['2027-W01', '2027-W02']);
+    expect(lib.getData().stepWins).toEqual([{ id: '2027-W01' }, { id: '2027-W02' }]);
+    const levels = (n: number) => earnedMedals(computeStats(data({ stepWins: Array.from({ length: n }, (_, i) => ({ id: `2027-W0${i + 1}` })) }), start));
+    expect([0, 1, 2, 3, 4, 5].map((n) => levels(n).length)).toEqual([0, 1, 2, 3, 4, 4]);
+    expect(levels(1)).toEqual(['flestasteg:1']);
+    // Poängen påverkas inte.
+    expect(sync.buildRow(lib.getData(), 'x', start).points).toBe(0);
+    a.startOver(start);
+    expect(lib.getData().stepWins).toEqual([]);
+  });
+  it('slås ihop mellan enheter, och en äldre version utan fältet tar inte bort något', () => {
+    const both = merge({ stepWins: [{ id: '2027-W01' }] }, { stepWins: [{ id: '2027-W01' }, { id: '2027-W02' }] }, { stepWins: [{ id: '2027-W01' }, { id: '2027-W03' }] }) as AppData;
+    expect(both.stepWins.map((w) => w.id).sort()).toEqual(['2027-W01', '2027-W02', '2027-W03']);
+    const { stepWins: _missing, ...old } = data();
+    expect(parse(serialize(old as AppData))).not.toBeNull();
+    expect(lib.read(JSON.stringify(old)).stepWins).toEqual([]);
+    expect(lib.read(JSON.stringify({ ...old, stepWins: 'fel' })).stepWins).toEqual([]);
+    expect(parse(JSON.stringify({ app: 'form30', data: { ...old, stepWins: 'fel' } }))).toBeNull();
+  });
+  it('räknar bara säsongens veckor i diplomet', () => {
+    const second = addDays(start, 30);
+    const d = data({ season: 2, startDate: second, history: [{ season: 1, startDate: start, points: 100, passes: 1 }], stepWins: [{ id: '2027-W01' }, { id: isoWeek(addDays(second, 10)).id }] });
+    expect([diplomaData(d, 1), diplomaData(d, 2)].map((x) => x.stats.stepWins)).toEqual([1, 1]);
   });
 });
 

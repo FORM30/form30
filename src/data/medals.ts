@@ -1,7 +1,7 @@
 /* Utmärkelser i fyra valörer. Gränserna ändras här. */
 import type { LucideIcon } from 'lucide-react';
 import {
-  Bike, CalendarCheck, ChartNoAxesCombined, CircleCheckBig, Dumbbell, Flame, Footprints, Mountain, Rabbit, Route,
+  Bike, CalendarCheck, ChartNoAxesCombined, CircleCheckBig, Crown, Dumbbell, Flame, Footprints, Mountain, Rabbit, Route,
   Sunrise, Target, Timer, Undo2, Users,
 } from 'lucide-react';
 import type { Stats } from '../logic/stats';
@@ -33,6 +33,7 @@ export const MEDALS: Medal[] = [
   { id: 'comeback', name: 'Comeback', unit: 'gånger tillbaka direkt efter en missad dag', icon: Undo2, levels: [1, 2, 3, 5], value: (s) => s.comebacks },
   { id: 'stegdag', name: 'Stegdag', unit: 'steg på en dag', icon: Footprints, levels: [10_000, 15_000, 20_000, 30_000], value: (s) => s.maxSteps },
   { id: 'stegvecka', name: 'Stegvecka', unit: 'steg per dag i snitt en hel vecka', icon: Route, levels: [8_000, 10_000, 12_000, 15_000], value: (s) => s.bestStepWeek },
+  { id: 'flestasteg', name: 'Flest steg', unit: '× flest steg i gruppen under en hel vecka', icon: Crown, levels: [1, 2, 3, 4], value: (s) => s.stepWins },
   { id: 'lopning', name: 'Löpning', unit: 'löppass', icon: Rabbit, levels: [1, 5, 10, 20], value: (s) => s.activity('Löpning') },
   { id: 'cykling', name: 'Cykling', unit: 'cykelpass', icon: Bike, levels: [1, 5, 10, 20], value: (s) => s.activity('Cykling') },
   { id: 'powerwalk', name: 'Powerwalk', unit: 'promenader', icon: Mountain, levels: [1, 5, 10, 20], value: (s) => s.activity('Powerwalk') },

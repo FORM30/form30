@@ -36,6 +36,7 @@ export function defaultData(identity?: Pick<AppData, 'deviceId' | 'secret'>): Ap
     extras: [],
     activities: [],
     goalWeeks: [],
+    stepWins: [],
     seenMedals: [],
     reminderTime: '18:00',
     height: null,
@@ -299,6 +300,12 @@ export const actions = {
     update((d) => ({ ...d, passbank: d.passbank.filter((p) => p.id !== id), activities: d.activities.filter((a) => a.id !== id) })),
 
   addGoalWeek: (week: string) => update((d) => (d.goalWeeks.includes(week) ? d : { ...d, goalWeeks: [...d.goalWeeks, week] })),
+
+  /** Veckor då man hade flest steg i gruppen. Varje vecka räknas en gång. */
+  addStepWins: (weeks: string[]) => update((d) => {
+    const added = weeks.filter((id) => !d.stepWins.some((w) => w.id === id));
+    return added.length ? { ...d, stepWins: [...d.stepWins, ...added.map((id) => ({ id }))] } : d;
+  }),
 
   markMedals: (ids: string[]) => update((d) => ({ ...d, seenMedals: [...new Set([...d.seenMedals, ...ids])] })),
 

@@ -268,6 +268,11 @@ med ljud, för då tar Chrome på Android över ljudet från till exempel Spotif
 Gränserna ändras i `src/data/medals.ts`. Texterna bakom infosymbolen finns i
 `src/data/info.ts`.
 
+Stegen ger högst 50 p per dag. Den som går mest gynnas på andra sätt: flest steg avgör vid lika, och den med högst
+snitt får märkningen Flest steg i topplistan. Utmärkelsen med samma namn räknas ut i telefonen ur gruppens rader
+(`stepWins` i `src/logic/steps.ts`) och sparas som ISO-veckor i `stepWins`. Den delas ut från tisdagen till den som var
+med från måndagen.
+
 ## Gemensamt veckomål
 
 Övningar och mål per person ändras i `src/data/teamGoals.ts`. Ändra då även texterna i `faq.ts` och `info.ts`,

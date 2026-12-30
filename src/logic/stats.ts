@@ -86,6 +86,7 @@ export interface Stats {
   bestStepWeek: number;
   comebacks: number;
   goalWeeks: number;
+  stepWins: number;
   bestImprovement: number;
   bestPushUps: number;
   bestSitUps: number;
@@ -147,6 +148,7 @@ export function computeStats(data: AppData, today: string): Stats {
     perfectWeeks: weeks.filter((w) => w.done === 0b1111111).length,
     bestStepWeek: Math.round(Math.max(0, ...fullWeeks)),
     goalWeeks: data.goalWeeks.length,
+    stepWins: data.stepWins.length,
     bestImprovement: Math.round(Math.max(0, ...gains)),
     bestPushUps: best(0), bestSitUps: best(1), bestPlank: best(2),
     activity: (name) => sessions.filter((s) => s.name === name).length,

@@ -12,6 +12,7 @@ import { CheerDialog } from './components/CheerDialog';
 import { canRecord, computeSeason, dayNumber } from './logic/scoring';
 import { getExtraWorkout, getWorkout, PROGRAM_DAYS } from './logic/program';
 import { addDays, diffDays, isoWeek, todayKey } from './logic/date';
+import { stepWins } from './logic/steps';
 import { teamWeek } from './logic/team';
 import { TEAM_GOALS } from './data/teamGoals';
 import { buildRow, startSync, useSync } from './sync/sync';
@@ -194,7 +195,7 @@ export function App() {
   const cheers = busy ? [] : sync.cheers.filter((c) => !data.seenCheers.includes(`${c.from}:${c.day}`));
   const report = busy || cheers.length > 0 ? null : weekToReport(data, today);
   const selfId = sync.selfId || data.deviceId;
-  // Den här och förra veckans gemensamma mål. Den som har bidragit får utmärkelsen var i appen man än är.
+  // Den här och förra veckans gemensamma mål, och veckorna med flest steg. Utmärkelserna delas ut var i appen man än är.
   useEffect(() => {
     if (sync.status !== 'synkad' && sync.status !== 'ejAnsluten') return;
     const rows = [...sync.rows.filter((r) => r.id !== selfId && r.name), buildRow(data, selfId, today)];
@@ -202,6 +203,7 @@ export function App() {
       const week = teamWeek(rows, isoWeek(day).monday);
       if (week.reached === TEAM_GOALS.length && week.helpers.some((r) => r.id === selfId)) actions.addGoalWeek(week.id);
     }
+    actions.addStepWins(stepWins(rows, selfId, today));
   }, [sync.status, sync.rows, data.extras, today]);
   const newMedals = busy ? [] : earnedMedals(computeStats(data, today)).filter((id) => !data.seenMedals.includes(id));
   /** Rutorna visas en i taget: hejarop, veckan, utmärkelser, diplom och sist frågan om påminnelse. */
