@@ -105,7 +105,8 @@ function Row({ item, self, most, metric, week, monday }: { item: Ranked; self: b
           <span className="truncate">{row.name || 'Du'}{self && row.name && <span className="font-normal text-muted"> (du)</span>}</span>
           {most && <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent-text max-[339px]:hidden">Flest steg</span>}
         </p>
-        <div className="mt-1 flex items-center gap-3 text-xs text-muted max-[359px]:gap-1.5">
+        {/* Tätare på smala skärmar, så att en streak på tre siffror inte krockar med stegen. */}
+        <div className="mt-1 flex items-center gap-3 text-xs text-muted max-[374px]:gap-1.5">
           {week && (
             <span role="img" className="flex gap-1 max-[359px]:gap-0.5"
               aria-label={`Genomförda dagar: ${DAYS.filter((_, i) => done & (1 << i)).join(', ') || 'inga'}${before > 0 && before < 7 ? `. Började ${DAYS[before]}` : ''}`}>
@@ -118,7 +119,7 @@ function Row({ item, self, most, metric, week, monday }: { item: Ranked; self: b
           <span className="flex items-center gap-0.5 tabular-nums" aria-label={`Streak ${liveStreak(row)}`}>
             <Flame size={12} strokeWidth={1.75} className="text-accent" />{liveStreak(row)}
           </span>
-          <span className="flex items-center gap-0.5 tabular-nums max-[319px]:hidden" aria-label={`Utmärkelser ${row.medals}`}>
+          <span className="flex items-center gap-0.5 tabular-nums max-[339px]:hidden" aria-label={`Utmärkelser ${row.medals}`}>
             <Medal size={12} strokeWidth={1.75} />{row.medals}
           </span>
         </div>
