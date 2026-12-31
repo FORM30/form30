@@ -493,7 +493,7 @@ describe('länken öppnad inne i en annan app', () => {
   it('bygger länkar till Chrome, Safari och appen', () => {
     const address = 'https://form30.github.io/form30/';
     expect(outsideLink(address, 'safari')).toBe('x-safari-https://form30.github.io/form30/?installera');
-    expect(outsideLink(address, 'chrome')).toBe('intent://form30.github.io/form30/?installera#Intent;scheme=https;action=android.intent.action.VIEW;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fform30.github.io%2Fform30%2F;end');
+    expect(outsideLink(address, 'chrome')).toBe('intent://form30.github.io/form30/?installera#Intent;scheme=https;action=android.intent.action.VIEW;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fform30.github.io%2Fform30%2F%3Finstallera;end');
     expect(outsideLink(address, 'app')).toBe('intent://form30.github.io/form30/#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fform30.github.io%2Fform30%2F;end');
   });
 });
@@ -530,7 +530,7 @@ describe('surfplatta, genvägar och delad länk', () => {
     const { name, short_name, start_url, scope, id, related_applications: apps } = manifest('manifest.webmanifest');
     expect({ name, short_name, start_url, scope, id }).toEqual({ name: 'Fysstark', short_name: 'Fysstark', start_url: './', scope: './', id: undefined });
     expect(apps[0].url).toBe('https://form30.github.io/form30/manifest.webmanifest');
-    expect(file('index.html')).toContain('<title>Fysstark</title>');
+    expect(file('index.html')).toContain('<title>Fysstark: ');
     expect(file('index.html')).not.toContain('FORM 30');
     // Även ordlogotypen, som är delad i två färger. Bara upplysningen om det gamla namnet och gruppens kod får stå kvar.
     const sources = readdirSync(new URL('../src', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(ts|tsx|css)$/.test(f));

@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { INVITE_CODE } from './src/config/invitation.ts';
 
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -29,6 +30,9 @@ function precache(): Plugin {
   };
 }
 
+/** Koden i inbjudningslänken står på ett enda ställe, src/config/invitation.ts. */
+const invitation = (): Plugin => ({ name: 'form30-invitation', transformIndexHtml: (html) => html.replace('__INBJUDAN__', INVITE_CODE) });
+
 /** Testversionen: allt i en HTML-fil, utan manifest och service worker. */
 function singlePage(): Plugin {
   return {
@@ -36,8 +40,10 @@ function singlePage(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler: (html) => html
+        // Startsidan hör till fysstark.se.
+        .replace(/\s*<!-- startsidan[\s\S]*?<!-- \/startsidan[^>]*-->/g, '')
         .replace(/\s*<link rel="(manifest|icon|apple-touch-icon)"[^>]*>/g, '')
-        .replace('<title>Fysstark</title>', '<title>Fysstark</title>\n    <meta name="claude:search" content="Fysstark är en svensk träningsapp för 30 dagars hemmaträning med kroppsvikt. Man följer dagens cirkelpass med intervalltimer, loggar steg, gör fystest och samlar poäng.">'),
+        .replace(/<title>.*?<\/title>/, '<title>Fysstark</title>\n    <meta name="claude:search" content="Fysstark är en svensk träningsapp för 30 dagars hemmaträning med kroppsvikt. Man följer dagens cirkelpass med intervalltimer, loggar steg, gör fystest och samlar poäng.">'),
     },
   };
 }
@@ -50,6 +56,6 @@ export default defineConfig(({ mode }) => {
     publicDir: single ? false : 'public',
     // Testversionen är en enda fil, så även röstklippen bäddas in.
     build: { outDir: single ? 'dist-preview' : 'dist', assetsInlineLimit: single ? 100_000_000 : 0 },
-    plugins: [react(), tailwindcss(), ...(single ? [singlePage(), viteSingleFile()] : [precache()])],
+    plugins: [react(), tailwindcss(), invitation(), ...(single ? [singlePage(), viteSingleFile()] : [precache()])],
   };
 });

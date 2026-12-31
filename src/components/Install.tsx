@@ -1,6 +1,7 @@
 /* Installationen: första sidan på en telefon, samma steg under Profil och i välkomstguiden. */
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowDown, Check, Download, Ellipsis, EllipsisVertical, ExternalLink, LoaderCircle, Share, SquarePlus, type LucideIcon } from 'lucide-react';
+import { loginOnly } from '../config/invitation';
 import { useAppData } from '../state/store';
 import { APP_LINK, failedToOpen, fromOld, HAVE_APP, homeScreen, insideApp, install, isApple, isChrome, isPhone, OLD_NAME, safariVersion, stayInBrowser, useInstall } from '../utils/platform';
 import { OutsideButton, OutsideHelp } from './OpenOutside';
@@ -56,13 +57,13 @@ function useView(): View {
   const { prompt, installed, ready } = useInstall();
   const waiting = useWaiting();
   const user = useAppData().account?.user;
-  const signUp: Step = { text: 'Skapa ditt konto.', help: 'Eller logga in om du redan har ett.' };
+  const signUp: Step = loginOnly ? { text: 'Logga in.' } : { text: 'Skapa ditt konto.', help: 'Eller logga in om du redan har ett.' };
   const intro = user ? 'Då öppnas den som en vanlig app, i helskärm och med notiser.' : '30 dagar med korta pass hemma. Appen är gratis och klar att använda på en minut.';
 
   if (isApple) {
     return {
       title: 'Lägg till appen på hemskärmen', intro,
-      steps: [...APPLE, { text: 'Öppna Fysstark från hemskärmen.', help: user ? `Logga in som ${user}, så följer allt med.` : 'Där skapar du ditt konto eller loggar in.' }],
+      steps: [...APPLE, { text: 'Öppna Fysstark från hemskärmen.', help: user ? `Logga in som ${user}, så följer allt med.` : loginOnly ? 'Där loggar du in.' : 'Där skapar du ditt konto eller loggar in.' }],
       note: user ? 'Har du glömt lösenordet? Fortsätt här i webbläsaren. Koden för att välja ett nytt finns under Profil, Konto.'
         : fromOld ? 'Den gamla appen tar du bort när du har loggat in i den nya.' : HAVE_APP,
     };
@@ -117,7 +118,7 @@ function useView(): View {
     steps: [
       { text: 'Öppna sidan i Chrome.', help: 'Där går det att installera med en knapp.', state: 'nu' },
       { text: 'Tryck på Installera appen.' },
-      user ? { text: `Öppna appen och logga in som ${user}.`, help: 'Allt du har sparat följer med.' } : { ...signUp, text: 'Öppna appen och skapa ditt konto.' },
+      user ? { text: `Öppna appen och logga in som ${user}.`, help: 'Allt du har sparat följer med.' } : { ...signUp, text: loginOnly ? 'Öppna appen och logga in.' : 'Öppna appen och skapa ditt konto.' },
     ],
     button: <OutsideButton />,
   };

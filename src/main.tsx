@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { Crash } from './components/Crash';
 import { hasMoved, HOME, OLD_ADDRESS } from './config/address';
+import { inviteLink } from './config/invitation';
 import { getData } from './state/store';
 import { newDay } from './sync/round';
 import { isInstalled, PREVIEW } from './utils/platform';
@@ -26,6 +27,8 @@ function start() {
   }
 }
 
+// Startsidan ligger färdig i index.html och behöver inte appen. De gamla länkarna skickades som inbjudningar.
 // En gammal länk leder direkt till den nya adressen. Den som har appen eller ett konto här får se hur man byter, se components/Moved.tsx.
-if (OLD_ADDRESS && !isInstalled() && !getData().account) void hasMoved().then((moved) => (moved ? location.replace(HOME) : start()));
+if (document.documentElement.dataset.entry === 'start') { /* Appen startar inte. */ }
+else if (OLD_ADDRESS && !isInstalled() && !getData().account) void hasMoved().then((moved) => (moved ? location.replace(inviteLink(HOME)) : start()));
 else start();

@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, CalendarDays, ChartColumn, Clock, Dumbbell, Home, LoaderCircle, Trophy, User, Users, X, type LucideIcon } from 'lucide-react';
 import { checkFullName, checkSignup, MIN_PASSWORD } from '../logic/account';
+import { loginOnly } from '../config/invitation';
 import { readCode } from '../logic/backup';
 import { formatMonth, todayKey } from '../logic/date';
 import { beforeGroupStart } from '../logic/program';
@@ -207,9 +208,10 @@ export function Welcome({ replay = false, first, onLook, onClose }: { replay?: b
       ),
       footer: (
         <>
-          <button onClick={() => (replay ? next() : begin(false))} className={primary}>{replay ? 'Nästa' : 'Kom igång'}</button>
+          <button onClick={() => (replay ? next() : begin(loginOnly))} className={primary}>{replay ? 'Nästa' : loginOnly ? 'Logga in' : 'Kom igång'}</button>
           {onLook && <div className="mt-2"><LookButton onClick={onLook} /></div>}
-          {!replay && connected && <button onClick={() => begin(true)} className={quiet}>Jag har redan ett konto</button>}
+          {!replay && connected && (loginOnly ? <a href="./?start" className={`${quiet} grid place-items-center`}>Jag har en inbjudan</a>
+            : <button onClick={() => begin(true)} className={quiet}>Jag har redan ett konto</button>)}
         </>
       ),
     },
@@ -250,9 +252,9 @@ export function Welcome({ replay = false, first, onLook, onClose }: { replay?: b
       footer: (
         <>
           {submit('Logga in', !!name.trim() && !!password)}
-          <div className="grid grid-cols-2">
+          <div className={loginOnly ? '' : 'grid grid-cols-2'}>
             <button onClick={() => setStep('glomt')} className={quiet}>Glömt lösenordet?</button>
-            <button onClick={() => { setWantsLogin(false); setStep('konto'); }} className={quiet}>Skapa konto</button>
+            {!loginOnly && <button onClick={() => { setWantsLogin(false); setStep('konto'); }} className={quiet}>Skapa konto</button>}
           </div>
         </>
       ),

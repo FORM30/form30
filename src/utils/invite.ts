@@ -1,5 +1,6 @@
 /* Bjud in: öppnar telefonens delningsruta med färdig text, annars kopieras texten. */
 import { HOME } from '../config/address';
+import { inviteLink } from '../config/invitation';
 import { formatMonth } from '../logic/date';
 import { beforeGroupStart, GROUP_START } from '../logic/program';
 
@@ -18,7 +19,7 @@ export async function invite(): Promise<'klar' | 'kopierad' | 'fel'> {
   const text = inviteText();
   if (navigator.share) {
     try {
-      await navigator.share({ title: 'Fysstark', text, url: HOME });
+      await navigator.share({ title: 'Fysstark', text, url: inviteLink(HOME) });
       return 'klar';
     } catch (error) {
       // Stängde man rutan ska inget mer hända.
@@ -26,7 +27,7 @@ export async function invite(): Promise<'klar' | 'kopierad' | 'fel'> {
     }
   }
   try {
-    await navigator.clipboard.writeText(`${text}\n${HOME}`);
+    await navigator.clipboard.writeText(`${text}\n${inviteLink(HOME)}`);
     return 'kopierad';
   } catch {
     return 'fel';

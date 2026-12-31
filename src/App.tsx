@@ -36,6 +36,7 @@ import { Welcome } from './components/Welcome';
 import { OpenOutside } from './components/OpenOutside';
 import { Moved } from './components/Moved';
 import { hasMoved, OLD_ADDRESS } from './config/address';
+import { loginOnly } from './config/invitation';
 import { FullNameDialog } from './components/FullNameDialog';
 import { ReminderDialog } from './components/ReminderDialog';
 import { WeekReport, weekToReport } from './components/WeekReport';
@@ -155,7 +156,7 @@ export function App() {
   useEffect(() => { if (nameless) void lacksFullName().then(setLacksName); }, [nameless]);
   /** Tittar runt utan konto. */
   const { on, asking } = useViewing();
-  const viewing = on && welcome;
+  const viewing = on && welcome && !loginOnly;
   /** Formuläret som öppnas direkt i välkomstguiden för den som kommer från visningsläget. */
   const [form, setForm] = useState<'konto' | 'loggain'>();
   const sync = useSync();
@@ -357,9 +358,9 @@ export function App() {
       )}
       {askFullName && <FullNameDialog onClose={() => setLacksName(false)} />}
       {askReminder && <ReminderDialog again={lostPush} />}
-      {welcome && !viewing && !outside && !installing && <Welcome first={form} onLook={look} onClose={() => { setForm(undefined); setTab('trana'); }} />}
-      {installing && !viewing && <InstallPage onLook={welcome ? look : undefined} onStay={() => setInstalling(false)} />}
-      {outside && !viewing && <OpenOutside host={insideApp!} user={data.account?.user} onLook={welcome ? look : undefined} onStay={() => setOutside(false)} />}
+      {welcome && !viewing && !outside && !installing && <Welcome first={form} onLook={loginOnly ? undefined : look} onClose={() => { setForm(undefined); setTab('trana'); }} />}
+      {installing && !viewing && <InstallPage onLook={welcome && !loginOnly ? look : undefined} onStay={() => setInstalling(false)} />}
+      {outside && !viewing && <OpenOutside host={insideApp!} user={data.account?.user} onLook={welcome && !loginOnly ? look : undefined} onStay={() => setOutside(false)} />}
       {moved && !session && !test && <Moved account={data.account} onStay={stayHere} />}
       {viewing && asking && <AccountQuestion onJoin={join} />}
       <Overlays />

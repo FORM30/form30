@@ -79,7 +79,7 @@ export function Moved({ account, onStay }: { account: Account | null; onStay(): 
   };
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(HOME);
+      await navigator.clipboard.writeText(`${HOME}?${FROM_OLD}`);
       showMessage(`Länken är kopierad. Klistra in den i ${browser}.`);
     } catch {
       showMessage(`Skriv ${HOME_NAME} i ${browser}.`);

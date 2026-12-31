@@ -1,7 +1,8 @@
 /* Visas när länken har öppnats inne i en annan app, till exempel Messenger. Där går Fysstark inte att installera, så man skickas vidare innan något påbörjas. */
 import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { ADDRESS, HAVE_APP, homeScreen, isApple, outsideLink } from '../utils/platform';
+import { loginOnly, WAY_IN } from '../config/invitation';
+import { ADDRESS, HAVE_APP, homeScreen, INSTALL, isApple, outsideLink } from '../utils/platform';
 import { showMessage } from './overlays';
 import { LookButton } from './Viewing';
 
@@ -12,8 +13,8 @@ const quiet = 'grid h-11 w-full place-items-center text-sm font-semibold text-mu
 export function OutsideButton({ onTry }: { onTry?(): void }) {
   const content = <><ExternalLink size={19} strokeWidth={1.75} /> Öppna i {isApple ? 'Safari' : 'Chrome'}</>;
   return isApple
-    ? <button onClick={() => { window.open(outsideLink(ADDRESS, 'safari'), '_blank'); onTry?.(); }} className={primary}>{content}</button>
-    : <a href={outsideLink(ADDRESS, 'chrome')} onClick={onTry} className={primary}>{content}</a>;
+    ? <button onClick={() => { window.open(outsideLink(ADDRESS, 'safari', `${INSTALL}&${WAY_IN}`), '_blank'); onTry?.(); }} className={primary}>{content}</button>
+    : <a href={outsideLink(ADDRESS, 'chrome', `${INSTALL}&${WAY_IN}`)} onClick={onTry} className={primary}>{content}</a>;
 }
 
 /** Reservvägen, när appen som länken är öppen i stoppar knappen. */
@@ -21,7 +22,7 @@ export function OutsideHelp() {
   const short = ADDRESS.replace(/^https?:\/\/|\/$/g, '');
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(ADDRESS);
+      await navigator.clipboard.writeText(`${ADDRESS}?${WAY_IN}`);
       showMessage(`Länken är kopierad. Klistra in den i ${isApple ? 'Safari' : 'Chrome'}.`);
     } catch {
       showMessage(`Skriv ${short} i ${isApple ? 'Safari' : 'Chrome'}.`);
@@ -43,12 +44,12 @@ export function OutsideHelp() {
 export function OpenOutside({ host, user, onLook, onStay }: { host: string; user?: string; onLook?(): void; onStay(): void }) {
   const [tried, setTried] = useState(false);
   const browser = isApple ? 'Safari' : 'Chrome';
-  const haveApp = <a href={outsideLink(ADDRESS, 'app')} className={quiet}>Jag har redan appen</a>;
+  const haveApp = <a href={outsideLink(ADDRESS, 'app', WAY_IN)} className={quiet}>Jag har redan appen</a>;
   const steps = [
     <>Tryck på <strong>Öppna i {browser}</strong>. Får du en fråga väljer du <strong>{isApple ? 'Öppna' : 'Fortsätt'}</strong>.</>,
     isApple ? <>Lägg till appen på {homeScreen}.</> : <>Tryck på <strong>Installera appen</strong>.</>,
     user ? <>Öppna appen och logga in som <strong>{user}</strong>. Allt du har sparat följer med.</>
-      : <>Öppna appen och skapa ditt konto, eller logga in om du redan har ett.</>,
+      : loginOnly ? <>Öppna appen och logga in.</> : <>Öppna appen och skapa ditt konto, eller logga in om du redan har ett.</>,
   ];
   return (
     <div role="dialog" aria-modal="true" aria-label={`Öppna Fysstark i ${browser}`} className="app-height fixed inset-x-0 top-0 z-50 flex flex-col bg-bg">

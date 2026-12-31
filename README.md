@@ -51,13 +51,14 @@ och en installerar på nytt, loggar in med sitt konto och tar sedan bort den gam
 Ta inte bort den gamla sidan så länge någon har kvar den gamla appen. Telefonen har den sparad, så den skulle fortsätta i
 sin sista version utan att visa vägen. Databasens logg visar vilken adress som används (`request.headers.referer`).
 
-Knappen Bjud in delar alltid `https://fysstark.se/` (`src/utils/invite.ts`).
+Knappen Bjud in delar alltid `https://fysstark.se/?inbjudan=<kod>` (`src/utils/invite.ts`), se Startsidan.
 
 Domänen är köpt hos Strato och pekar på GitHub Pages sedan den 30 december 2026: A `185.199.108.153`, AAAA
 `2606:50c0:8000::153` och `www` som CNAME till `form30.github.io`. Filen `CNAME` i repot `FORM30/fysstark` talar om för
 GitHub vilken domän som gäller och får inte tas bort. GitHub förnyar certifikatet av sig självt, för både namnet med och
 utan www. Efter en ändring av posterna kan ett nytt behöva begäras: ta bort `CNAME`, lägg in, vänta på bygget och lägg
-tillbaka den. Sidan är dold för sökmotorer med `noindex` i `index.html`.
+tillbaka den. Den gamla adressen är dold för sökmotorer med `noindex` i `index.html`. `scripts/fysstark.mjs` tar bort raden för
+fysstark.se, som ska synas.
 
 Den som skriver fel, till exempel `fysstark.se/form30`, leds till startsidan av `public/404.html`.
 
@@ -99,13 +100,29 @@ Android delar appen lagring med webbläsaren den installerades från. `adopt` i 
 
 När länken delas visas en bild och en kort text. De står i `index.html` (`og:`) och bilden är
 `public/media/dela.png`, 1200 × 630. Messenger och Facebook sparar förhandsvisningen per adress. "Bjud in"
-under Deltagare delar därför `?fysstark`, som öppnar samma app men alltid får den nya bilden. Ange inte
-`og:url`, för då används den sparade. Har bilden bytts kan den gamla rensas på
+under Deltagare delar en adress med tillägg och får alltid den nya bilden. Ange inte `og:url` eller `canonical`, för då
+kan inbjudans kod falla bort. Har bilden bytts kan den gamla rensas på
 developers.facebook.com/tools/debug med Scrape Again. Texten i inbjudan står i `src/utils/invite.ts`.
+
+## Startsidan och inbjudan
+
+fysstark.se visar en startsida för den som inte är med. Den ligger färdig i `index.html`, så att Google kan läsa den, och appen
+startar inte bakom den. Ett skript i samma fil väljer väg innan något visas (`data-entry` på `html`):
+
+- `app`: den som har ett konto i telefonen, kommer med inbjudningslänken, kommer från den gamla adressen eller öppnar en genväg.
+  `form30:inbjuden` i localStorage kommer ihåg det.
+- `logga-in`: den som trycker på Logga in på startsidan. Då går det varken att titta runt eller att skapa ett konto.
+- `start`: alla andra. Manifestet tas bort, så att startsidan inte går att installera som app.
+
+På iPhone delar appen på hemskärmen inte lagring med Safari. Där gäller därför: installerad via inbjudan öppnar `./`, installerad
+via Logga in öppnar `./?logga-in` (`manifest-logga-in.webmanifest`) och en genväg till startsidan öppnar `./?start`.
+
+Koden står i `src/config/invitation.ts` och ligger öppet i appen. Den håller ute den som råkar hitta sidan, men databasen kräver
+den inte ännu. När databasen gör det ska länkar med den här koden fortsätta att fungera. Testversionen har ingen startsida.
 
 ## Visningsläge
 
-Den som har fått länken kan titta runt i appen utan konto. Knappen "Titta runt först" finns på installationssidan, på sidan
+Den som har fått en inbjudan kan titta runt i appen utan konto. Knappen "Titta runt först" finns på installationssidan, på sidan
 som visas inne i Messenger och i välkomstguiden. `src/utils/viewing.ts` håller reda på läget, som gäller fliken i webbläsaren
 (`form30:visning` i sessionStorage). `src/components/Viewing.tsx` har raden längst ner, frågan om konto och det som visas i
 stället för topplistan. Den som har ett konto berörs aldrig.

@@ -43,21 +43,24 @@ export const isChrome = isAndroid && !insideApp && /Chrome\//.test(agent) && !/S
 export const safariVersion = (userAgent: string): number =>
   /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\//.test(userAgent) ? 0 : Number(/Version\/(\d+)/.exec(userAgent)?.[1] ?? 0);
 
-const INSTALL = 'installera';
+export const INSTALL = 'installera';
 /** Kommer från appen på den gamla adressen, se components/Moved.tsx. */
 export const FROM_OLD = 'flytt';
 /** Länkar från en annan apps webbläsare. Med app ett namn på Chrome, utan öppnar Android själva appen om den finns på telefonen. */
-export function outsideLink(address: string, target: 'safari' | 'chrome' | 'app', reason = INSTALL): string {
+export function outsideLink(address: string, target: 'safari' | 'chrome' | 'app', reason = target === 'app' ? '' : INSTALL): string {
   const [, place] = address.split('://');
   if (target === 'safari') return `x-safari-https://${place}?${reason}`;
   return `intent://${place}${target === 'chrome' ? `?${reason}` : ''}#Intent;scheme=https;action=android.intent.action.VIEW;`
-    + `${target === 'chrome' ? 'package=com.android.chrome;' : ''}S.browser_fallback_url=${encodeURIComponent(address)};end`;
+    + `${target === 'chrome' ? 'package=com.android.chrome;' : ''}S.browser_fallback_url=${encodeURIComponent(reason ? `${address}?${reason}` : address)};end`;
 }
 export const ADDRESS = typeof location === 'undefined' ? '' : location.origin + location.pathname;
 /** Adressen städas så att en omladdning blir som vanligt. */
 const arrivedWith = (name: string): boolean => {
-  const found = typeof location !== 'undefined' && new URLSearchParams(location.search).has(name);
-  if (found) history.replaceState(history.state, '', location.pathname);
+  if (typeof location === 'undefined') return false;
+  const query = new URLSearchParams(location.search);
+  const found = query.has(name);
+  // Den som bara får logga in ska komma tillbaka till samma sida efter en omladdning.
+  if (found) history.replaceState(history.state, '', location.pathname + (query.has('logga-in') ? '?logga-in' : ''));
   return found;
 };
 /** Kommer man från en annan apps webbläsare visas installationen även för den som förut valde webbläsaren. */
@@ -70,6 +73,7 @@ export const fromOld = arrivedWith(FROM_OLD);
 const OPEN = 'oppna';
 export const APP_LINK = `${ADDRESS}?${OPEN}`;
 export const failedToOpen = arrivedWith(OPEN) && !isInstalled();
+arrivedWith('inbjudan');
 
 const STAY = 'form30:webblasare';
 /** Första sidan på en telefon är installationen, tills appen är öppnad från hemskärmen eller man har valt webbläsaren. */
