@@ -6,7 +6,7 @@ import { ADVANCE_DAYS, isOpen, ownSeason, type SeasonState } from '../logic/scor
 import { WeekSteps } from '../components/WeekSteps';
 import { PROGRAM_DAYS, TEST_DAYS, testDays } from '../logic/program';
 import { MOMENTS, TEST_ORDER } from '../data/fitness';
-import { improvement, withBaseline } from '../logic/fitness';
+import { improvement, sinceStart, withBaseline } from '../logic/fitness';
 import { addDays, formatDate, isoWeek, todayKey } from '../logic/date';
 import { computeStats, timeline, extraSessions } from '../logic/stats';
 import { weeklyStepAverages } from '../logic/steps';
@@ -16,6 +16,8 @@ import { ExampleNote } from '../components/Viewing';
 import { BodyLog } from '../components/BodyLog';
 import { bodyLogVisible } from '../logic/body';
 import { finishedSeasons } from '../logic/diploma';
+import { links } from '../logic/today';
+import { DayRing } from '../components/Days';
 import { renderReport } from '../utils/report';
 import { saveFile } from '../utils/download';
 import { needsAccount } from '../utils/viewing';
@@ -66,14 +68,21 @@ function Overview({ data, season, nav }: Props) {
 
   const today = todayKey();
   const days = timeline(data, today);
+  const left = PROGRAM_DAYS - Math.min(PROGRAM_DAYS, Math.max(0, season.today));
   /** Samma snitt som i topplistans Steg. */
   const weekSteps = weeklyStepAverages(data, today)[isoWeek(today).id] ?? 0;
   return (
     <>
-      <section className="rounded-3xl bg-dark p-5 text-white">
-        <p className="text-sm text-zinc-400">Totalpoäng · Säsong {data.season}</p>
-        <p className="mt-1 text-5xl font-extrabold tabular-nums">{season.points.toLocaleString('sv-SE')}</p>
-        <p className="mt-1 text-sm text-zinc-400">{season.passes} av {season.days.filter((d) => !d.before).length} pass genomförda</p>
+      <section className="flex items-center justify-between gap-3 rounded-3xl bg-dark p-5 text-white">
+        <div className="min-w-0">
+          <p className="text-sm text-zinc-400">Totalpoäng · Säsong {data.season}</p>
+          <p className="mt-1 text-5xl font-extrabold tabular-nums">{season.points.toLocaleString('sv-SE')}</p>
+          <p className="mt-1 text-sm text-zinc-400">{season.passes} av {season.days.filter((d) => !d.before).length} pass genomförda</p>
+        </div>
+        <DayRing links={links(season.days, season.today)} className="size-25 max-[359px]:size-20">
+          <p className="text-[26px] font-extrabold tabular-nums max-[359px]:text-xl">{left}</p>
+          <p className="mt-0.5 text-[10px] font-semibold text-zinc-400">{left === 1 ? 'dag kvar' : 'dagar kvar'}</p>
+        </DayRing>
       </section>
       <div className="grid grid-cols-2 gap-3">
         <section className="card p-4">
@@ -155,6 +164,51 @@ function Tests({ data, season, nav }: Props) {
   );
 }
 
+const unit = (i: number) => (MOMENTS[i].unit === 's' ? ' (s)' : '');
+
+/** Utvecklingen över alla säsonger. Visas från säsong 2. */
+function SinceStart({ data }: { data: AppData }) {
+  const rows = sinceStart(data);
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <h2 className="pt-2 font-bold">Sedan starten</h2>
+      <div className="card overflow-hidden">
+        <table className="w-full table-fixed text-sm">
+          <thead>
+            <tr className="border-b border-line text-xs text-muted">
+              <th className="w-[38%] py-3 pl-4 text-left font-semibold">Övning</th>
+              {['Första', 'Bästa', 'Senaste'].map((name) => <th key={name} className="pr-2 text-right font-semibold last:pr-4">{name}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ moment, first, best, last }) => {
+              const change = first > 0 ? Math.round(((last - first) / first) * 100) : null;
+              return (
+                <tr key={moment} className="border-b border-line last:border-0">
+                  <th className="py-3 pl-4 text-left text-[13px] leading-tight font-medium">{MOMENTS[moment].short}{unit(moment)}</th>
+                  <td className="pr-2 text-right align-middle font-bold tabular-nums">{first}</td>
+                  <td className="pr-2 text-right align-middle font-bold tabular-nums">{best}</td>
+                  <td className="pr-4 text-right align-middle tabular-nums"><span className="block font-bold">{last}</span><Change percent={change} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function Change({ percent }: { percent: number | null }) {
+  if (percent === null) return null;
+  return (
+    <span className={`block text-[11px] font-semibold ${percent > 0 ? 'text-green-700 dark:text-green-500' : percent < 0 ? 'text-red-600' : 'text-muted'}`}>
+      {percent > 0 ? '+' : percent < 0 ? '−' : ''}{Math.abs(percent)} %
+    </span>
+  );
+}
+
 function History({ data }: { data: AppData }) {
   const fitness = withBaseline(data);
   /** Från säsong 2 har dag 1 inget eget test. Då visas det senaste resultatet från förra säsongen. */
@@ -175,19 +229,14 @@ function History({ data }: { data: AppData }) {
             {TEST_ORDER.map((i) => [i, MOMENTS[i]] as const).map(([i, moment]) => (
               <tr key={moment.name} className="border-b border-line last:border-0">
                 <th className="py-3 pl-4 text-left text-[13px] leading-tight font-medium">
-                  {moment.short}{moment.unit === 's' && ' (s)'}
+                  {moment.short}{unit(i)}
                 </th>
                 {TEST_DAYS.map((d) => {
                   const value = fitness[d]?.values[i];
-                  const change = improvement(fitness, d, i);
                   return (
                     <td key={d} className="pr-2 text-right align-middle tabular-nums last:pr-4">
                       <span className="block font-bold">{value ?? '–'}</span>
-                      {change !== null && (
-                        <span className={`block text-[11px] font-semibold ${change > 0 ? 'text-green-600' : change < 0 ? 'text-red-600' : 'text-muted'}`}>
-                          {change > 0 ? '+' : change < 0 ? '−' : ''}{Math.abs(change)} %
-                        </span>
-                      )}
+                      <Change percent={improvement(fitness, d, i)} />
                     </td>
                   );
                 })}
@@ -197,6 +246,7 @@ function History({ data }: { data: AppData }) {
         </table>
       </div>
       {carried && <p className="text-center text-xs text-muted">Start är ditt senaste resultat från förra säsongen.</p>}
+      <SinceStart data={data} />
       <p className="flex items-center justify-center gap-1.5 text-xs text-muted">
         <Lock size={13} strokeWidth={1.75} /> Privat. Visas bara för dig.
       </p>

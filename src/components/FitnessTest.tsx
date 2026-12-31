@@ -5,13 +5,16 @@ import { KINDS, MOMENTS, TEST_LEAD_SECONDS, TEST_ORDER, TEST_REST_SECONDS, TEST_
 import { actions, useAppData } from '../state/store';
 import type { TestDay, TestRef } from '../types';
 import { BY_ID, WARMUP } from '../data/exercises';
-import { testDate, testResult, withBaseline } from '../logic/fitness';
+import { gains, testDate, testResult, withBaseline } from '../logic/fitness';
 import { formatDate, todayKey } from '../logic/date';
 import { PASS_POINTS, pointsForPass } from '../logic/scoring';
-import { clock, TEST_DAYS, WARMUP_SECONDS } from '../logic/program';
+import { clock, PROGRAM_DAYS, TEST_DAYS, WARMUP_SECONDS } from '../logic/program';
+import { seasonOf } from '../logic/today';
 import { signal, speak, stopSpeech, unlockAudio } from '../utils/audio';
 import { canVibrate } from '../utils/platform';
 import { useWakeLock } from '../utils/wakeLock';
+import { Facts } from './Facts';
+import { FilledRing } from './Finish';
 import { askConfirm, showSaved, useSaving } from './overlays';
 import { PlayerStage, shell, StageHeader } from './PlayerStage';
 import { Sentences } from './Sentences';
@@ -248,20 +251,30 @@ export function FitnessTest({ day, season, late, date, start: begin, onClose }: 
     const first = !TEST_DAYS.some((d) => d < day && results[d]);
     const next = TEST_DAYS.find((d) => d > day);
     const points = date ? PASS_POINTS : pointsForPass(late);
+    const own = testDate(data, { season, day });
+    /** Det som har gått framåt mest sedan förra testet, högst tre övningar. */
+    const better = gains(results, day).slice(0, 3);
     const text = [
-      first ? 'Nu har du ett startvärde.' : 'Under Utveckling ser du skillnaden mot förra testet.',
+      ...(day === PROGRAM_DAYS ? [`Du har genomfört ${seasonOf(data, own, todayKey()).passes} av ${PROGRAM_DAYS} dagar.`] : []),
+      ...(first ? ['Nu har du ett startvärde.'] : better.length === 0 ? ['Under Utveckling ser du skillnaden mot förra testet.'] : []),
       ...(next ? [`Samma test görs igen dag ${next}, ${formatDate(testDate(data, { season, day: next }))}.`] : []),
       ...(next && first ? ['Då ser du hur du har utvecklats.'] : []),
     ].join(' ');
     return (
-      <div role="dialog" aria-modal="true" aria-label="Fystestet är klart" className={`${shell} items-center justify-center text-center`}>
-        <span className="grid size-20 shrink-0 place-items-center rounded-full bg-green-600 text-white tiny:size-14">
-          <Check size={40} strokeWidth={2} />
-        </span>
-        <h2 className="mt-5 text-2xl font-bold">Fystestet är klart</h2>
-        {points > 0 && <p className="mt-1 text-muted">+{points} p</p>}
-        <p className="mt-4 max-w-80 tiny:mt-2"><Sentences text={text} /></p>
-        <button data-back onClick={onClose} className="mt-8 h-13 w-full shrink-0 tiny:mt-4 rounded-2xl bg-accent font-semibold text-white">Klar</button>
+      <div role="dialog" aria-modal="true" aria-label="Fystestet är klart" className={`${shell} text-center`}>
+        <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto py-1 *:first:mt-auto *:last:mb-auto">
+          <FilledRing data={data} date={date ?? own} />
+          <h2 className="mt-5 text-[26px] leading-tight font-extrabold tracking-tight tiny:mt-3 tiny:text-2xl">Fystestet är klart</h2>
+          {points > 0 && <p className="text-muted">Dag {day} · +{points} p</p>}
+          {better.length > 0 && (
+            <div className="fade-up w-full">
+              <p className="mt-4 text-[15px] font-semibold tiny:mt-2">Bättre än förra testet</p>
+              <Facts items={better.map(({ moment, more }) => [`+${more}${MOMENTS[moment].unit === 's' ? ' s' : ''}`, MOMENTS[moment].short])} card />
+            </div>
+          )}
+          <p className="mt-4 max-w-80 tiny:mt-2"><Sentences text={text} /></p>
+        </div>
+        <button data-back onClick={onClose} className="mt-3 h-13 w-full shrink-0 rounded-2xl bg-accent font-semibold text-white">Klar</button>
       </div>
     );
   }

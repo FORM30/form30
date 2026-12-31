@@ -3,9 +3,9 @@ import { Dumbbell, Thermometer, Trash2 } from 'lucide-react';
 import type { AppData } from '../types';
 import type { Nav } from '../nav';
 import { actions } from '../state/store';
-import { isOpen, LATE_DAYS, MAX_STEP_POINTS, pointsForPass, startDay, STEP_GOAL, waitsToStart, type DayState, type SeasonState } from '../logic/scoring';
+import { isOpen, LATE_DAYS, MAX_STEP_POINTS, pointsForPass, STEP_GOAL, waitsToStart, type DayState, type SeasonState } from '../logic/scoring';
 import { beforeGroupStart, getWorkout, GROUP_START, PROGRAM_DAYS } from '../logic/program';
-import { addDays, calendarDates, formatDate, formatMonth, periodTitle, todayKey } from '../logic/date';
+import { addDays, calendarDates, formatDate, formatMonth, periodTitle } from '../logic/date';
 import { Frame } from '../components/Frame';
 import { InfoButton } from '../components/InfoButton';
 import { askConfirm, showSaved } from '../components/overlays';
@@ -26,7 +26,7 @@ const button = 'flex h-12 w-full items-center justify-center gap-2 rounded-2xl t
 const OPEN = 'border-2 border-dashed border-green-500';
 
 function cellStyle(d: DayState, today: number): string {
-  if (d.done === 'test') return 'bg-accent text-white';
+  if (d.done === 'test') return 'border-2 border-accent bg-green-500 text-zinc-900';
   if (d.done) return 'bg-green-500 text-zinc-900';
   if (d.sick) return 'bg-amber-400 text-zinc-900';
   if (d.test) return 'border-2 border-accent text-accent';
@@ -49,14 +49,18 @@ export function ScheduleTab({ data, season, nav }: Props) {
   const current = Math.min(PROGRAM_DAYS, Math.max(1, season.today));
   const [picked, setPicked] = useState<number | null>(null);
   const day = season.days[(picked ?? current) - 1];
-  const tests = season.days.filter((d) => d.test && !d.before).map((d) => d.day);
+  const days = season.days.filter((d) => !d.before);
+  const tests = days.filter((d) => d.test).map((d) => d.day);
+  const waits = waitsToStart(data);
+  const left = PROGRAM_DAYS - current;
 
   return (
     <div className="space-y-3 wide:columns-2 wide:gap-3 wide:*:break-inside-avoid">
       <div className="card flex items-center justify-between gap-3 px-4 py-2">
-        <p className="shrink-0 font-semibold">{beforeGroupStart() ? 'Gruppen börjar' : 'Din startdag'}</p>
+        <p className="shrink-0 font-semibold">{beforeGroupStart() ? 'Gruppen börjar' : waits ? 'Din startdag' : `${season.passes} av ${days.length} genomförda`}</p>
         <p className="flex min-h-11 items-center text-right font-semibold">
-          {beforeGroupStart() ? wholeDate(GROUP_START) : waitsToStart(data) ? (data.mode === 'vuxen' ? 'när du gör fystestet' : 'vid ditt första pass') : wholeDate(startDay(data, todayKey()))}
+          {beforeGroupStart() ? wholeDate(GROUP_START) : waits ? (data.mode === 'vuxen' ? 'när du gör fystestet' : 'vid ditt första pass')
+            : left === 0 ? 'Sista dagen' : `${left} ${left === 1 ? 'dag' : 'dagar'} kvar`}
         </p>
       </div>
 
@@ -137,13 +141,13 @@ function DayCard({ data, season, day, nav }: Props & { day: DayState }) {
     clearDrafts();
   };
   const what = test ? 'fystestet' : 'passet';
-  /** Det passet ger om det tas igen idag och imorgon. */
+  /** Det passet ger om det tas igen i dag och i morgon. */
   const [now, next] = [0, 1].map((wait) => pointsForPass(season.today + wait - day.day));
-  const status = day.before ? 'Före din start' : day.sick ? 'Sjukdag' : isToday ? 'Idag' : late ? 'Kan tas igen' : reached ? 'Ej genomfört' : 'Kommande';
+  const status = day.before ? 'Före din start' : day.sick ? 'Sjukdag' : isToday ? 'I dag' : late ? 'Kan tas igen' : reached ? 'Ej genomfört' : 'Kommande';
   const text = day.done === 'reserve' ? 'Täckt med ett reservpass.'
     : day.locked ? 'Öppnas när fystestet är gjort.'
     : day.late ? `Taget igen i efterhand. Gav ${day.passPoints} p.`
-    : late ? `Kan tas igen till och med ${formatDate(addDays(day.date, LATE_DAYS))}. Ger ${now} p idag${next ? ` och ${next} p imorgon` : ''}.`
+    : late ? `Kan tas igen till och med ${formatDate(addDays(day.date, LATE_DAYS))}. Ger ${now} p i dag${next ? ` och ${next} p i morgon` : ''}.`
     : movedTest(day, data.season);
 
   return (

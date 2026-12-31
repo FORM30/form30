@@ -18,7 +18,7 @@ function precache(): Plugin {
     closeBundle() {
       const assets = files('dist')
         .map((f) => relative('dist', f).replaceAll('\\', '/'))
-        .filter((f) => f !== 'sw.js' && !f.startsWith('media/'));
+        .filter((f) => !['sw.js', '404.html'].includes(f) && !f.startsWith('media/'));
       const hash = createHash('sha256');
       assets.forEach((f) => hash.update(f).update(readFileSync(join('dist', f))));
       const sw = readFileSync('dist/sw.js', 'utf8')

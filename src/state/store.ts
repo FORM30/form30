@@ -4,7 +4,8 @@ import { addDays, diffDays, todayKey } from '../logic/date';
 import { testDate } from '../logic/fitness';
 import { beforeGroupStart, GROUP_START, groupSeason, PROGRAM_DAYS } from '../logic/program';
 import { asSeason, computeSeason } from '../logic/scoring';
-import { computeStats } from '../logic/stats';
+import { computeStats, missedDays } from '../logic/stats';
+import { rescued } from '../logic/today';
 import { merge } from '../logic/merge';
 import { withTypedUser } from '../logic/account';
 import { earnedMedals } from '../data/medals';
@@ -174,6 +175,19 @@ const recount = (d: AppData, date: string): AppData => (date >= d.startDate ? d 
   ...d, history: d.history.map((h) => (date < h.startDate || date >= addDays(h.startDate, PROGRAM_DAYS) ? h : settled(d, h))),
 });
 
+/** Uppgifterna med passet genomfört. Används också för att visa vad det ger innan det sparas. */
+export const withPass = (d: AppData, date: string, mode: Mode, late = 0): AppData => recount(patchDay(d, date, {
+  sick: false, pass: { kind: 'pass', mode, at: new Date().toISOString(), ...(late > 0 && { late }) },
+}), date);
+
+/** Så lång blir streaken om det äldsta missade passet tas igen. 0 när det inte räcker för att rädda den. */
+export function rescue(d: AppData, today: string): { date: string; streak: number } | null {
+  const [missed] = missedDays(d, today);
+  if (!missed || missed.test) return null;
+  const streak = rescued(d, withPass(d, missed.date, d.mode, diffDays(missed.date, today)), today);
+  return streak ? { date: missed.date, streak } : null;
+}
+
 /** Nya, ändrade eller raderade steg. En stegutmärkelse som byggde på fel siffra firas när den verkligen är uppnådd. */
 function withSteps(d: AppData, date: string, steps: number | undefined): AppData {
   const next = recount(patchDay(d, date, { steps }), date);
@@ -332,10 +346,7 @@ export const actions = {
   removeSteps: (date: string) => update((d) => (d.days[date]?.steps === undefined ? d : withSteps(d, date, undefined))),
 
   /** late: antal dagar för sent när passet startades. */
-  completePass: (date: string, mode: Mode, late = 0) =>
-    update((d) => recount(patchDay(d, date, {
-      sick: false, pass: { kind: 'pass', mode, at: new Date().toISOString(), ...(late > 0 && { late }) },
-    }), date)),
+  completePass: (date: string, mode: Mode, late = 0) => update((d) => withPass(d, date, mode, late)),
 
   removePass: (date: string) =>
     update((d) => (d.days[date]?.pass ? recount(patchDay(d, date, { pass: undefined }), date) : d)),

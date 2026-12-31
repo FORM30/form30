@@ -15,6 +15,7 @@ export const FAQ: FaqItem[] = [
     'Topplistan **Denna vecka** börjar om från noll varje måndag, så att alla får en ny chans.',
     'Varje pass öppnas med en **översikt** där du ser innehållet, väljer uppvärmning, tal och pip och trycker på **Starta**. Andra dagars pass öppnas under Schema.',
     'Efter passet väljer du **Spara pass** eller **Spara inte**. Ett sparat pass kan raderas under Schema.',
+    'De **30 strecken** under Träna, och ringen efter ett pass, är dina dagar. Grönt är genomfört, gult är sjukdag och ljusgrönt kan tas igen. **Lågan** uppe till höger tänds när dagens pass är gjort.',
     'Varje övning har en **lättare variant** utan hopp, till exempel armhävningar på knä. Välj den i översikten, för en övning eller hela passet, eller byt mitt under passet. Poängen är desamma. Det är bättre att arbeta hela intervallet i den lättare varianten än att vila halva tiden.',
     'Uppvärmningen på **2 min** är valfri, även före fystestet. Den ingår inte i passets tid och kan hoppas över.',
   ] },
@@ -26,7 +27,7 @@ export const FAQ: FaqItem[] = [
     'Efter ett vanligt pass kan du välja **Spara och varva ned**. Det är fyra lugna rörelser på sammanlagt **2 min**. Passet är redan sparat, så du kan avsluta när du vill.',
   ] },
   { icon: 'ljud', title: 'Ljud under passet', body: [
-    'Tre korta **pip** räknar ner. En lång hög ton betyder start och en lång låg ton betyder vila. Två snabba pip betyder **byt sida**. Rösten säger bara **Kör** och **Vila**.',
+    'Tre korta **pip** räknar ner. En lång hög ton betyder start och en lång låg ton betyder vila. Två snabba pip betyder **byt sida**, och fyra stigande toner betyder att passet är klart. Rösten säger bara **Kör** och **Vila**.',
     '**Hörs inget på iPhone?** Slå av **ljudlöst läge** med reglaget eller knappen på telefonens vänstra sida, eller i Kontrollcenter. I ljudlöst läge är både pip och röst tysta, även om musik hörs.',
     '**Hörs inget på Android?** Höj **medievolymen**. Volymen för ringsignalen påverkar inte passet.',
     '**Egen musik**, till exempel från Spotify, fortsätter spela när pip och röst hörs. Klockan **fortsätter** om du byter app, till exempel för att byta låt eller svara på ett sms. På Android hörs pip och röst även då, om du inte är borta länge. På iPhone är de tysta tills du är tillbaka. Tryck på **Pausa** om klockan ska stå still.',
@@ -66,7 +67,7 @@ export const FAQ: FaqItem[] = [
     'Testet ger **+100 p** den dag det görs. Dag 15 och 30 kan det också göras upp till **2 dagar i förväg**. Det första görs tidigast på startdagen.',
     'Blev en siffra fel? Tryck på **Visa resultat** och sedan **Ändra resultat**.',
     'Förändringen i procent mot föregående test visas under Utveckling, Fystest.',
-    'Från **säsong 2** är dag 1 ett lugnt pass, eftersom testet på dag 30 gjordes dagen innan. Det senaste resultatet blir **startvärde**.',
+    'Från **säsong 2** är dag 1 ett lugnt pass, eftersom testet på dag 30 gjordes dagen innan. Det senaste resultatet blir **startvärde**. Under Utveckling visar **Sedan starten** ditt första, bästa och senaste resultat i varje övning.',
     'Resultaten är **privata** och visas aldrig för andra.',
   ] },
   { icon: 'extra', title: 'Extra träning', body: [
@@ -88,6 +89,7 @@ export const FAQ: FaqItem[] = [
     'Vid lika poäng eller pass går den med **flest steg** före. I steglistan avgör poängen. Märkningen **Flest steg** visar vem som har högst snitt under den period du tittar på.',
     'Listan visar **topp 10**. Din egen plats syns alltid, och **Visa alla** visar resten.',
     'Den som har **0 p** i listan och inte har öppnat appen på **tre dagar** visas bara under **Visa alla**. Personen syns igen så fort appen öppnas. Poängen påverkas inte.',
+    'Raden högst upp i appen visar **vilka som är klara i dag**. Tryck på den för att öppna topplistan.',
     'De sju prickarna är **veckans dagar**, måndag till söndag. En grön prick är en genomförd dag, och ett streck är en dag före personens startdag.',
     'Steg visas som **faktiska steg per dag i snitt**, även det som är över 10 000. Gick du 11 000 steg i går och 17 000 i dag visas 14 000. Dagens steg räknas med när du har sparat dem. Passerade dagar utan steg räknas som **0**.',
     '**Gemensamt veckomål** gäller det ni gör utöver passen. Målet per aktiv deltagare är **30 armhävningar**, **40 sit-ups**, **40 knäböj** och **2 minuter planka** i veckan. När alla fyra målen är nådda får alla som har bidragit en utmärkelse. Det ger inga poäng.',

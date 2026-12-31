@@ -1,17 +1,17 @@
 /* Träningsspelare med hög kontrast, ljud, röst och tänd skärm. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Pause, Play, SkipForward, X } from 'lucide-react';
+import { Pause, Play, SkipForward, X } from 'lucide-react';
 import type { Mode } from '../types';
 import { EXTRA_NAME, standardMinutes } from '../data/activities';
 import { BY_ID, chosen, WARMUP } from '../data/exercises';
 import { buildPhases, clock, inWorkout, totalSeconds, type Workout } from '../logic/program';
-import { pointsForPass } from '../logic/scoring';
 import { actions, useAppData } from '../state/store';
 import { signal, speak, stopSpeech, unlockAudio } from '../utils/audio';
 import { clearFinished, clearRunning, readRunning, saveFinished, saveRunning } from '../utils/drafts';
 import { canVibrate } from '../utils/platform';
 import { useWakeLock } from '../utils/wakeLock';
 import { Cooldown } from './Cooldown';
+import { Finish } from './Finish';
 import { PlayerStage, shell, StageHeader } from './PlayerStage';
 import { askConfirm, showSaved } from './overlays';
 import { usePhaseTimer } from './usePhaseTimer';
@@ -101,7 +101,8 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
   useEffect(() => {
     if (!state.finished || recorded.current) return;
     recorded.current = true;
-    pip('rest');
+    pip('done');
+    if (vibration && canVibrate) navigator.vibrate([90, 70, 90, 70, 260]);
     saveFinished({ ...session, finished: true });
   }, [state.finished]);
 
@@ -133,24 +134,7 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
 
   if (cooling) return <Cooldown onClose={onClose} />;
 
-  if (state.finished) {
-    return (
-      <div role="dialog" aria-modal="true" aria-label="Pass genomfört" data-stay="Välj först om passet ska sparas." className={`${shell} items-center justify-center text-center`}>
-        <span className="grid size-20 place-items-center rounded-full bg-green-600 text-white">
-          <Check size={40} strokeWidth={2} />
-        </span>
-        <h2 className="mt-5 text-2xl font-bold">Pass genomfört</h2>
-        <p className="mt-1 text-muted">
-          {target === 'day' ? `${workout.name} · Dag ${session.day} · +${pointsForPass(session.late)} p` : 'Sparas som extra träning. Ger inga poäng.'}
-        </p>
-        <button onClick={() => save(false)} className="mt-8 h-13 w-full rounded-2xl bg-accent font-semibold text-white">Spara pass</button>
-        {!workout.calm && (
-          <button onClick={() => save(true)} className="card mt-2 h-13 w-full font-semibold">Spara och varva ned, 2 min</button>
-        )}
-        <button onClick={onClose} className="mt-2 h-11 w-full text-sm font-semibold text-muted">Spara inte</button>
-      </div>
-    );
-  }
+  if (state.finished) return <Finish session={session} onSave={save} onDiscard={onClose} />;
 
   return (
     <div role="dialog" aria-modal="true" aria-label={workout.name} className={`${shell} player gap-2.5`} style={{ background: 'var(--bg)' }}>
@@ -158,7 +142,7 @@ export function WorkoutPlayer({ session, onClose: close }: { session: Session; o
         : [`Varv ${phase.round} av ${workout.structure.rounds}`, `Övning ${phase.index + 1} av ${workout.structure.count}`]} />
 
       <PlayerStage kind={phase.kind === 'roundRest' ? 'rest' : phase.kind} exercise={exercise.id} name={exercise.name}
-        calm={workout.calm} swap={half > 0 && seconds <= half && seconds > half - 4}
+        banner={state.index === phases.length - 1 ? 'SISTA ÖVNINGEN · KÖR!' : undefined} calm={workout.calm} swap={half > 0 && seconds <= half && seconds > half - 4}
         easier={phase.kind === 'warmup' || workout.calm ? undefined : { on: isEasier, toggle: () => actions.setEasier([phase.exercise], !isEasier) }}
         playing={running} time={String(seconds)} left={seconds} progress={1 - state.remaining / (phase.seconds * 1000)} />
 

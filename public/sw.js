@@ -54,9 +54,11 @@ self.addEventListener('push', (event) => {
   try {
     message = event.data.json();
   } catch { /* Tom notis: visa standardtexten. */ }
-  event.waitUntil(self.registration.showNotification(message.title || 'Fysstark', {
+  // En etta på ikonen tills passet är gjort, på iPhone. Appen tar bort den. Se src/utils/badge.ts.
+  const badge = message.tag === 'paminnelse' ? self.navigator.setAppBadge?.(1)?.catch(() => {}) : undefined;
+  event.waitUntil(Promise.all([badge, self.registration.showNotification(message.title || 'Fysstark', {
     body: message.body || '', tag: message.tag, lang: 'sv', icon: './icon-192.png',
-  }));
+  })]));
 });
 
 // En notis om ny feedback öppnar inkorgen. Se src/utils/notice.ts.

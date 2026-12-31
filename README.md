@@ -59,6 +59,8 @@ GitHub vilken domän som gäller och får inte tas bort. GitHub förnyar certifi
 utan www. Efter en ändring av posterna kan ett nytt behöva begäras: ta bort `CNAME`, lägg in, vänta på bygget och lägg
 tillbaka den. Sidan är dold för sökmotorer med `noindex` i `index.html`.
 
+Den som skriver fel, till exempel `fysstark.se/form30`, leds till startsidan av `public/404.html`.
+
 ## Databas (konton, topplista och hejarop)
 
 1. Skapa ett projekt på supabase.com.
@@ -321,6 +323,21 @@ Efter vilan startar nästa övning av sig själv, utan extra nedräkning. Alla p
 Vilan är 90 sekunder för att testet ska ta cirka 15 minuter (`TEST_MINUTES`), lika länge som ett pass.
 När testet är sparat visas en avslutande sida, och först därefter eventuella utmärkelser. Ett sparat test visas utan
 fält. Siffrorna ändras efter Ändra resultat.
+
+## Dagens läge
+
+Det som ska locka tillbaka varje dag räknas ut i `src/logic/today.ts` och visas utan att något extra sparas:
+
+- De 30 strecken under Träna (`DayLine`) och ringen efter ett pass (`DayRing`, båda i `src/components/Days.tsx`). Ett streck
+  per dag: genomförd, sjukdag, i dag, kan tas igen, missad eller kvar. På skärmar under 660 punkter visas inte strecken.
+- Raden högst upp säger vilka som är klara i dag (`groupLine`). Före dag 1 står hur många som är med.
+- Lågan vid antalet dagar i rad tänds när dagens pass är gjort eller dagen är en sjukdag.
+- Raden under passets namn, till exempel "Nu kan du gå om Susanne." (`reward`), visas bara när det är något särskilt.
+- Knappen Rädda streaken visas när ett missat pass kan laga en bruten streak på minst tre dagar (`rescue` i `src/state/store.ts`).
+- Sidan efter passet (`src/components/Finish.tsx`) visar vad passet gav innan det är sparat. `passLine` väljer en enda mening.
+- På iPhone visar ikonen en etta tills dagens pass är gjort (`src/utils/badge.ts`). Den hör ihop med den dagliga påminnelsen.
+
+Träna ska få plats utan rullning. Lägg inte till rader där utan att mäta på låga skärmar.
 
 ## Tillbakaknappen på Android
 

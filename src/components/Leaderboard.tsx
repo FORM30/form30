@@ -46,7 +46,7 @@ function CheerButton({ row }: { row: Participant }) {
     setSending(false);
   };
   return (
-    <button onClick={cheer} disabled={sending || sent} aria-label={sent ? `Du har hejat på ${row.name} idag` : `Heja på ${row.name}`}
+    <button onClick={cheer} disabled={sending || sent} aria-label={sent ? `Du har hejat på ${row.name} i dag` : `Heja på ${row.name}`}
       className={`flex h-11 max-w-full items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold ${sent ? 'bg-field text-muted' : 'bg-accent/8 text-accent-text disabled:opacity-50 dark:text-orange-300'}`}>
       {sent ? <Check size={16} strokeWidth={2} className="shrink-0" /> : <HandHeart size={16} strokeWidth={1.75} className="shrink-0" />}
       <span className="truncate">{row.name}</span>
@@ -103,7 +103,7 @@ function Row({ item, self, most, metric, week, monday }: { item: Ranked; self: b
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 font-semibold">
           <span className="truncate">{row.name || 'Du'}{self && row.name && <span className="font-normal text-muted"> (du)</span>}</span>
-          {most && <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent-text max-[339px]:hidden">Flest steg</span>}
+          {most && <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent-text max-[339px]:hidden">Flest steg</span>}
         </p>
         {/* Tätare på smala skärmar, så att en streak på tre siffror inte krockar med stegen. */}
         <div className="mt-1 flex items-center gap-3 text-xs text-muted max-[374px]:gap-1.5">

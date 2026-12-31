@@ -93,7 +93,7 @@ export function NotificationSettings({ onClose }: { onClose(): void }) {
       {support !== 'redo' && <p className="px-1 pt-2 text-xs text-muted">{SUPPORT[support]}</p>}
       <h3 className="mt-5 mb-2 text-sm font-bold">Det här vill jag få</h3>
       <Group>
-        <Toggle label="Daglig påminnelse" text="Bara om dagens pass inte är gjort" on={push.reminder} onChange={(reminder) => change({ reminder })} />
+        <Toggle label="Daglig påminnelse" text={`Bara om dagens pass inte är gjort${isApple ? '. Ikonen visar en etta tills dess' : ''}`} on={push.reminder} onChange={(reminder) => change({ reminder })} />
         {push.reminder && (
           <div className="flex min-h-14 items-center justify-between gap-3 px-4">
             <label htmlFor="remind" className="text-sm font-semibold">Tid</label>

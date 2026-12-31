@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+/* Stegen börjar i den ordningen: den lägsta skärmen gäller före de högre. */
+@custom-variant snug (@media (max-height: 760px));
 @custom-variant short (@media (max-height: 700px));
 @custom-variant tiny (@media (max-height: 600px));
 /* wide: liggande surfplatta. Flikarna får två spalter. lying: spelaren med bild och klocka bredvid varandra, även på en liggande telefon. */
@@ -78,6 +80,17 @@
 .card { border: 1px solid var(--line); background: var(--card); border-radius: 24px; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Den nya länken i ringen efter ett pass, och siffran som följer med. */
+.link-new { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .link-new { animation: link-new 650ms 500ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+  .count-new { animation: count-new 420ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .fade-up { animation: fade-up 420ms 950ms ease-out backwards; }
+}
+@keyframes link-new { 0% { opacity: 0; transform: scale(0.2); } 55% { opacity: 1; transform: scale(1.8); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes count-new { 0% { opacity: 0; transform: translateY(0.25em) scale(0.8); } 60% { opacity: 1; transform: translateY(0) scale(1.12); } 100% { transform: scale(1); } }
+@keyframes fade-up { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
 
 /*
  * Surfplatta: samma vyer som på telefonen, uppförstorade så att de fyller skärmen och går att läsa på håll.

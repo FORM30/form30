@@ -32,7 +32,11 @@ export function WeekReport({ data, rows, today, onClose }: { data: AppData; rows
   const difference = before ? mine.points - before.points : null;
 
   const group = rows.length > 1 ? rows : [];
-  const first = rank(group, 'Poäng', id).filter((r) => r.place === 1);
+  const ranked = rank(group, 'Poäng', id).filter((r) => r.value > 0);
+  const first = ranked.filter((r) => r.place === 1);
+  /** Den egna raden ligger alltid sist i listan, se App.tsx. */
+  const place = ranked.find((r) => r.row === rows.at(-1))?.place;
+  const won = place === 1 && first.length === 1;
   const top = first[0]?.value ?? 0;
   const winners = top > 0 ? first.map((r) => r.row.name || 'Du') : [];
   const { reached } = teamWeek(rows, monday);
@@ -58,7 +62,10 @@ export function WeekReport({ data, rows, today, onClose }: { data: AppData; rows
         {winners.length > 0 && (
           <div className="mt-2 flex items-center gap-3 rounded-2xl bg-accent/10 p-3">
             <Trophy size={20} strokeWidth={1.6} className="shrink-0 text-accent" />
-            <p className="text-sm">Flest poäng: <b>{list.format(winners)}</b>, {number(top)} p</p>
+            <p className="text-sm">
+              {won ? <b>Du vann veckan</b> : <>Flest poäng: <b>{list.format(winners)}</b>, {number(top)} p</>}
+              {place && <span className="block text-xs text-muted">{won ? `Flest poäng av ${ranked.length}` : `Du kom på plats ${place} av ${ranked.length}`}</span>}
+            </p>
           </div>
         )}
         {reached > 0 && <p className="mt-3 text-sm text-muted">Veckomålet: {reached} av {TEAM_GOALS.length} mål nådda tillsammans.</p>}

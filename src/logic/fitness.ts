@@ -1,5 +1,6 @@
 import type { AppData, FitnessResult, TestDay, TestRef } from '../types';
 import { addDays } from './date';
+import { TEST_ORDER } from '../data/fitness';
 import { TEST_DAYS } from './program';
 
 const seasonOf = (data: AppData, season: number) => (season === data.season ? data : data.history.find((h) => h.season === season));
@@ -26,3 +27,24 @@ export function improvement(fitness: AppData['fitness'], day: TestDay, moment: n
   if (value === undefined || !before) return null;
   return Math.round(((value - before) / before) * 100);
 }
+
+/** Första, bästa och senaste resultatet per övning, över alla säsonger. Tomt under den första säsongen, som har en egen tabell. */
+export function sinceStart(data: AppData): { moment: number; first: number; best: number; last: number }[] {
+  const results = (fitness: AppData['fitness']) => TEST_DAYS.flatMap((day) => fitness[day] ?? []);
+  const earlier = [...data.history].sort((a, b) => a.season - b.season).flatMap((h) => results(h.fitness ?? {}));
+  const all = [...earlier, ...results(data.fitness)];
+  if (earlier.length === 0 || all.length < 2) return [];
+  return TEST_ORDER.flatMap((moment) => {
+    // En övning som har lagts till senare saknas i äldre test.
+    const values = all.flatMap((test) => test.values[moment] ?? []);
+    return values.length > 0 ? [{ moment, first: values[0], best: Math.max(...values), last: values.at(-1)! }] : [];
+  });
+}
+
+/** Övningarna som har gått framåt sedan det föregående testet, störst förbättring i procent först. */
+export const gains = (fitness: AppData['fitness'], day: TestDay): { moment: number; more: number }[] => {
+  const earlier = TEST_DAYS.filter((d) => d < day && fitness[d]).at(-1);
+  if (!earlier) return [];
+  return TEST_ORDER.map((moment) => ({ moment, percent: improvement(fitness, day, moment) ?? 0, more: (fitness[day]?.values[moment] ?? 0) - (fitness[earlier]!.values[moment] ?? 0) }))
+    .filter((g) => g.percent > 0).sort((a, b) => b.percent - a.percent).map(({ moment, more }) => ({ moment, more }));
+};

@@ -1,6 +1,7 @@
 import { Lock } from 'lucide-react';
 import { LEVELS, levelOf, MEDALS, TONES, type Medal } from '../data/medals';
 import type { Stats } from '../logic/stats';
+import { nearest } from '../logic/today';
 import { showInfo } from './overlays';
 
 export function Badge({ medal, level, size = 72 }: { medal: Medal; level: number; size?: number }) {
@@ -19,11 +20,43 @@ export function Badge({ medal, level, size = 72 }: { medal: Medal; level: number
 
 const number = (n: number) => n.toLocaleString('sv-SE');
 
+/** Det som räknas, där siffran inte talar för sig själv. */
+const COUNTED: Record<string, [one: string, more: string]> = {
+  streak: ['dag', 'dagar'], pass: ['pass', 'pass'], stegdag: ['steg', 'steg'], stegvecka: ['steg', 'steg'], planka: ['sekund', 'sekunder'],
+};
+const toNext = (id: string, left: number, level: number) =>
+  `${number(left)}${COUNTED[id] ? ` ${COUNTED[id][left === 1 ? 0 : 1]}` : ''} till ${LEVELS[level].toLowerCase()}`;
+
+/** De två utmärkelser som är närmast nästa valör. */
+function Nearest({ stats }: { stats: Stats }) {
+  const list = nearest(stats).slice(0, 2);
+  if (list.length === 0) return null;
+  return (
+    <section aria-label="Närmast nästa valör" className="card divide-y divide-line px-4 wide:[column-span:all]">
+      {list.map(({ medal, level, left, share }) => (
+        <div key={medal.id} className="flex items-center gap-3 py-3">
+          <Badge medal={medal} level={level} size={46} />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-baseline justify-between gap-2">
+              <span className="truncate text-sm font-bold">{medal.name}</span>
+              <span className="shrink-0 text-xs text-muted tabular-nums">{toNext(medal.id, left, level)}</span>
+            </p>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-field">
+              <div className="h-full rounded-full bg-accent" style={{ width: `${share * 100}%` }} />
+            </div>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export function MedalGrid({ stats }: { stats: Stats }) {
   const total = MEDALS.reduce((sum, m) => sum + m.levels.length, 0);
   const earned = MEDALS.reduce((sum, m) => sum + levelOf(m, stats), 0);
   return (
     <>
+      <Nearest stats={stats} />
       <p className="text-sm text-muted wide:[column-span:all]"><b className="text-ink">{earned}</b> av {total} valörer. Tryck på en utmärkelse för att se kraven.</p>
       <ul className="grid grid-cols-3 gap-2 wide:grid-cols-6 wide:[column-span:all]">
         {MEDALS.map((medal) => {

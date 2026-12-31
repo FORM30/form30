@@ -1,6 +1,6 @@
 /* Översikten före start: Starta och valen överst, sedan information. Alla pass och fystest öppnas här, även kommande dagar. */
 import { useState } from 'react';
-import { Hash, Hourglass, Info, Lock, Play, Timer, type LucideIcon } from 'lucide-react';
+import { Armchair, Hash, Hourglass, Info, Lock, type LucideIcon, Play, Timer } from 'lucide-react';
 import type { Mode } from '../types';
 import { ADVANCE_DAYS, isOpen, LATE_DAYS, PASS_POINTS, pointsForPass, waitsToStart, type DayState } from '../logic/scoring';
 import { unlockAudio } from '../utils/audio';
@@ -50,7 +50,7 @@ interface Props {
 const START_TEXT = 'Dagen du gör fystestet blir din startdag. Sedan följer du samma schema som de andra.';
 /** Ett missat fystest ligger kvar i stället för dagens pass. Tomt på testets egen dag. */
 export const movedTest = (day: DayState, season: number): string | undefined =>
-  (day.test && !day.done && (day.test.day !== day.day || day.test.season !== season) ? `Testet från dag ${day.test.day} är inte gjort. Gör det idag.` : undefined);
+  (day.test && !day.done && (day.test.day !== day.day || day.test.season !== season) ? `Testet från dag ${day.test.day} är inte gjort. Gör det i dag.` : undefined);
 
 export function PassSheet({ day, season, mode, today, onStart, onTest, onClose }: Props) {
   const [selected, setSelected] = useState<Exercise | null>(null);
@@ -122,6 +122,9 @@ export function PassSheet({ day, season, mode, today, onStart, onTest, onClose }
         <section className="card px-4 pt-1 pb-4">
           <Facts items={fitness ? testFacts(day.done ? day.passPoints : pointsForPass(today - day.day)) : workoutFacts(workout)} />
           {note && <p className="mt-3 text-xs text-muted">{note}</p>}
+          {!fitness && workout.exercises.includes('tricepsdips') && (
+            <p className="mt-3 flex items-center gap-2.5 text-[13px]"><Armchair size={16} strokeWidth={1.75} className="shrink-0 text-accent" /> Ta fram en stadig stol till tricepsdips.</p>
+          )}
           {fitness && (
             <ul className="mt-3 space-y-2">
               {TEST_INFO.map(([Icon, text]) => (

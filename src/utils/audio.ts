@@ -63,12 +63,13 @@ function tone(frequency: number, ms: number, delay = 0) {
   osc.stop(end);
 }
 
-/** Tre korta pip räknar ner. Lång hög ton betyder start, lång låg ton betyder vila. Två snabba betyder byt sida. */
+/** Tre korta pip räknar ner. Lång hög ton betyder start, lång låg ton betyder vila. Två snabba betyder byt sida. Fyra stigande betyder klart. */
 export const signal = {
   count: () => tone(1000, 160),
   start: () => tone(1500, 450),
   rest: () => tone(600, 450),
   swap: () => { tone(1250, 130); tone(1250, 130, 0.2); },
+  done: () => { tone(784, 150); tone(988, 150, 0.17); tone(1175, 150, 0.34); tone(1568, 520, 0.51); },
 };
 
 export function stopSpeech() {

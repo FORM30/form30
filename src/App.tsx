@@ -14,6 +14,7 @@ import { beforeGroupStart, getExtraWorkout, getWorkout, GROUP_START, PROGRAM_DAY
 import { addDays, diffDays, isoWeek, todayKey } from './logic/date';
 import { stepWins } from './logic/steps';
 import { teamWeek } from './logic/team';
+import { groupLine } from './logic/today';
 import { TEAM_GOALS } from './data/teamGoals';
 import { buildRow, startSync, useSync } from './sync/sync';
 import { startAccount } from './sync/account';
@@ -29,6 +30,7 @@ import { needsAccount, startViewing, stopViewing, useViewing } from './utils/vie
 import { exampleData } from './data/example';
 import { askedHere, markAsked, pushSupport, savePush, usePermission } from './utils/push';
 import { readFinished, readRunning } from './utils/drafts';
+import { setBadge } from './utils/badge';
 import { InstallPage } from './components/Install';
 import { Welcome } from './components/Welcome';
 import { OpenOutside } from './components/OpenOutside';
@@ -168,6 +170,10 @@ export function App() {
   useEffect(() => {
     if (moved === false && getData().push.on) void savePush(pushSupport() === 'redo' && permission === 'granted');
   }, [permission, moved]);
+  const now = season.days[season.today - 1];
+  /** Hör ihop med den dagliga påminnelsen. Den gamla appen visar ingen etta för den som har bytt. */
+  const waiting = isInstalled() && moved === false && !welcome && data.push.on && data.push.reminder && !!now && !now.done && !now.sick && !now.before;
+  useEffect(() => setBadge(waiting), [waiting]);
   // Den som själv har slagit på eller av notiserna får inte frågan.
   useEffect(() => { if (data.push.on) markAsked(); }, [data.push.on]);
 
@@ -280,6 +286,9 @@ export function App() {
     }
     actions.addStepWins(stepWins(rows, selfId, today));
   }, [welcome, sync.status, sync.rows, data.extras, today]);
+  const todays = (exampleSeason ?? season).days[(exampleSeason ?? season).today - 1];
+  /** Vilka som är klara i dag. Inte i visningsläget, där listan är dold. */
+  const group = welcome ? null : groupLine(sync.rows.filter((r) => r.id !== selfId && r.name), !!todays?.done, season.today >= 1, today);
   const newMedals = busy ? [] : earnedMedals(computeStats(data, today)).filter((id) => !data.seenMedals.includes(id));
   /** Rutorna visas en i taget: hejarop, veckan, utmärkelser, diplom och sist frågan om påminnelse. */
   const quiet = !busy && cheers.length === 0 && !report && newMedals.length === 0;
@@ -303,7 +312,8 @@ export function App() {
     <div className="app-height fixed inset-x-0 top-0 flex flex-col overflow-hidden">
       <main ref={main} className="safe-top flex-1 overflow-y-auto overscroll-contain">
         <div className={`mx-auto flex min-h-full max-w-[460px] flex-col px-4 wide:max-w-[964px] ${viewing ? 'pb-[calc(env(safe-area-inset-bottom,0px)+154px)]' : 'pb-[calc(env(safe-area-inset-bottom,0px)+88px)]'}`}>
-          <TopBar streak={(exampleSeason ?? season).streak} trial={beforeGroupStart() && data.startDate < GROUP_START} />
+          <TopBar streak={(exampleSeason ?? season).streak} trial={beforeGroupStart() && data.startDate < GROUP_START} lit={!!todays?.done || !!todays?.sick}
+            group={group} onGroup={() => setTab('deltagare')} />
           {tab === 'trana' && <TrainTab data={data} season={season} nav={nav} />}
           {tab === 'schema' && <ScheduleTab data={data} season={season} nav={nav} />}
           {tab === 'deltagare' && (viewing ? <HiddenList onJoin={() => join()} /> : <ParticipantsTab data={data} nav={nav} />)}
