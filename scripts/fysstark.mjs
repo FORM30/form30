@@ -25,5 +25,9 @@ const left = readdirSync(target, { recursive: true, encoding: 'utf8' })
   .filter((f) => !f.startsWith('.git') && /\.(html|js|css|webmanifest|svg)$/.test(f) && readFileSync(join(target, f), 'utf8').includes('https://form30.github.io'));
 if (left.length) throw new Error(`Den gamla adressen finns kvar i ${left.join(', ')}`);
 writeFileSync(join(target, 'CNAME'), 'fysstark.se\n');
+// Visar för Google Search Console att sidan är vår. Tas filen bort slutar det att gälla.
+writeFileSync(join(target, 'google8d89a6f4c17a00a4.html'), 'google-site-verification: google8d89a6f4c17a00a4.html');
+writeFileSync(join(target, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${NEW}sitemap.xml\n`);
+writeFileSync(join(target, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${NEW}</loc></url>\n</urlset>\n`);
 writeFileSync(join(target, 'README.md'), '# fysstark.se\n\nFärdigbyggda filer. Ändra inget här. De skrivs över varje gång en ny version läggs ut från FORM30/form30.\n');
 console.log(`Klart i ${target}`);

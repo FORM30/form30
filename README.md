@@ -58,7 +58,7 @@ Domänen är köpt hos Strato och pekar på GitHub Pages sedan den 30 december 2
 GitHub vilken domän som gäller och får inte tas bort. GitHub förnyar certifikatet av sig självt, för både namnet med och
 utan www. Efter en ändring av posterna kan ett nytt behöva begäras: ta bort `CNAME`, lägg in, vänta på bygget och lägg
 tillbaka den. Den gamla adressen är dold för sökmotorer med `noindex` i `index.html`. `scripts/fysstark.mjs` tar bort raden för
-fysstark.se, som ska synas.
+fysstark.se, som ska synas. Sidan är anmäld i Google Search Console. Skriptet lägger dit filen som bekräftar det, `robots.txt` och `sitemap.xml`.
 
 Den som skriver fel, till exempel `fysstark.se/form30`, leds till startsidan av `public/404.html`.
 
