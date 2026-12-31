@@ -242,6 +242,9 @@ appen sparas.
 Efter dag 30 börjar nästa säsong av sig själv och inget nollställs. Streaken fortsätter över bytet
 (`previousSeason` i `src/logic/scoring.ts`).
 
+Fystesten från alla säsonger sparas i `history`. Under Utveckling, Fystest visas från säsong 2 även Sedan starten: det
+första, bästa och senaste resultatet i varje övning (`sinceStart` i `src/logic/fitness.ts`).
+
 ## Börja om själv
 
 Alla ser "Börja om" under Profil. Den som ansvarar för gruppen har samma val under Konto, "Nollställ
