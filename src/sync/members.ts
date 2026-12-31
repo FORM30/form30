@@ -9,6 +9,8 @@ export interface Member {
   username: string;
   /** Namnet i topplistan. */
   name: string;
+  /** För- och efternamn, eller null om personen inte har skrivit det än. */
+  full_name?: string | null;
   leader: boolean;
   saved_at: string;
 }

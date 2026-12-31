@@ -1,7 +1,7 @@
 /* Välkomstguiden: konto, läge och startdag. Visas tills man är klar. Installationen kommer före, i Install.tsx. */
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, CalendarDays, ChartColumn, Clock, Dumbbell, Home, LoaderCircle, Trophy, User, Users, X, type LucideIcon } from 'lucide-react';
-import { checkSignup, MIN_PASSWORD } from '../logic/account';
+import { checkFullName, checkSignup, MIN_PASSWORD } from '../logic/account';
 import { readCode } from '../logic/backup';
 import { formatMonth, todayKey } from '../logic/date';
 import { beforeGroupStart } from '../logic/program';
@@ -82,12 +82,14 @@ function Rows({ items }: { items: [LucideIcon, string, string][] }) {
 export function Welcome({ replay = false, first, onLook, onClose }: { replay?: boolean; first?: 'konto' | 'loggain'; onLook?(): void; onClose(): void }) {
   const data = useAppData();
   const [name, setName] = useState(data.name);
+  const [fullName, setFullName] = useState(data.fullName);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
-  /** Alla fel om namnet börjar så och visas under det fältet. Övriga visas under lösenordet. */
+  /** Alla fel om användarnamnet börjar så och visas under det fältet. Övriga visas under lösenordet. */
   const nameError = error.startsWith('Användarnamnet');
+  const fullNameError = error !== '' && error === checkFullName(fullName);
 
   const install: Step[] = PREVIEW || (replay && !isInstalled()) ? ['hemskarm'] : [];
   const path: Step[] = replay ? ['start', ...install, 'flikar']
@@ -142,9 +144,9 @@ export function Welcome({ replay = false, first, onLook, onClose }: { replay?: b
       actions.setName(name);
       return next();
     }
-    const problem = checkSignup(name, password);
+    const problem = checkFullName(fullName) ?? checkSignup(name, password);
     if (problem) return setError(problem);
-    void attempt(() => createAccount(name, password), () => setStep('kod'));
+    void attempt(() => createAccount(name, password, fullName), () => setStep('kod'));
   };
   const signIn = (event: FormEvent) => {
     event.preventDefault();
@@ -159,12 +161,24 @@ export function Welcome({ replay = false, first, onLook, onClose }: { replay?: b
   };
 
   const problem = (text: string) => <p role="alert" className={`text-sm font-semibold text-red-600 dark:text-red-400 ${text ? '' : 'hidden'}`}>{text}</p>;
-  const problemText = problem(nameError ? '' : error);
-  const nameField = (
+  const problemText = problem(nameError || fullNameError ? '' : error);
+  const wrong = 'border-red-600 dark:border-red-400';
+  const fullNameField = (
+    <div className="space-y-2">
+      <label className="block text-sm font-semibold">För- och efternamn
+        <input name="fullname" autoComplete="name" autoCapitalize="words" autoCorrect="off" spellCheck={false} maxLength={60} value={fullName} aria-invalid={fullNameError}
+          onChange={(e) => { setFullName(e.target.value); setError(''); }} className={`${field} ${fullNameError ? wrong : ''}`} />
+      </label>
+      {problem(fullNameError ? error : '')}
+    </div>
+  );
+  /** note: visas bara när kontot skapas. */
+  const nameField = (note?: string) => (
     <div className="space-y-2">
       <label className="block text-sm font-semibold">Användarnamn
+        {note && <span className="block text-[13px] font-normal text-muted">{note}</span>}
         <input name="username" autoComplete="username" autoCapitalize="words" autoCorrect="off" spellCheck={false} maxLength={30} value={name} aria-invalid={nameError}
-          onChange={(e) => { setName(e.target.value); setError(''); }} className={`${field} ${nameError ? 'border-red-600 dark:border-red-400' : ''}`} />
+          onChange={(e) => { setName(e.target.value); setError(''); }} className={`${field} ${nameError ? wrong : ''}`} />
       </label>
       {problem(nameError ? error : '')}
     </div>
@@ -213,25 +227,26 @@ export function Welcome({ replay = false, first, onLook, onClose }: { replay?: b
       title: 'Skapa ditt konto', text: 'Med ett konto försvinner inget om du byter telefon eller rensar webbläsaren.',
       body: (
         <form id="form" onSubmit={signUp} className="space-y-4">
-          {nameField}
+          {connected && fullNameField}
+          {nameField('Visas för övriga deltagare.')}
           {connected && passwordField(`Lösenord, minst ${MIN_PASSWORD} tecken`, 'new-password')}
           {problemText}
           <p className="text-[13px] text-muted">
-            {connected ? 'Användarnamnet visas i topplistan. Ingen e-post behövs. Låt gärna telefonen spara lösenordet.'
-              : 'Testversion: inget konto skapas. I den färdiga appen väljer du även ett lösenord här och får en återställningskod.'}
+            {connected ? 'Ingen e-post behövs. Låt gärna telefonen spara lösenordet.'
+              : 'Testversion: inget konto skapas. I den färdiga appen fyller du även i för- och efternamn och ett lösenord, och får en återställningskod.'}
           </p>
         </form>
       ),
       footer: (
         <>
-          {submit(connected ? 'Skapa konto' : 'Nästa', !!name.trim() && (!connected || !!password))}
+          {submit(connected ? 'Skapa konto' : 'Nästa', !!name.trim() && (!connected || (!!password && !!fullName.trim())))}
           {connected && <button onClick={() => { setWantsLogin(true); setStep('loggain'); }} className={quiet}>Jag har redan ett konto</button>}
         </>
       ),
     },
     loggain: {
       title: 'Logga in', text: 'Alla dina uppgifter hämtas hit.',
-      body: <form id="form" onSubmit={signIn} className="space-y-4">{nameField}{passwordField('Lösenord', 'current-password')}{problemText}</form>,
+      body: <form id="form" onSubmit={signIn} className="space-y-4">{nameField()}{passwordField('Lösenord', 'current-password')}{problemText}</form>,
       footer: (
         <>
           {submit('Logga in', !!name.trim() && !!password)}

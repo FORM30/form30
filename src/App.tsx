@@ -17,7 +17,7 @@ import { teamWeek } from './logic/team';
 import { groupLine } from './logic/today';
 import { TEAM_GOALS } from './data/teamGoals';
 import { buildRow, startSync, useSync } from './sync/sync';
-import { startAccount } from './sync/account';
+import { lacksFullName, startAccount } from './sync/account';
 import { newDay } from './sync/round';
 import { isUnread, listFeedback } from './sync/feedback';
 import { connected } from './sync/supabase';
@@ -36,6 +36,7 @@ import { Welcome } from './components/Welcome';
 import { OpenOutside } from './components/OpenOutside';
 import { Moved } from './components/Moved';
 import { hasMoved, OLD_ADDRESS } from './config/address';
+import { FullNameDialog } from './components/FullNameDialog';
 import { ReminderDialog } from './components/ReminderDialog';
 import { WeekReport, weekToReport } from './components/WeekReport';
 import { TopBar } from './components/TopBar';
@@ -45,7 +46,7 @@ import { PassSheet } from './components/PassSheet';
 import { TrainingSheet } from './components/TrainingSheet';
 import { FitnessTest, isFilledIn } from './components/FitnessTest';
 import { WorkoutPlayer, type Session } from './components/WorkoutPlayer';
-import { Overlays, showMessage, useSaving } from './components/overlays';
+import { Overlays, showMessage, useInfoOpen, useSaving } from './components/overlays';
 import { AccountQuestion, HiddenList, ViewingBar } from './components/Viewing';
 import { TrainTab } from './tabs/TrainTab';
 import { ScheduleTab } from './tabs/ScheduleTab';
@@ -148,6 +149,10 @@ export function App() {
   const [installing, setInstalling] = useState(() => !session && asksInstall());
   const [moved, stayHere] = useMoved();
   const welcome = !data.seenWelcome || (connected && !data.account);
+  /** Konton från tiden innan för- och efternamn fylldes i. null: databasen har inte svarat än. På den gamla adressen väntar frågan tills man har bytt. */
+  const nameless = connected && !OLD_ADDRESS && !welcome && !data.fullName;
+  const [lacksName, setLacksName] = useState<boolean | null>(null);
+  useEffect(() => { if (nameless) void lacksFullName().then(setLacksName); }, [nameless]);
   /** Tittar runt utan konto. */
   const { on, asking } = useViewing();
   const viewing = on && welcome;
@@ -155,6 +160,7 @@ export function App() {
   const [form, setForm] = useState<'konto' | 'loggain'>();
   const sync = useSync();
   const saving = useSaving();
+  const infoOpen = useInfoOpen();
   const main = useRef<HTMLElement>(null);
   /** Notiserna är valda i appen men telefonen har glömt tillståndet. */
   const permission = usePermission();
@@ -290,8 +296,8 @@ export function App() {
   /** Vilka som är klara i dag. Inte i visningsläget, där listan är dold. */
   const group = welcome ? null : groupLine(sync.rows.filter((r) => r.id !== selfId && r.name), !!todays?.done, season.today >= 1, today);
   const newMedals = busy ? [] : earnedMedals(computeStats(data, today)).filter((id) => !data.seenMedals.includes(id));
-  /** Rutorna visas en i taget: hejarop, veckan, utmärkelser, diplom och sist frågan om påminnelse. */
-  const quiet = !busy && cheers.length === 0 && !report && newMedals.length === 0;
+  /** Rutorna visas en i taget: hejarop, veckan, utmärkelser, diplom, namnet och sist frågan om påminnelse. */
+  const quiet = !busy && !infoOpen && cheers.length === 0 && !report && newMedals.length === 0;
   // Ett nytt diplom öppnas av sig självt en gång. Saknas stegen för dag 30 väntar det till dagen efter, så att poängen stämmer.
   const lastDay = (s: number) => addDays(data.history.find((h) => h.season === s)?.startDate ?? data.startDate, PROGRAM_DAYS - 1);
   const complete = (s: number) => data.days[lastDay(s)]?.steps !== undefined || lastDay(s) < addDays(today, -1);
@@ -305,7 +311,8 @@ export function App() {
   };
   /** Direkt efter inloggningen i en nyinstallerad app, för telefonens tillstånd följer inte med kontot. I en webbläsare först efter ett pass. */
   const fresh = isInstalled() && !OLD_ADDRESS && !askedHere();
-  const askReminder = quiet && shownDiploma === undefined && pushSupport() === 'redo'
+  const askFullName = quiet && shownDiploma === undefined && nameless && lacksName;
+  const askReminder = quiet && shownDiploma === undefined && !(nameless && lacksName !== false) && pushSupport() === 'redo'
     && (lostPush || (!data.push.on && (fresh || (!data.seenReminder && season.passes > 0))));
 
   return (
@@ -348,6 +355,7 @@ export function App() {
         <WeekReport data={data} today={today} onClose={() => actions.markWeekSeen(report)}
           rows={[...sync.rows.filter((r) => r.id !== selfId && r.name), buildRow(data, selfId, today)]} />
       )}
+      {askFullName && <FullNameDialog onClose={() => setLacksName(false)} />}
       {askReminder && <ReminderDialog again={lostPush} />}
       {welcome && !viewing && !outside && !installing && <Welcome first={form} onLook={look} onClose={() => { setForm(undefined); setTab('trana'); }} />}
       {installing && !viewing && <InstallPage onLook={welcome ? look : undefined} onStay={() => setInstalling(false)} />}

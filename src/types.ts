@@ -130,6 +130,8 @@ export interface AppData {
   round: number;
   /** Hur många gånger man själv har börjat om. */
   restart: number;
+  /** För- och efternamn. Finns på kontot och visas bara för den som ansvarar för gruppen. */
+  fullName: string;
   seenWelcome: boolean;
   /** Hälsorutan före det första passet har visats. */
   seenHealth: boolean;

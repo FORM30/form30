@@ -2,12 +2,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ChevronRight, Copy, Download, Eye, EyeOff, ImageDown, Trash2, Upload, type LucideIcon } from 'lucide-react';
 import { actions, useAppData } from '../state/store';
-import { checkSignup } from '../logic/account';
+import { checkFullName, checkSignup } from '../logic/account';
 import { formatCode, parse, serialize } from '../logic/backup';
 import { formatDate, todayKey } from '../logic/date';
 import { beforeGroupStart, GROUP_START, nextStart } from '../logic/program';
 import { isLeader, restartAll } from '../sync/round';
-import { checkPassword, deleteAccount, importCopy, logout, setPassword, useAccountStatus } from '../sync/account';
+import { checkPassword, deleteAccount, importCopy, logout, saveFullName, setPassword, useAccountStatus } from '../sync/account';
 import { listMembers, removeMember, type Member } from '../sync/members';
 import { signal, speak, unlockAudio } from '../utils/audio';
 import { saveFile } from '../utils/download';
@@ -15,7 +15,8 @@ import { clearDrafts } from '../utils/drafts';
 import { drawCode } from '../utils/codeImage';
 import { canVibrate, insideApp, isApple } from '../utils/platform';
 import { disablePush, enablePush, pushSupport, savePush, usePermission, type PushSupport } from '../utils/push';
-import { askConfirm, showMessage } from './overlays';
+import { FullName } from './FullName';
+import { askConfirm, showMessage, showSaved } from './overlays';
 import { PasswordInput } from './PasswordInput';
 import { Sheet } from './Sheet';
 import { UsageSheet } from './UsageSheet';
@@ -265,6 +266,7 @@ function RemoveMembers() {
           <li key={m.username} className="flex items-center gap-3 py-2">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{m.name}</span>
+              <FullName of={m} />
               <span className="block text-xs text-muted">
                 {m.name.toLowerCase() === m.username ? '' : `Loggar in som ${m.username}. `}Senast sparat {time(m.saved_at)}
               </span>
@@ -278,6 +280,32 @@ function RemoveMembers() {
       </ul>
       {members.length === 0 && <p className="text-sm text-muted">Det finns inga andra konton.</p>}
     </section>
+  );
+}
+
+function EditFullName({ saved }: { saved: string }) {
+  const [name, setName] = useState(saved);
+  const [working, setWorking] = useState(false);
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const problem = checkFullName(name);
+    if (problem) return showMessage(problem);
+    setWorking(true);
+    const ok = await saveFullName(name);
+    setWorking(false);
+    if (ok) showSaved();
+    else showMessage('Namnet kunde inte sparas. Kontrollera uppkopplingen och försök igen.');
+  };
+  return (
+    <form onSubmit={save} className="card mt-3 p-4">
+      <label htmlFor="fullname" className="font-bold">För- och efternamn</label>
+      <p className="mt-1 text-sm text-muted">Övriga deltagare ser bara ditt användarnamn.</p>
+      <div className="mt-3 flex gap-2">
+        <input id="fullname" autoComplete="name" autoCapitalize="words" autoCorrect="off" spellCheck={false} maxLength={60} value={name}
+          onChange={(e) => setName(e.target.value)} className={`${input} min-w-0 flex-1`} />
+        <button type="submit" disabled={working || !name.trim() || name.trim() === saved} className="h-12 shrink-0 rounded-2xl bg-ink px-5 font-semibold text-bg disabled:opacity-35">Spara</button>
+      </div>
+    </form>
   );
 }
 
@@ -385,6 +413,8 @@ export function AccountSettings({ onClose }: { onClose(): void }) {
             </p>
             <CurrentPassword key={account.salt} password={account.password} />
           </section>
+
+          <EditFullName key={data.fullName} saved={data.fullName} />
 
           <section className="card mt-3 p-4">
             <h3 className="font-bold">Återställningskod</h3>

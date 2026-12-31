@@ -7,6 +7,8 @@ export interface Usage {
   username: string;
   /** Namnet i topplistan. */
   name: string;
+  /** För- och efternamn, eller null om personen inte har skrivit det än. */
+  full_name?: string | null;
   last_at: string;
   /** De senaste sju dagarna. */
   days: VisitDay[];

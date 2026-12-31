@@ -24,6 +24,7 @@ export function defaultData(identity?: Pick<AppData, 'deviceId' | 'secret'>): Ap
     deviceId: identity?.deviceId ?? randomId(),
     secret: identity?.secret ?? randomId(),
     name: '',
+    fullName: '',
     mode: 'vuxen',
     theme: 'ljust',
     voice: true,
@@ -257,15 +258,16 @@ const isInstalling = (d: AppData) => !d.seenWelcome && d.history.length === 0 &&
 
 /** Tömmer allt som är loggat. Kontot, namnet och inställningarna ligger kvar. */
 function emptied(d: AppData): AppData {
-  const { account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime, height, age, goalWeight, options, easier, sentCheers, seenCheers, seenWelcome, seenHealth, seenReminder, round, restart } = d;
+  const { account, name, fullName, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime, height, age, goalWeight, options, easier, sentCheers, seenCheers, seenWelcome, seenHealth, seenReminder, round, restart } = d;
   return {
-    ...defaultData(d), account, name, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime,
+    ...defaultData(d), account, name, fullName, mode, theme, voice, beeps, warmup, vibration, push, weekReport, reminderTime,
     height, age, goalWeight, options, easier, sentCheers, seenCheers, seenWelcome, seenHealth, seenReminder, round, restart,
   };
 }
 
 export const actions = {
   setName: (name: string) => update((d) => ({ ...d, name: name.trim().slice(0, 40) })),
+  setFullName: (fullName: string) => update((d) => ({ ...d, fullName })),
   setMode: (mode: Mode) => update((d) => ({ ...d, mode })),
   setTheme: (theme: Theme) => update((d) => ({ ...d, theme })),
   setVoice: (voice: boolean) => update((d) => ({ ...d, voice })),

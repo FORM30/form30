@@ -30,6 +30,10 @@ export async function derive(password: string, salt: string): Promise<{ proof: s
   return { proof: hex(bits.subarray(0, 32)), key: hex(bits.subarray(32)) };
 }
 
+/** För- och efternamnet ger den ansvarige besked om vem som är vem. Ger ett felmeddelande, eller null när det duger. */
+export const checkFullName = (name: string): string | null =>
+  (/^\S.* .*\S$/.test(typedName(name)) && typedName(name).length <= 60 ? null : 'Skriv både för- och efternamn.');
+
 /** Ger ett felmeddelande, eller null när uppgifterna duger. */
 export function checkSignup(name: string, password: string): string | null {
   const length = loginName(name).length;

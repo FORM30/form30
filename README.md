@@ -286,6 +286,12 @@ Ingen, inte heller den som sköter databasen, kan läsa dem eller återskapa en 
 Användarnamnet visas som det skrevs, men databasen har det med små bokstäver (`loginName`), så att det inte spelar
 någon roll vid inloggning. Ögat i lösenordsfälten (`PasswordInput.tsx`) visar det man skriver just då.
 
+För- och efternamn fylls i när kontot skapas, så att den som ansvarar för gruppen vet vem som är vem. Det ligger okrypterat
+på kontot (`full_name` i `form30_accounts`) och lämnas bara ut till kontot självt och till den ansvarige, genom
+`form30_members` och `form30_usage`. Det ingår aldrig i raden till topplistan. Konton från tiden innan saknar namnet, och
+då frågar appen när den öppnas tills det är ifyllt (`FullNameDialog.tsx`). Nya konton skapas med `form30_signup`.
+`form30_account_create` finns kvar för telefoner med en äldre version.
+
 Under Profil, Konto, visas det nuvarande lösenordet som asterisker, och ögat visar det. Därför sparas det i telefonen
 (`account.password`) vid nytt konto, inloggning och byte. `account` ingår aldrig i kontots kopia, i filen eller i
 topplistan. Har lösenordet bytts på en annan enhet skiljer sig saltet från databasens, och då glöms det här

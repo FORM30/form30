@@ -668,6 +668,42 @@ as $$ select c.value from public.form30_config c where c.name = 'CLAUDE_URL' and
 revoke all on function public.form30_claude_link(text) from public;
 grant execute on function public.form30_claude_link(text) to anon, authenticated;
 
+-- För- och efternamn. Lämnas bara ut till kontot självt och till den som ansvarar för gruppen, och raderas med kontot.
+-- Konton från äldre versioner saknar namnet. Då frågar appen efter det.
+alter table public.form30_accounts add column if not exists full_name text check (char_length(full_name) between 3 and 60);
+
+-- Sparar namnet om ett skickas med. Ger det som är sparat, eller null.
+create or replace function public.form30_account_name(p_key text, p_name text) returns text
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if p_name is not null then
+    update public.form30_accounts set full_name = regexp_replace(btrim(p_name), '\s+', ' ', 'g')
+    where key_hash = public.form30_hash(p_key);
+  end if;
+  return (select a.full_name from public.form30_accounts a where a.key_hash = public.form30_hash(p_key));
+end;
+$$;
+
+-- Nytt konto med för- och efternamn. form30_account_create finns kvar för telefoner med en äldre version.
+create or replace function public.form30_signup(p_user text, p_proof text, p_salt text, p_wrapped text, p_key text, p_payload text, p_full text) returns text
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_result text := public.form30_account_create(p_user, p_proof, p_salt, p_wrapped, p_key, p_payload);
+begin
+  if v_result = 'klar' then
+    perform public.form30_account_name(p_key, p_full);
+  end if;
+  return v_result;
+end;
+$$;
+
+revoke all on function public.form30_account_name(text, text) from public;
+revoke all on function public.form30_signup(text, text, text, text, text, text, text) from public;
+grant execute on function public.form30_account_name(text, text) to anon, authenticated;
+grant execute on function public.form30_signup(text, text, text, text, text, text, text) to anon, authenticated;
+
 -- Radera en deltagare. Raden i topplistan har ett eget nummer, så kontot får veta vilken rad som är dess.
 -- Fylls i av form30_save. Telefoner med en äldre version saknar kopplingen, och då gäller raden med kontots namn.
 alter table public.form30_accounts add column if not exists participant uuid references public.form30_participants (id) on delete set null;
@@ -689,7 +725,7 @@ language sql stable security definer set search_path = ''
 as $$
   select coalesce(jsonb_agg(to_jsonb(x) order by x.leader desc, x.username), '[]')
   from (
-    select a.username, a.leader, b.updated_at as saved_at,
+    select a.username, a.full_name, a.leader, b.updated_at as saved_at,
       coalesce((select min(p.name) from public.form30_participants p where p.id in (select public.form30_member_rows(a.username))), a.username) as name
     from public.form30_accounts a join public.form30_backups b on b.key_hash = a.key_hash
     where public.form30_leader(p_key)
@@ -702,7 +738,7 @@ language sql stable security definer set search_path = ''
 as $$
   select coalesce(jsonb_agg(to_jsonb(x) order by x.last_at desc, x.username), '[]')
   from (
-    select a.username,
+    select a.username, a.full_name,
       coalesce((select min(p.name) from public.form30_participants p where p.id in (select public.form30_member_rows(a.username))), a.username) as name,
       greatest(b.updated_at, (select max(v.last_at) from public.form30_visits v where v.username = a.username)) as last_at,
       coalesce((select jsonb_agg(jsonb_build_object('day', v.day, 'visits', v.visits) order by v.day desc)

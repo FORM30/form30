@@ -108,14 +108,15 @@ export const FAQ: FaqItem[] = [
     'Vill du själv starta om väljer du **Börja om** under Profil. Då blir dagen du gör fystestet din nya startdag, och du följer samma schema som gruppen. Konto, namn och inställningar ligger kvar, och de andra påverkas inte. **Radera kontot** finns under Profil, Konto. Inget av dem kan ångras.',
   ] },
   { icon: 'kopia', title: 'Konto & så sparas dina uppgifter', body: [
-    'Du skapar ett konto med **användarnamn** och **lösenord**. Ingen e-post behövs.',
+    'Du skapar ett konto med **för- och efternamn**, **användarnamn** och **lösenord**. Ingen e-post behövs.',
+    'Övriga deltagare ser bara **användarnamnet**, eller det namn i topplistan du väljer under Profil. Ditt för- och efternamn syns bara för den som ansvarar för gruppen, och ändras under Profil, Konto.',
     'Allt sparas direkt i telefonen, även **utan nät**, och skickas till kontot så snart det finns uppkoppling.',
     '**Ny telefon eller rensad webbläsare:** öppna länken och logga in. Då hämtas allt.',
     'Du kan vara inloggad på **flera enheter** samtidigt. Ändringarna slås ihop.',
     'Ditt **lösenord** visas som asterisker under Profil, Konto. Tryck på **ögat** för att se det. Det sparas bara i telefonen, och bara när du skapar kontot, loggar in eller byter lösenord där. Den som har din upplåsta telefon kan alltså se det.',
     '**Glömt lösenordet?** Välj ett nytt med din **återställningskod**. Den visas när kontot skapas, går att spara som bild och finns under Profil, Konto. Är du inloggad på en annan enhet kan du visa eller byta lösenordet där.',
-    'Uppgifterna **krypteras** i telefonen innan de skickas. Ingen annan kan läsa vikt, midjemått, längd, ålder eller fystest. Den som ansvarar för gruppen ser när du senast använde appen och hur ofta, och kan radera ett konto, men inte läsa det.',
-    'Topplistan får bara namn, poäng, pass, streak, steg, antal utmärkelser, bidrag till veckomålet och vilken dag appen senast var öppen. Dagen visas inte, men avgör om den som saknar poäng döljs i listan.',
+    'Uppgifterna **krypteras** i telefonen innan de skickas. Ingen annan kan läsa vikt, midjemått, längd, ålder eller fystest. Den som ansvarar för gruppen ser ditt för- och efternamn, när du senast använde appen och hur ofta, och kan radera ett konto, men inte läsa det.',
+    'Topplistan får bara namnet som visas där, poäng, pass, streak, steg, antal utmärkelser, bidrag till veckomålet och vilken dag appen senast var öppen. Dagen visas inte, men avgör om den som saknar poäng döljs i listan.',
     'Nya versioner av appen hämtas av sig själva. Dina uppgifter påverkas inte och länken är alltid densamma.',
   ] },
   { icon: 'hemskarm', title: 'Lägg till på hemskärmen', body: [

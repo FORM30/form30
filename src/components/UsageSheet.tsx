@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { todayKey } from '../logic/date';
 import { groupUsage, moment, times, weekUsage, type Usage } from '../logic/usage';
 import { listUsage } from '../sync/members';
+import { FullName } from './FullName';
 import { Sheet } from './Sheet';
 
 /** Från den här dagen täcker räkningen hela veckan. */
@@ -35,6 +36,7 @@ export function UsageSheet({ onClose }: { onClose(): void }) {
                 <li key={person.username} className="flex min-h-16 items-center gap-3 px-4 py-2.5">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{person.name}</span>
+                    <FullName of={person} />
                     <span className="block text-xs text-muted">Senast {moment(person.last_at, today)}</span>
                     {days > 0 && <span className="block text-xs text-muted">{times(visits)} på {days} {days === 1 ? 'dag' : 'dagar'}</span>}
                   </span>

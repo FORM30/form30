@@ -62,6 +62,9 @@ const subscribe = (l: () => void) => {
 /** Sant medan "Sparas..." och "Sparat!" visas. Andra rutor väntar så länge. */
 export const useSaving = () => useSyncExternalStore(subscribe, () => state.save !== 'idle');
 
+/** Sant medan en kort förklaring visas, till exempel om nystarten. */
+export const useInfoOpen = () => useSyncExternalStore(subscribe, () => state.info !== null);
+
 export function Overlays() {
   const { save, confirm, message, info } = useSyncExternalStore(subscribe, () => state);
   const answer = (ok: boolean) => {

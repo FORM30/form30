@@ -136,20 +136,22 @@ export async function startAccount(): Promise<void> {
 export type SignupResult = 'klar' | 'upptaget' | 'fullt' | 'fel';
 export type LoginResult = 'klar' | 'saknas' | 'losenord' | 'last' | 'fel';
 
-export async function createAccount(name: string, password: string): Promise<SignupResult> {
+export async function createAccount(name: string, password: string, typedFullName: string): Promise<SignupResult> {
   try {
     await syncRound();
     const code = newCode();
     const salt = newSalt();
     const { proof, key } = await derive(password, salt);
-    const text = serialize({ ...getData(), name: name.trim().slice(0, 40) });
-    const result = await rpc<SignupResult>('form30_account_create', {
+    const fullName = typedName(typedFullName);
+    const text = serialize({ ...getData(), name: name.trim().slice(0, 40), fullName });
+    const result = await rpc<SignupResult>('form30_signup', {
       p_user: loginName(name), p_proof: proof, p_salt: salt, p_wrapped: await encrypt(code, key),
-      p_key: await storageKey(code), p_payload: await encrypt(text, code),
+      p_key: await storageKey(code), p_payload: await encrypt(text, code), p_full: fullName,
     });
     if (result !== 'klar') return result;
     setBase(text);
     actions.setName(name);
+    actions.setFullName(fullName);
     actions.setAccount({ user: loginName(name), code, rev: 1, savedAt: new Date().toISOString(), password, salt });
     set('sparad');
     return 'klar';
@@ -157,6 +159,17 @@ export async function createAccount(name: string, password: string): Promise<Sig
     return 'fel';
   }
 }
+
+/** Sparar för- och efternamnet på kontot, eller hämtar det som är sparat när name är null. */
+async function accountName(name: string | null): Promise<string | null> {
+  const saved = await rpc<unknown>('form30_account_name', { p_key: await storageKey(getData().account!.code), p_name: name });
+  if (typeof saved === 'string') actions.setFullName(saved);
+  return saved as string | null;
+}
+
+export const saveFullName = (name: string): Promise<boolean> => accountName(typedName(name)).then((saved) => !!saved, () => false);
+/** Saknas för- och efternamnet på kontot? Utan svar från databasen antas det finnas, så att frågan inte kommer i onödan. */
+export const lacksFullName = (): Promise<boolean> => accountName(null).then((saved) => saved === null, () => false);
 
 type Secret = Pick<Account, 'password' | 'salt'>;
 
