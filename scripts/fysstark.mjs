@@ -12,14 +12,14 @@ if (!existsSync(join(target, '.git'))) throw new Error(`${target} är ingen klon
 
 for (const name of readdirSync(target)) if (name !== '.git') rmSync(join(target, name), { recursive: true });
 cpSync('docs', target, { recursive: true });
-// Adressen står bara i delningsbilden och i manifesten. Allt annat i appen utgår från sidan den är öppnad på.
+// Adressen står bara i delningsbilden och i manifesten. Koden nämner den gamla värden utan https, för att känna igen den (src/config/address.ts).
 for (const name of ['index.html', 'manifest.webmanifest', 'manifest-platta.webmanifest']) {
   const text = readFileSync(join(target, name), 'utf8');
   if (!text.includes(OLD)) throw new Error(`${name} saknar den gamla adressen`);
   writeFileSync(join(target, name), text.replaceAll(OLD, NEW));
 }
 const left = readdirSync(target, { recursive: true, encoding: 'utf8' })
-  .filter((f) => !f.startsWith('.git') && /\.(html|js|css|webmanifest|svg)$/.test(f) && readFileSync(join(target, f), 'utf8').includes('form30.github.io'));
+  .filter((f) => !f.startsWith('.git') && /\.(html|js|css|webmanifest|svg)$/.test(f) && readFileSync(join(target, f), 'utf8').includes('https://form30.github.io'));
 if (left.length) throw new Error(`Den gamla adressen finns kvar i ${left.join(', ')}`);
 writeFileSync(join(target, 'CNAME'), 'fysstark.se\n');
 writeFileSync(join(target, 'README.md'), '# fysstark.se\n\nFärdigbyggda filer. Ändra inget här. De skrivs över varje gång en ny version läggs ut från FORM30/form30.\n');

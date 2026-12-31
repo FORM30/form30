@@ -282,7 +282,7 @@ function RemoveMembers() {
 }
 
 /** Det nuvarande lösenordet som asterisker. Ögat visar det. */
-function CurrentPassword({ password }: { password?: string }) {
+export function CurrentPassword({ password }: { password?: string }) {
   const [shown, setShown] = useState(false);
   const Icon = shown ? EyeOff : Eye;
   return (

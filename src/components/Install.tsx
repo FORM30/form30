@@ -2,14 +2,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowDown, Check, Download, Ellipsis, EllipsisVertical, ExternalLink, LoaderCircle, Share, SquarePlus, type LucideIcon } from 'lucide-react';
 import { useAppData } from '../state/store';
-import { APP_LINK, failedToOpen, HAVE_APP, homeScreen, insideApp, install, isApple, isChrome, isPhone, OLD_NAME, safariVersion, stayInBrowser, useInstall } from '../utils/platform';
+import { APP_LINK, failedToOpen, fromOld, HAVE_APP, homeScreen, insideApp, install, isApple, isChrome, isPhone, OLD_NAME, safariVersion, stayInBrowser, useInstall } from '../utils/platform';
 import { OutsideButton, OutsideHelp } from './OpenOutside';
 import { askConfirm } from './overlays';
 import { Sheet } from './Sheet';
 import { LookButton } from './Viewing';
 
 /** Text, hjälp om det inte syns och ikonen som den ser ut på telefonen. */
-interface Step { text: string; help?: string; icon?: LucideIcon; state?: 'nu' | 'klar' }
+export interface Step { text: string; help?: string; icon?: LucideIcon; state?: 'nu' | 'klar' }
 
 const primary = 'flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent font-bold text-white disabled:opacity-60';
 const quiet = 'mt-1 h-11 w-full text-sm font-semibold text-muted';
@@ -63,7 +63,8 @@ function useView(): View {
     return {
       title: 'Lägg till appen på hemskärmen', intro,
       steps: [...APPLE, { text: 'Öppna Fysstark från hemskärmen.', help: user ? `Logga in som ${user}, så följer allt med.` : 'Där skapar du ditt konto eller loggar in.' }],
-      note: user ? 'Har du glömt lösenordet? Fortsätt här i webbläsaren. Koden för att välja ett nytt finns under Profil, Konto.' : HAVE_APP,
+      note: user ? 'Har du glömt lösenordet? Fortsätt här i webbläsaren. Koden för att välja ett nytt finns under Profil, Konto.'
+        : fromOld ? 'Den gamla appen tar du bort när du har loggat in i den nya.' : HAVE_APP,
     };
   }
   // På Android delar appen lagring med webbläsaren som den installeras från.
@@ -122,7 +123,7 @@ function useView(): View {
   };
 }
 
-function Steps({ items }: { items: Step[] }) {
+export function Steps({ items }: { items: Step[] }) {
   return (
     <ol className="space-y-3 text-sm short:space-y-2.5">
       {items.map(({ text, help, icon: Icon, state }, i) => (

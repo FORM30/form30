@@ -36,10 +36,22 @@ Lägg alltid ut samma version på båda. Kör `npm run release:fysstark -- <mapp
 lägg in ändringen i båda repona. `scripts/fysstark.mjs` kopierar `docs/` och byter adressen i manifesten och i
 delningsbilden. Allt annat i appen utgår från adressen den är öppnad på.
 
-En telefon ser adresserna som två olika appar. Den som vill byta installerar från den nya, loggar in med sitt konto och
-tar sedan bort den gamla. Annars kommer notiserna dubbelt.
+Sedan den 31 december 2026 flyttas alla till `https://fysstark.se/`. En telefon ser adresserna som två olika appar, så var
+och en installerar på nytt, loggar in med sitt konto och tar sedan bort den gamla appen. Den första adressen visar vägen:
 
-Knappen Bjud in delar alltid `https://fysstark.se/`, även från den första adressen (`src/utils/invite.ts`).
+- Den som har appen eller ett konto där får sidan "Fysstark har en ny adress" (`src/components/Moved.tsx`), med sitt
+  användarnamn och lösenordet bakom ögat. Finns lösenordet inte sparat går det att välja ett nytt direkt på sidan.
+- "Fortsätt här så länge" finns alltid kvar, så att ingen blir utelåst. Sidan kommer tillbaka när appen startas, och när
+  den öppnas igen efter en halvtimme. Den lägger sig aldrig över ett pågående pass eller fystest.
+- Övriga besökare, till exempel från en gammal länk i Messenger, skickas direkt till den nya adressen (`src/main.tsx`).
+- `hasMoved` i `src/config/address.ts` frågar först om den nya adressen svarar. Gör den inte det fungerar den gamla som
+  förut. Den är alltså fortfarande en reserv.
+- Notiserna i den gamla appen stängs av när man trycker på Öppna fysstark.se, och slås på igen om man väljer att stanna.
+
+Ta inte bort den gamla sidan så länge någon har kvar den gamla appen. Telefonen har den sparad, så den skulle fortsätta i
+sin sista version utan att visa vägen. Databasens logg visar vilken adress som används (`request.headers.referer`).
+
+Knappen Bjud in delar alltid `https://fysstark.se/` (`src/utils/invite.ts`).
 
 Domänen är köpt hos Strato och pekar på GitHub Pages sedan den 30 december 2026: A `185.199.108.153`, AAAA
 `2606:50c0:8000::153` och `www` som CNAME till `form30.github.io`. Filen `CNAME` i repot `FORM30/fysstark` talar om för
@@ -143,8 +155,10 @@ båda manifesten. Stora surfplattor från Samsung uppger att de är Linux-datore
 4. Lägg den publika nyckeln i `.env.production` som `VITE_VAPID_PUBLIC_KEY` och kör
    `npm run release`. Den privata nyckeln får aldrig läggas i repot.
 
-Frågan om daglig påminnelse visas en gång efter det första passet (`ReminderDialog.tsx`), om
-telefonen kan ta emot notiser.
+Notiser kan inte vara på från början: telefonen kräver ett tryck och ett godkännande. Därför kommer frågan
+(`ReminderDialog.tsx`) direkt efter inloggningen i en nyinstallerad app, en gång per installation (`form30:notiser` i
+telefonens lagring, inte i kontot). I en vanlig webbläsare kommer den först efter det första passet. Efter en utloggning
+är notiserna av, och då ställs frågan på nytt.
 
 Byt inte VAPID-nycklar senare. Då måste alla slå på notiser igen.
 

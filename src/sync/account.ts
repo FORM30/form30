@@ -7,6 +7,7 @@ import { derive, loginName, newSalt, typedName } from '../logic/account';
 import { same } from '../logic/merge';
 import { showInfo } from '../components/overlays';
 import { clearDrafts, clearFeedbackDraft } from '../utils/drafts';
+import { forgetAsked } from '../utils/push';
 import { syncRound } from './round';
 import { connected, rpc } from './supabase';
 
@@ -219,6 +220,7 @@ function clear() {
   actions.clearDevice();
   clearDrafts();
   clearFeedbackDraft();
+  forgetAsked();
   set('av');
 }
 

@@ -27,11 +27,13 @@ import { asksInstall, insideApp, isInstalled } from './utils/platform';
 import { rememberTab, takeTab } from './utils/updates';
 import { needsAccount, startViewing, stopViewing, useViewing } from './utils/viewing';
 import { exampleData } from './data/example';
-import { pushSupport, savePush, usePermission } from './utils/push';
+import { askedHere, markAsked, pushSupport, savePush, usePermission } from './utils/push';
 import { readFinished, readRunning } from './utils/drafts';
 import { InstallPage } from './components/Install';
 import { Welcome } from './components/Welcome';
 import { OpenOutside } from './components/OpenOutside';
+import { Moved } from './components/Moved';
+import { hasMoved, OLD_ADDRESS } from './config/address';
 import { ReminderDialog } from './components/ReminderDialog';
 import { WeekReport, weekToReport } from './components/WeekReport';
 import { TopBar } from './components/TopBar';
@@ -91,6 +93,29 @@ function useUnread(account: boolean) {
   return [unread, setUnread] as const;
 }
 
+/** Så länge är det lugnt för den som väljer att stanna i den gamla appen. Sedan visas sidan nästa gång appen öppnas. */
+const STAY = 30 * 60_000;
+/** Appen är öppnad från den gamla adressen och den nya fungerar. null tills svaret har kommit. */
+function useMoved() {
+  const [moved, setMoved] = useState<boolean | null>(OLD_ADDRESS ? null : false);
+  const quietUntil = useRef(0);
+  useEffect(() => {
+    if (!OLD_ADDRESS) return;
+    const check = () => {
+      if (document.visibilityState === 'hidden' || Date.now() < quietUntil.current) return;
+      void hasMoved().then((yes) => { if (Date.now() >= quietUntil.current) setMoved(yes); });
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, []);
+  const stay = () => {
+    quietUntil.current = Date.now() + STAY;
+    setMoved(false);
+  };
+  return [moved, stay] as const;
+}
+
 export function App() {
   const data = useAppData();
   const today = useToday();
@@ -119,6 +144,7 @@ export function App() {
   const [outside, setOutside] = useState(!!insideApp);
   /** Första sidan på en telefon där appen inte är öppnad från hemskärmen. Ett öppet pass går före. */
   const [installing, setInstalling] = useState(() => !session && asksInstall());
+  const [moved, stayHere] = useMoved();
   const welcome = !data.seenWelcome || (connected && !data.account);
   /** Tittar runt utan konto. */
   const { on, asking } = useViewing();
@@ -138,9 +164,12 @@ export function App() {
     if (launch === 'steg') document.getElementById('steps')?.focus();
   }, []);
   // Telefonen kan ha bytt eller tappat sin prenumeration sedan sist, till exempel om notiserna har varit blockerade.
+  // Den gamla appen väntar tills man har valt att stanna där. Annars kommer notiserna dubbelt för den som har bytt.
   useEffect(() => {
-    if (getData().push.on) void savePush(pushSupport() === 'redo' && permission === 'granted');
-  }, [permission]);
+    if (moved === false && getData().push.on) void savePush(pushSupport() === 'redo' && permission === 'granted');
+  }, [permission, moved]);
+  // Den som själv har slagit på eller av notiserna får inte frågan.
+  useEffect(() => { if (data.push.on) markAsked(); }, [data.push.on]);
 
   const setTab = (next: TabId) => {
     if (next !== tab) trail.current = [...trail.current.filter((t) => t !== next && t !== tab), tab];
@@ -236,7 +265,7 @@ export function App() {
   const example = viewing && tab === 'utveckling' ? exampleData(today) : null;
   const exampleSeason = example && computeSeason(example, today);
 
-  const busy = welcome || outside || installing || saving || !!session || test !== null || training || overview !== null;
+  const busy = welcome || outside || installing || moved !== false || saving || !!session || test !== null || training || overview !== null;
   const cheers = busy ? [] : sync.cheers.filter((c) => !data.seenCheers.includes(`${c.from}:${c.day}`));
   const report = busy || cheers.length > 0 ? null : weekToReport(data, today);
   const selfId = sync.selfId || data.deviceId;
@@ -265,7 +294,10 @@ export function App() {
     finishedSeasons(data, today).filter((s) => complete(s) || s === shownDiploma).forEach(actions.markDiplomaSeen);
     setDiploma(null);
   };
-  const askReminder = quiet && shownDiploma === undefined && pushSupport() === 'redo' && (lostPush || (!data.seenReminder && !data.push.on && season.passes > 0));
+  /** Direkt efter inloggningen i en nyinstallerad app, för telefonens tillstånd följer inte med kontot. I en webbläsare först efter ett pass. */
+  const fresh = isInstalled() && !OLD_ADDRESS && !askedHere();
+  const askReminder = quiet && shownDiploma === undefined && pushSupport() === 'redo'
+    && (lostPush || (!data.push.on && (fresh || (!data.seenReminder && season.passes > 0))));
 
   return (
     <div className="app-height fixed inset-x-0 top-0 flex flex-col overflow-hidden">
@@ -310,6 +342,7 @@ export function App() {
       {welcome && !viewing && !outside && !installing && <Welcome first={form} onLook={look} onClose={() => { setForm(undefined); setTab('trana'); }} />}
       {installing && !viewing && <InstallPage onLook={welcome ? look : undefined} onStay={() => setInstalling(false)} />}
       {outside && !viewing && <OpenOutside host={insideApp!} user={data.account?.user} onLook={welcome ? look : undefined} onStay={() => setOutside(false)} />}
+      {moved && !session && !test && <Moved account={data.account} onStay={stayHere} />}
       {viewing && asking && <AccountQuestion onJoin={join} />}
       <Overlays />
     </div>

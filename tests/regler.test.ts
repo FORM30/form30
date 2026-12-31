@@ -537,7 +537,7 @@ describe('surfplatta, genvägar och delad länk', () => {
     const left = sources.flatMap((f) => file(`src/${f}`).split('\n').filter((line) => /\bFORM(\b|\d)/.test(line)).map((line) => `${f}: ${line.trim()}`));
     expect(left.map((l) => l.split(':')[0]).sort()).toEqual(['config/database.ts', 'sync/feedback.ts', 'utils/platform.ts']);
     expect(sources.filter((f) => file(`src/${f}`).includes('Fys<span className="text-accent">stark</span>')).sort())
-      .toEqual(['components/Install.tsx', 'components/OpenOutside.tsx', 'components/TopBar.tsx', 'components/Welcome.tsx']);
+      .toEqual(['components/Install.tsx', 'components/Moved.tsx', 'components/OpenOutside.tsx', 'components/TopBar.tsx', 'components/Welcome.tsx']);
     expect(file('src/state/store.ts')).toContain("'form30:v1'");
     expect(file('public/sw.js')).toContain('`form30-v2-${VERSION}`');
   });

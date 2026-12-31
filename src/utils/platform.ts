@@ -44,11 +44,13 @@ export const safariVersion = (userAgent: string): number =>
   /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\//.test(userAgent) ? 0 : Number(/Version\/(\d+)/.exec(userAgent)?.[1] ?? 0);
 
 const INSTALL = 'installera';
+/** Kommer från appen på den gamla adressen, se components/Moved.tsx. */
+export const FROM_OLD = 'flytt';
 /** Länkar från en annan apps webbläsare. Med app ett namn på Chrome, utan öppnar Android själva appen om den finns på telefonen. */
-export function outsideLink(address: string, target: 'safari' | 'chrome' | 'app'): string {
+export function outsideLink(address: string, target: 'safari' | 'chrome' | 'app', reason = INSTALL): string {
   const [, place] = address.split('://');
-  if (target === 'safari') return `x-safari-https://${place}?${INSTALL}`;
-  return `intent://${place}${target === 'chrome' ? `?${INSTALL}` : ''}#Intent;scheme=https;action=android.intent.action.VIEW;`
+  if (target === 'safari') return `x-safari-https://${place}?${reason}`;
+  return `intent://${place}${target === 'chrome' ? `?${reason}` : ''}#Intent;scheme=https;action=android.intent.action.VIEW;`
     + `${target === 'chrome' ? 'package=com.android.chrome;' : ''}S.browser_fallback_url=${encodeURIComponent(address)};end`;
 }
 export const ADDRESS = typeof location === 'undefined' ? '' : location.origin + location.pathname;
@@ -60,6 +62,7 @@ const arrivedWith = (name: string): boolean => {
 };
 /** Kommer man från en annan apps webbläsare visas installationen även för den som förut valde webbläsaren. */
 const wantsInstall = arrivedWith(INSTALL);
+export const fromOld = arrivedWith(FROM_OLD);
 /**
  * Öppnar appen från webbläsaren, i ett nytt fönster och utan avsändare. Annars behåller Chrome länken i webbläsaren.
  * Laddas sidan ändå där gick det inte att öppna appen, och då visas hur man gör själv.
@@ -73,7 +76,7 @@ const STAY = 'form30:webblasare';
 export function asksInstall(): boolean {
   if (!isPhone || PREVIEW || insideApp || isInstalled()) return false;
   try {
-    return wantsInstall || failedToOpen || !localStorage.getItem(STAY);
+    return wantsInstall || fromOld || failedToOpen || !localStorage.getItem(STAY);
   } catch {
     return true;
   }

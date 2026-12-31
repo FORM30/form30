@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { storageKey } from '../logic/backup';
 import { getData } from '../state/store';
 import { connected, rpc } from '../sync/supabase';
+import { syncNow } from '../sync/sync';
 import { PREVIEW, isApple, isInstalled } from './platform';
 
 const PUBLIC_KEY: string = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '';
@@ -53,6 +54,27 @@ async function subscription(create: boolean): Promise<PushSubscription | null> {
   return creating;
 }
 
+const ASKED = 'form30:notiser';
+/** Har frågan om notiser ställts i den här installationen? Svaret följer inte med kontot, för det gör inte telefonens tillstånd. */
+export function askedHere(): boolean {
+  try {
+    return localStorage.getItem(ASKED) !== null;
+  } catch {
+    return true;
+  }
+}
+export function markAsked() {
+  try {
+    localStorage.setItem(ASKED, '1');
+  } catch { /* Lagringen är spärrad. Då ställs frågan inte alls, se ovan. */ }
+}
+/** Vid utloggning stängs notiserna av. Den som sedan loggar in får frågan på nytt. */
+export function forgetAsked() {
+  try {
+    localStorage.removeItem(ASKED);
+  } catch { /* Se ovan. */ }
+}
+
 /** Skickar prenumerationen och valen till databasen. */
 export async function savePush(create = false): Promise<boolean> {
   try {
@@ -72,12 +94,23 @@ export async function savePush(create = false): Promise<boolean> {
   }
 }
 
+/** Notiserna hör till raden i topplistan. Ett nytt konto får sin rad någon sekund efter att det skapades, så den väntas in. */
+async function saveNew(): Promise<boolean> {
+  for (let i = 0; i < 5; i++) {
+    if (await savePush(true)) return true;
+    if (!navigator.onLine) return false;
+    await syncNow();
+    await new Promise((done) => setTimeout(done, 700));
+  }
+  return false;
+}
+
 /** Måste anropas från ett tryck, annars visas inte telefonens fråga. */
 export async function enablePush(): Promise<boolean> {
   if ((await Notification.requestPermission()) !== 'granted') return false;
   // Utan nät kan telefonens notistjänst låta bli att svara. Lyckas det för sent tas prenumerationen bort igen.
   let late = false;
-  const work = savePush(true).then((ok) => {
+  const work = saveNew().then((ok) => {
     if (ok && late) void disablePush();
     return ok;
   });
