@@ -93,8 +93,8 @@ tills appen finns, och först då byts knappen till "Öppna Fysstark". Ingen web
 tryck. Länken öppnas i ett nytt fönster och utan avsändare (`noreferrer`), annars behåller Chrome den i
 webbläsaren. Laddas `?oppna` ändå i webbläsaren gick det inte att öppna appen, och då visas hur man gör själv.
 
-På iPhone finns ingen knapp att visa. Stegen anpassas efter Safaris version, för från iOS 26 ligger Dela bakom
-tre prickar. Appen på hemskärmen sparar för sig, skild från Safari. Därför skapas kontot först i appen. På
+På iPhone finns ingen knapp att visa. Stegen anpassas efter Safaris version, för Dela har flyttat:
+bakom tre prickar i iOS 26, och i sidmenyn till vänster om adressen från iOS 27. Där ligger Lägg till på hemskärmen bakom Visa mer. Appen på hemskärmen sparar för sig, skild från Safari. Därför skapas kontot först i appen. På
 Android delar appen lagring med webbläsaren den installerades från. `adopt` i `src/state/store.ts` gör att två
 öppna fönster aldrig skriver över varandra.
 

@@ -39,7 +39,7 @@ export const insideApp = typeof window === 'undefined' || PREVIEW ? null : hostA
 
 /** Android: Chrome själv, inte webbläsare som bygger på Chrome. */
 export const isChrome = isAndroid && !insideApp && /Chrome\//.test(agent) && !/SamsungBrowser|EdgA|OPR|DuckDuckGo/.test(agent);
-/** Safaris huvudversion, 0 i andra webbläsare. Från 26 ligger Dela bakom tre prickar. Systemets egen siffra är låst vid 18. */
+/** Safaris huvudversion, 0 i andra webbläsare. I 26 ligger Dela bakom tre prickar, från 27 i sidmenyn till vänster om adressen. Systemets egen siffra är låst vid 18. */
 export const safariVersion = (userAgent: string): number =>
   /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\//.test(userAgent) ? 0 : Number(/Version\/(\d+)/.exec(userAgent)?.[1] ?? 0);
 
