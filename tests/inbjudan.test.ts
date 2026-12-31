@@ -13,6 +13,11 @@ describe('texten i Bjud in', () => {
       expect(on(time)).toContain('Poäng och pass nollställs natten till måndag');
     }
   });
+  it('har med stegen för båda telefonerna och inbjudningskoden', () => {
+    for (const time of ['2026-12-31T11:00:00+01:00', '2027-02-20T08:00:00+01:00']) {
+      for (const part of ['iPhone:\n1. ', 'Visa mer', 'Lägg till på hemskärmen', 'Android:\n1. ', 'Installera appen', INVITE_CODE]) expect(on(time)).toContain(part);
+    }
+  });
   it('utan dem från och med dag 1', () => {
     for (const time of ['2027-01-04T08:00:00+01:00', '2027-02-20T08:00:00+01:00']) expect(on(time)).not.toMatch(/4 januari|nollställs|undefined/);
   });
