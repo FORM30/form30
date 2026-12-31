@@ -221,6 +221,8 @@
         if (document.documentElement.dataset.entry !== 'start') return page.remove();
         var box = page.querySelector('dialog'), given = new URLSearchParams(location.search).get('inbjudan');
         page.querySelectorAll('[data-inbjudan]').forEach(function (b) { b.onclick = function () { box.showModal(); }; });
+        // I appen ska bilderna aldrig hämtas, därför är de lata från början. Här behövs de direkt.
+        page.querySelectorAll('img').forEach(function (i) { i.loading = 'eager'; });
         page.querySelector('.stang').onclick = function () { box.close(); };
         if (given !== null) {
           page.querySelector('input').value = given;
