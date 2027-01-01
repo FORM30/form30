@@ -3,7 +3,7 @@ import { MEDALS } from '../src/data/medals';
 import { addDays } from '../src/logic/date';
 import { computeSeason } from '../src/logic/scoring';
 import { computeStats } from '../src/logic/stats';
-import { gains, sinceStart } from '../src/logic/fitness';
+import { gains, sinceStart, thenNow } from '../src/logic/fitness';
 import { doneToday, groupLine, links, nearest, overtaken, passLine, reward, seasonOf } from '../src/logic/today';
 import type { Participant } from '../src/sync/types';
 import type { AppData, FitnessResult } from '../src/types';
@@ -204,5 +204,23 @@ describe('utvecklingen över säsongerna', () => {
     expect(sinceStart(data([], [], { season: 2, history: [season(1, { 1: test([18, 24]), 30: two })], fitness: {} })).map((r) => [r.moment, r.first])).toEqual([[0, 18], [1, 24], [3, 40], [2, 90], [4, 30], [6, 12]]);
     // Dagen efter säsong 1, innan något test är gjort i säsong 2.
     expect(sinceStart(data([], [], { season: 2, history: [season(1, { 1: one, 30: three })], fitness: {} }))[0]).toEqual({ moment: 0, first: 18, best: 26, last: 26 });
+  });
+});
+
+describe('Då och nu under Fystest', () => {
+  const test = (...values: number[]) => ({ values, savedAt: '' });
+  const one = test(12, 22, 45, 31, 18, 0, 8), two = test(17, 20, 65, 31, 23, 0, 11);
+  it('jämför säsongens första test med det senaste', () => {
+    expect(thenNow(data([], [], { fitness: {} })).rows).toEqual([]);
+    expect(thenNow(data([], [], { fitness: { 1: one } }))).toMatchObject({ from: 'Dag 1', to: undefined });
+    const both = thenNow(data([], [], { fitness: { 1: one, 15: two } }));
+    expect(both).toMatchObject({ from: 'Dag 1', to: 'dag 15' });
+    expect(both.rows.map((r) => [r.moment, r.now - r.then])).toEqual([[0, 5], [1, -2], [3, 0], [2, 20], [4, 5], [6, 3]]);
+    expect(thenNow(data([], [], { fitness: { 15: one, 30: two } }))).toMatchObject({ from: 'Dag 15', to: 'dag 30' });
+  });
+  it('utgår från förra säsongens sista test, och hoppar över övningar som saknas där', () => {
+    const now = thenNow(data([], [], { season: 2, history: [{ season: 1, startDate: '2027-01-04', points: 0, passes: 0, fitness: { 30: test(10, 20, 30) } }], fitness: { 15: two } }));
+    expect(now).toMatchObject({ from: 'Start', to: 'dag 15' });
+    expect(now.rows.map((r) => r.moment)).toEqual([0, 1, 2]);
   });
 });

@@ -11,6 +11,7 @@ import { addDays, formatDate, isoWeek, todayKey } from '../logic/date';
 import { computeStats, timeline, extraSessions } from '../logic/stats';
 import { weeklyStepAverages } from '../logic/steps';
 import { MedalGrid } from '../components/Medals';
+import { ThenNow } from '../components/ThenNow';
 import { Statistics } from '../components/Statistics';
 import { ExampleNote } from '../components/Viewing';
 import { BodyLog } from '../components/BodyLog';
@@ -48,7 +49,7 @@ export function ProgressTab(props: Props) {
       {props.example && <ExampleNote />}
       {sub === 'Översikt' && <Overview {...props} />}
       {sub === 'Utmärkelser' && <MedalGrid stats={computeStats(props.data, todayKey())} />}
-      {sub === 'Fystest' && <><Tests {...props} /><History data={props.data} /></>}
+      {sub === 'Fystest' && <><ThenNow data={props.data} /><Tests {...props} /><History data={props.data} /></>}
     </div>
   );
 }

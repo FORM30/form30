@@ -41,6 +41,23 @@ export function sinceStart(data: AppData): { moment: number; first: number; best
   });
 }
 
+/** Säsongens första och senaste test, övning för övning. to saknas tills det finns två test. Halva burpees ingår inte längre i testet. */
+export function thenNow(data: AppData): { from?: string; to?: string; rows: { moment: number; then: number; now: number }[] } {
+  const fitness = withBaseline(data);
+  const days = TEST_DAYS.filter((d) => fitness[d]);
+  const [first] = days;
+  if (!first) return { rows: [] };
+  const last = days.at(-1)!;
+  const then = fitness[first]!.values;
+  const now = fitness[last]!.values;
+  return {
+    from: first === 1 && !data.fitness[1] ? 'Start' : `Dag ${first}`,
+    to: last === first ? undefined : `dag ${last}`,
+    // En övning som har lagts till senare saknas i äldre test.
+    rows: TEST_ORDER.flatMap((moment) => (then[moment] === undefined || now[moment] === undefined ? [] : [{ moment, then: then[moment], now: now[moment] }])),
+  };
+}
+
 /** Övningarna som har gått framåt sedan det föregående testet, störst förbättring i procent först. */
 export const gains = (fitness: AppData['fitness'], day: TestDay): { moment: number; more: number }[] => {
   const earlier = TEST_DAYS.filter((d) => d < day && fitness[d]).at(-1);
