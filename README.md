@@ -387,6 +387,12 @@ med ljud, för då tar Chrome på Android över ljudet från till exempel Spotif
 Gränserna ändras i `src/data/medals.ts`. Texterna bakom infosymbolen finns i
 `src/data/info.ts`.
 
+Poängmedaljen (`POINT_MEDAL`) ligger för sig, räknas på den bästa säsongen och delas i raden som `stats.pointMedal`.
+Den ingår inte i antalet utmärkelser.
+
+Kartan över Skåneleden under Utveckling räknas ur alla steg (`src/logic/trail.ts`) och delas inte. Slingan och källorna
+beskrivs i `src/data/trail.ts`. OpenStreetMap ska nämnas där kartan förklaras, så behåll raden i `info.ts`.
+
 Stegen ger högst 50 p per dag. Den som går mest gynnas på andra sätt: flest steg avgör vid lika, och den med högst
 snitt får märkningen Flest steg i topplistan. Utmärkelsen med samma namn räknas ut i telefonen ur gruppens rader
 (`stepWins` i `src/logic/steps.ts`) och sparas som ISO-veckor i `stepWins`. Den delas ut från tisdagen till den som var

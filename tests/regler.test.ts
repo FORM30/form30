@@ -235,7 +235,7 @@ describe('poäng', () => {
     expect(computeSeason(d, start).points).toBe(100);
     const row = sync.buildRow(d, 'x', start);
     expect(JSON.stringify(row)).not.toMatch(/31|42|77|53|29|17/);
-    expect(Object.keys(row).sort()).toEqual(['average', 'averageSteps', 'id', 'medals', 'month', 'name', 'passes', 'points', 'round', 'seen', 'since', 'streak', 'streakDate', 'weekExtras', 'weekSteps', 'weeks']);
+    expect(Object.keys(row).sort()).toEqual(['average', 'averageSteps', 'id', 'medals', 'month', 'name', 'passes', 'pointMedal', 'points', 'round', 'seen', 'since', 'streak', 'streakDate', 'weekExtras', 'weekSteps', 'weeks']);
   });
 });
 

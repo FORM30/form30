@@ -1,5 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MEDALS } from '../src/data/medals';
+import { earnedMedals, levelOf, MEDALS, POINT_MEDAL } from '../src/data/medals';
+import { TRAIL, TRAIL_KM } from '../src/data/trail';
+import { walk } from '../src/logic/trail';
 import { addDays } from '../src/logic/date';
 import { computeSeason } from '../src/logic/scoring';
 import { computeStats } from '../src/logic/stats';
@@ -222,5 +224,37 @@ describe('Då och nu under Fystest', () => {
     const now = thenNow(data([], [], { season: 2, history: [{ season: 1, startDate: '2027-01-04', points: 0, passes: 0, fitness: { 30: test(10, 20, 30) } }], fitness: { 15: two } }));
     expect(now).toMatchObject({ from: 'Start', to: 'dag 15' });
     expect(now.rows.map((r) => r.moment)).toEqual([0, 1, 2]);
+  });
+});
+
+describe('Poängmedaljen', () => {
+  const won = (points: number, over = {}) => computeStats(data([], [], { days: {}, history: [{ season: 1, startDate: '2026-11-01', points, passes: 0 }], season: 2, ...over }), '2027-01-04');
+  it('ges för den bästa säsongen', () => {
+    expect([999, 1000, 2000, 3999, 4000].map((p) => levelOf(POINT_MEDAL, won(p)))).toEqual([0, 1, 2, 3, 4]);
+    expect(earnedMedals(won(2100)).filter((id) => id.startsWith('poang'))).toEqual(['poang:1', 'poang:2']);
+  });
+  it('räknas inte bland de andra utmärkelserna', () => expect(MEDALS).not.toContain(POINT_MEDAL));
+});
+
+describe('Slingan på Skåneleden', () => {
+  const steps = (km: number) => (km * 1000) / 0.75;
+  it('är 221 km och sluten', () => {
+    expect(TRAIL_KM).toBe(221);
+    expect(TRAIL).toHaveLength(19);
+    TRAIL.forEach((stage, i) => {
+      const [x, y] = stage.points[stage.points.length - 1];
+      const [nx, ny] = TRAIL[(i + 1) % TRAIL.length].points[0];
+      expect(Math.hypot(nx - x, ny - y)).toBeLessThan(1.5);
+    });
+  });
+  it('visar nästa stopp och vad som är kvar dit', () => {
+    expect(walk(0)).toMatchObject({ km: 0, lap: 1, next: { name: 'Bjeveröd', left: 17 } });
+    expect(walk(steps(20)).next).toMatchObject({ name: 'Ekeröd' });
+    expect(walk(steps(20)).next.left).toBeCloseTo(9);
+    expect(walk(steps(17)).next.name).toBe('Ekeröd');
+  });
+  it('går runt på 30 dagar med 10 000 steg per dag, och börjar sedan på nästa varv', () => {
+    expect(walk(290_000).lap).toBe(1);
+    expect(walk(300_000)).toMatchObject({ km: 225, lap: 2, next: { name: 'Bjeveröd' } });
   });
 });

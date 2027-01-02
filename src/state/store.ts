@@ -8,7 +8,7 @@ import { computeStats, missedDays } from '../logic/stats';
 import { rescued } from '../logic/today';
 import { merge } from '../logic/merge';
 import { withTypedUser } from '../logic/account';
-import { earnedMedals } from '../data/medals';
+import { earnedMedals, isPointMedal } from '../data/medals';
 
 export const STORAGE_KEY = 'form30:v1';
 
@@ -189,11 +189,11 @@ export function rescue(d: AppData, today: string): { date: string; streak: numbe
   return streak ? { date: missed.date, streak } : null;
 }
 
-/** Nya, ändrade eller raderade steg. En stegutmärkelse som byggde på fel siffra firas när den verkligen är uppnådd. */
+/** Nya, ändrade eller raderade steg. En stegutmärkelse eller poängmedalj som byggde på fel siffra firas när den verkligen är uppnådd. */
 function withSteps(d: AppData, date: string, steps: number | undefined): AppData {
   const next = recount(patchDay(d, date, { steps }), date);
   const earned = earnedMedals(computeStats(next, todayKey()));
-  return { ...next, seenMedals: next.seenMedals.filter((id) => !id.startsWith('steg') || earned.includes(id)) };
+  return { ...next, seenMedals: next.seenMedals.filter((id) => !(id.startsWith('steg') || isPointMedal(id)) || earned.includes(id)) };
 }
 
 /** Provperioden är slut när gruppens dag 1 är här. Har den ansvarige redan startat om alla är det databasens datum som gäller. */

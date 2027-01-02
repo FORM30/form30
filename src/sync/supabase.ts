@@ -20,7 +20,7 @@ export async function rpc<T>(fn: string, body: object, patience = 8000): Promise
 interface Row {
   id: string; name: string; points: number; passes: number; streak: number; streak_date: string | null;
   week_steps: Record<string, unknown> | null; average: number | string | null; week_extras: Record<string, unknown> | null;
-  stats: { since?: unknown; seen?: unknown; steps?: unknown; medals?: unknown; weeks?: Record<string, unknown>; month?: unknown } | null;
+  stats: { since?: unknown; seen?: unknown; steps?: unknown; medals?: unknown; pointMedal?: unknown; weeks?: Record<string, unknown>; month?: unknown } | null;
 }
 
 /** Andras värden är opålitliga: behåll endast rimliga tal. */
@@ -43,7 +43,7 @@ export function supabaseAdapter(): SyncAdapter | null {
           ...(account && { key: await storageKey(account.code) }),
           round: p.round, name: p.name, points: p.points, passes: p.passes, streak: p.streak, streak_date: p.streakDate,
           week_steps: p.weekSteps, average: p.average, week_extras: p.weekExtras,
-          stats: { since: p.since, seen: p.seen, steps: p.averageSteps, medals: p.medals, weeks: p.weeks, month: p.month },
+          stats: { since: p.since, seen: p.seen, steps: p.averageSteps, medals: p.medals, pointMedal: p.pointMedal, weeks: p.weeks, month: p.month },
         },
       });
     },
@@ -57,6 +57,7 @@ export function supabaseAdapter(): SyncAdapter | null {
         since: typeof stats?.since === 'string' ? stats.since : '',
         seen: typeof stats?.seen === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(stats.seen) ? stats.seen : undefined,
         medals: numbers(stats).medals ?? 0,
+        pointMedal: numbers(stats).pointMedal ?? 0,
         month: stats?.month ? { points: 0, passes: 0, steps: 0, ...numbers(stats.month) } : undefined,
         weeks: Object.fromEntries(Object.entries(stats?.weeks ?? {}).map(([week, value]) =>
           [week, { points: 0, passes: 0, done: 0, ...numbers(value) }])),

@@ -6,7 +6,9 @@ import { isIdle, rank, type Metric, type Ranked } from '../logic/ranking';
 import { actions, useAppData } from '../state/store';
 import { liveStreak, missedYesterday, sendCheer } from '../sync/sync';
 import { showMessage } from './overlays';
+import { LEVELS } from '../data/medals';
 import type { Participant } from '../sync/types';
+import { PointBadge } from './Medals';
 import { InfoButton } from './InfoButton';
 
 const METRICS = ['Poäng', 'Pass', 'Steg'] as const;
@@ -103,6 +105,9 @@ function Row({ item, self, most, metric, week, monday }: { item: Ranked; self: b
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 font-semibold">
           <span className="truncate">{row.name || 'Du'}{self && row.name && <span className="font-normal text-muted"> (du)</span>}</span>
+          {LEVELS[(row.pointMedal ?? 0) - 1] && (
+            <span role="img" aria-label={`Poängmedalj i ${LEVELS[row.pointMedal! - 1].toLowerCase()}`} className="shrink-0"><PointBadge level={row.pointMedal!} size={16} text={false} /></span>
+          )}
           {most && <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent-text max-[339px]:hidden">Flest steg</span>}
         </p>
         {/* Tätare på smala skärmar, så att en streak på tre siffror inte krockar med stegen. */}

@@ -24,6 +24,8 @@ export interface Participant {
   seen?: string;
   /** Antal utmärkelser. Vilka det är skickas inte. */
   medals: number;
+  /** Poängmedaljens valör, 0–4. Saknas från telefoner med en äldre version. */
+  pointMedal?: number;
   /** Poäng, pass och genomförda dagar för innevarande och förra veckan. */
   weeks: Record<string, WeekSummary>;
   weekExtras: Record<string, Record<string, number>>;

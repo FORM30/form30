@@ -2,7 +2,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Bike, CalendarCheck, ChartNoAxesCombined, CircleCheckBig, Crown, Dumbbell, Flame, Footprints, Mountain, Rabbit, Route,
-  Sunrise, Target, Timer, Undo2, Users,
+  Star, Sunrise, Target, Timer, Undo2, Users,
 } from 'lucide-react';
 import type { Stats } from '../logic/stats';
 
@@ -44,9 +44,13 @@ export const MEDALS: Medal[] = [
   { id: 'veckomal', name: 'Veckomål', unit: 'gemensamma veckomål nådda', icon: Users, levels: [1, 2, 3, 4], value: (s) => s.goalWeeks },
 ];
 
+/** Poängmedaljen är sexkantig, visas för sig och syns vid namnet i topplistan. Man kan få högst 4 500 p på en säsong, och den bästa säsongen gäller. */
+export const POINT_MEDAL: Medal = { id: 'poang', name: 'Poängmedalj', unit: 'p på en säsong', icon: Star, levels: [1000, 2000, 3000, 4000], value: (s) => s.seasonPoints };
+export const isPointMedal = (id: string): boolean => id.startsWith(`${POINT_MEDAL.id}:`);
+
 /** Antal uppnådda valörer, 0–4. */
 export const levelOf = (medal: Medal, stats: Stats): number => medal.levels.filter((l) => medal.value(stats) >= l).length;
 
 /** Alla uppnådda valörer som "id:valör". */
 export const earnedMedals = (stats: Stats): string[] =>
-  MEDALS.flatMap((m) => Array.from({ length: levelOf(m, stats) }, (_, i) => `${m.id}:${i + 1}`));
+  [...MEDALS, POINT_MEDAL].flatMap((m) => Array.from({ length: levelOf(m, stats) }, (_, i) => `${m.id}:${i + 1}`));

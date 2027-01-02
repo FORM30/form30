@@ -39,7 +39,12 @@ export function WeekSteps({ all }: { all: DayState[] }) {
       </div>
       <div className="mt-1.5 grid grid-cols-7 gap-2 text-center text-[11px] text-muted">
         {week.map(({ name, day }) => (
-          <p key={name}>{name}<b className="block text-ink tabular-nums">{day && day.date <= today ? `${day.stepPoints} p` : '–'}</b></p>
+          <p key={name}>
+            {name}
+            {/* Fem siffror är bredare än stapeln på små skärmar. */}
+            <b className="-mx-1.5 block whitespace-nowrap text-xs text-ink tabular-nums max-[374px]:text-[11px] max-[349px]:text-[9.5px]">{day && day.date <= today ? number(day.steps) : '–'}</b>
+            <span className="block tabular-nums">{day && day.date <= today ? `${day.stepPoints} p` : '\u00a0'}</span>
+          </p>
         ))}
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">

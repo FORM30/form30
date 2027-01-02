@@ -12,6 +12,7 @@ import { computeStats, timeline, extraSessions } from '../logic/stats';
 import { weeklyStepAverages } from '../logic/steps';
 import { MedalGrid } from '../components/Medals';
 import { ThenNow } from '../components/ThenNow';
+import { TrailMap } from '../components/TrailMap';
 import { Statistics } from '../components/Statistics';
 import { ExampleNote } from '../components/Viewing';
 import { BodyLog } from '../components/BodyLog';
@@ -69,6 +70,7 @@ function Overview({ data, season, nav }: Props) {
 
   const today = todayKey();
   const days = timeline(data, today);
+  const stats = computeStats(data, today);
   const left = PROGRAM_DAYS - Math.min(PROGRAM_DAYS, Math.max(0, season.today));
   /** Samma snitt som i topplistans Steg. */
   const weekSteps = weeklyStepAverages(data, today)[isoWeek(today).id] ?? 0;
@@ -96,7 +98,8 @@ function Overview({ data, season, nav }: Props) {
         </button>
       </div>
       <WeekSteps all={days} />
-      <Statistics stats={computeStats(data, today)} days={days} />
+      <TrailMap steps={stats.totalSteps} />
+      <Statistics stats={stats} days={days} />
       <button onClick={exportReport} className="card flex h-13 w-full items-center justify-center gap-2 font-semibold">
         <Download size={18} strokeWidth={1.75} /> Exportera Månadsrapport (PNG)
       </button>

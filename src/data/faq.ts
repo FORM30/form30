@@ -93,6 +93,7 @@ export const FAQ: FaqItem[] = [
     'De sju prickarna är **veckans dagar**, måndag till söndag. En grön prick är en genomförd dag, och ett streck är en dag före personens startdag.',
     'Steg visas som **faktiska steg per dag i snitt**, även det som är över 10 000. Gick du 11 000 steg i går och 17 000 i dag visas 14 000. Dagens steg räknas med när du har sparat dem. Passerade dagar utan steg räknas som **0**.',
     '**Gemensamt veckomål** gäller det ni gör utöver passen. Målet per aktiv deltagare är **30 armhävningar**, **40 sit-ups**, **40 knäböj** och **2 minuter planka** i veckan. När alla fyra målen är nådda får alla som har bidragit en utmärkelse. Det ger inga poäng.',
+    '**Poängmedaljen** får du för poängen på en säsong: **brons vid 1 000**, **silver vid 2 000**, **guld vid 3 000** och **platina vid 4 000**. Den bästa säsongen gäller. Medaljen syns som en liten sexkant vid ditt namn i topplistan.',
     '**Utmärkelser** finns under Utveckling i valörerna brons, silver, guld och platina. Andra ser hur många du har, men inte vilka.',
     'Under listan visas de som **missade gårdagen** utan sjukdag. Tryck på ett namn för att **heja**. Personen ser hejaropet nästa gång appen öppnas. Du kan heja en gång per dag och person.',
     'Resultaten från fystestet, vikt, midjemått, längd och ålder delas **aldrig**.',
@@ -116,7 +117,7 @@ export const FAQ: FaqItem[] = [
     'Ditt **lösenord** visas som asterisker under Profil, Konto. Tryck på **ögat** för att se det. Det sparas bara i telefonen, och bara när du skapar kontot, loggar in eller byter lösenord där. Den som har din upplåsta telefon kan alltså se det.',
     '**Glömt lösenordet?** Välj ett nytt med din **återställningskod**. Den visas när kontot skapas, går att spara som bild och finns under Profil, Konto. Är du inloggad på en annan enhet kan du visa eller byta lösenordet där.',
     'Uppgifterna **krypteras** i telefonen innan de skickas. Ingen annan kan läsa vikt, midjemått, längd, ålder eller fystest. Den som ansvarar för gruppen ser ditt för- och efternamn, när du senast använde appen och hur ofta, och kan radera ett konto, men inte läsa det.',
-    'Topplistan får bara namnet som visas där, poäng, pass, streak, steg, antal utmärkelser, bidrag till veckomålet och vilken dag appen senast var öppen. Dagen visas inte, men avgör om den som saknar poäng döljs i listan.',
+    'Topplistan får bara namnet som visas där, poäng, pass, streak, steg, antal utmärkelser, poängmedalj, bidrag till veckomålet och vilken dag appen senast var öppen. Dagen visas inte, men avgör om den som saknar poäng döljs i listan.',
     'Nya versioner av appen hämtas av sig själva. Dina uppgifter påverkas inte och länken är alltid densamma.',
   ] },
   { icon: 'hemskarm', title: 'Lägg till på hemskärmen', body: [

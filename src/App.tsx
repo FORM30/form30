@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { AppData, TabId, TestRef } from './types';
 import type { Nav } from './nav';
 import { actions, useAppData, getData, restoreCount } from './state/store';
-import { earnedMedals } from './data/medals';
+import { earnedMedals, isPointMedal } from './data/medals';
 import { computeStats, locate, timeline, waitingTest } from './logic/stats';
 import { testDate } from './logic/fitness';
-import { NewMedals } from './components/Medals';
+import { NewMedals, NewPointMedal } from './components/Medals';
 import { finishedSeasons } from './logic/diploma';
 import { DiplomaSheet } from './components/DiplomaSheet';
 import { CheerDialog } from './components/CheerDialog';
@@ -297,6 +297,7 @@ export function App() {
   /** Vilka som är klara i dag. Inte i visningsläget, där listan är dold. */
   const group = welcome ? null : groupLine(sync.rows.filter((r) => r.id !== selfId && r.name), !!todays?.done, season.today >= 1, today);
   const newMedals = busy ? [] : earnedMedals(computeStats(data, today)).filter((id) => !data.seenMedals.includes(id));
+  const pointMedals = newMedals.filter(isPointMedal);
   /** Rutorna visas en i taget: hejarop, veckan, utmärkelser, diplom, namnet och sist frågan om påminnelse. */
   const quiet = !busy && !infoOpen && cheers.length === 0 && !report && newMedals.length === 0;
   // Ett nytt diplom öppnas av sig självt en gång. Saknas stegen för dag 30 väntar det till dagen efter, så att poängen stämmer.
@@ -351,7 +352,10 @@ export function App() {
       {cheers.length > 0 && (
         <CheerDialog names={[...new Set(cheers.map((c) => c.name))]} onClose={() => actions.markCheersSeen(cheers.map((c) => `${c.from}:${c.day}`))} />
       )}
-      {newMedals.length > 0 && cheers.length === 0 && !report && <NewMedals ids={newMedals} onClose={() => actions.markMedals(newMedals)} />}
+      {/* Poängmedaljen visas först och för sig. */}
+      {newMedals.length > 0 && cheers.length === 0 && !report && (pointMedals.length > 0
+        ? <NewPointMedal ids={pointMedals} onClose={() => actions.markMedals(pointMedals)} />
+        : <NewMedals ids={newMedals} onClose={() => actions.markMedals(newMedals)} />)}
       {report && (
         <WeekReport data={data} today={today} onClose={() => actions.markWeekSeen(report)}
           rows={[...sync.rows.filter((r) => r.id !== selfId && r.name), buildRow(data, selfId, today)]} />

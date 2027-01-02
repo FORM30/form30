@@ -84,6 +84,8 @@ export interface Stats {
   maxSteps: number;
   totalSteps: number;
   passes: number;
+  /** Poängen under den bästa säsongen. */
+  seasonPoints: number;
   early: number;
   perfectWeeks: number;
   bestStepWeek: number;
@@ -149,6 +151,7 @@ export function computeStats(data: AppData, today: string): Stats {
     averageSteps: past.length ? Math.round(totalSteps / past.length) : 0,
     maxSteps: Math.max(0, ...past.map((d) => d.steps)),
     passes: days.filter((d) => d.done).length,
+    seasonPoints: Math.max(computeSeason(data, today).points, ...data.history.map((h) => h.points)),
     perfectWeeks: weeks.filter((w) => w.done === 0b1111111).length,
     bestStepWeek: Math.round(Math.max(0, ...fullWeeks)),
     goalWeeks: data.goalWeeks.length,

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { getData, subscribe } from '../state/store';
 import { addDays, isoWeek, todayKey } from '../logic/date';
 import { computeSeason, standing, startDay } from '../logic/scoring';
-import { earnedMedals } from '../data/medals';
+import { earnedMedals, isPointMedal, levelOf, POINT_MEDAL } from '../data/medals';
 import { computeStats, monthSummary, timeline, weekSummaries } from '../logic/stats';
 import { weekExtras } from '../logic/team';
 import { weeklyStepAverages } from '../logic/steps';
@@ -34,7 +34,7 @@ export function buildRow(data: AppData, id: string, today = todayKey()): Partici
     since: startDay(data, today),
     seen: today,
     month: monthSummary(days, today),
-    averageSteps: stats.averageSteps, medals: earnedMedals(stats).length,
+    averageSteps: stats.averageSteps, medals: earnedMedals(stats).filter((id) => !isPointMedal(id)).length, pointMedal: levelOf(POINT_MEDAL, stats),
     weeks: Object.fromEntries(recent.map((week) => [week, summaries[week]])),
   };
 }
